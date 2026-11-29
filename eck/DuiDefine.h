@@ -66,9 +66,10 @@ enum class PresentMode : BYTE
 {
     DCompositionSurface,
     DCompositionVisual,
-    BitBltSwapChain,    // 支持透明混合，必须无WS_EX_NRB
-    FlipSwapChain,      // 不支持透明混合
-    WindowRenderTarget, // 支持透明混合，必须无WS_EX_NRB
+    DCompositionSwapChain,  // 支持透明混合，必须无WS_EX_NRB
+    BitBltSwapChain,        // 支持透明混合，必须无WS_EX_NRB
+    FlipSwapChain,          // 不支持透明混合
+    WindowRenderTarget,     // 支持透明混合，必须无WS_EX_NRB
     UpdateLayeredWindow,
 };
 
