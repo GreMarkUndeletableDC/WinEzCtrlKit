@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2008 The Android Open Source Project
  *
  * Use of this source code is governed by a BSD-style license that can be
@@ -8,7 +8,7 @@
 #include "SkMathPriv.h"
 #include "SkPointPriv.h"
 
-namespace pk {
+ECK_SKIA_TESS_NAMESPACE_BEGIN
 ///////////////////////////////////////////////////////////////////////////////
 
 void SkPoint::scale(SkScalar scale, SkPoint* dst) const {
@@ -16,11 +16,11 @@ void SkPoint::scale(SkScalar scale, SkPoint* dst) const {
 }
 
 bool SkPoint::normalize() {
-    return this->setLength(fX, fY, PK_Scalar1);
+    return this->setLength(fX, fY, SK_Scalar1);
 }
 
 bool SkPoint::setNormalize(SkScalar x, SkScalar y) {
-    return this->setLength(x, y, PK_Scalar1);
+    return this->setLength(x, y, SK_Scalar1);
 }
 
 bool SkPoint::setLength(SkScalar length) {
@@ -36,7 +36,7 @@ bool SkPoint::setLength(SkScalar length) {
  *  doubles, which is much slower (3x in a desktop test) but will not overflow.
  */
 template <bool use_rsqrt> bool set_point_length(SkPoint* pt, float x, float y, float length,
-                                                float* orig_length = nullptr) {
+    float* orig_length = nullptr) {
     // our mag2 step overflowed to infinity, so use doubles instead.
     // much slower, but needed when x or y are very large, other wise we
     // divide by inf. and return (0,0) vector.
@@ -53,7 +53,7 @@ template <bool use_rsqrt> bool set_point_length(SkPoint* pt, float x, float y, f
     }
     float mag = 0;
     if (orig_length) {
-        mag = pk_double_to_float(dmag);
+        mag = sk_double_to_float(dmag);
     }
     pt->set(x, y);
     if (orig_length) {
@@ -65,11 +65,12 @@ template <bool use_rsqrt> bool set_point_length(SkPoint* pt, float x, float y, f
 SkScalar SkPoint::Length(SkScalar dx, SkScalar dy) {
     float mag2 = dx * dx + dy * dy;
     if (SkScalarIsFinite(mag2)) {
-        return pk_float_sqrt(mag2);
-    } else {
+        return sk_float_sqrt(mag2);
+    }
+    else {
         double xx = dx;
         double yy = dy;
-        return pk_double_to_float(sqrt(xx * xx + yy * yy));
+        return sk_double_to_float(sqrt(xx * xx + yy * yy));
     }
 }
 
@@ -85,8 +86,8 @@ bool SkPointPriv::SetLengthFast(SkPoint* pt, float length) {
 ///////////////////////////////////////////////////////////////////////////////
 
 SkScalar SkPointPriv::DistanceToLineBetweenSqd(const SkPoint& pt, const SkPoint& a,
-                                               const SkPoint& b,
-                                               Side* side) {
+    const SkPoint& b,
+    Side* side) {
 
     SkVector u = b - a;
     SkVector v = pt - a;
@@ -94,7 +95,7 @@ SkScalar SkPointPriv::DistanceToLineBetweenSqd(const SkPoint& pt, const SkPoint&
     SkScalar uLengthSqd = LengthSqd(u);
     SkScalar det = u.cross(v);
     if (side) {
-        *side = (Side) SkScalarSignAsInt(det);
+        *side = (Side)SkScalarSignAsInt(det);
     }
     SkScalar temp = sk_ieee_float_divide(det, uLengthSqd);
     temp *= det;
@@ -107,7 +108,7 @@ SkScalar SkPointPriv::DistanceToLineBetweenSqd(const SkPoint& pt, const SkPoint&
 }
 
 SkScalar SkPointPriv::DistanceToLineSegmentBetweenSqd(const SkPoint& pt, const SkPoint& a,
-                                                      const SkPoint& b) {
+    const SkPoint& b) {
     // See comments to distanceToLineBetweenSqd. If the projection of c onto
     // u is between a and b then this returns the same result as that
     // function. Otherwise, it returns the distance to the closer of a and
@@ -133,11 +134,13 @@ SkScalar SkPointPriv::DistanceToLineSegmentBetweenSqd(const SkPoint& pt, const S
     // closest point is point A
     if (uDotV <= 0) {
         return LengthSqd(v);
-    // closest point is point B
-    } else if (uDotV > uLengthSqd) {
+        // closest point is point B
+    }
+    else if (uDotV > uLengthSqd) {
         return DistanceToSqd(b, pt);
-    // closest point is inside segment
-    } else {
+        // closest point is inside segment
+    }
+    else {
         SkScalar det = u.cross(v);
         SkScalar temp = sk_ieee_float_divide(det, uLengthSqd);
         temp *= det;
@@ -149,4 +152,4 @@ SkScalar SkPointPriv::DistanceToLineSegmentBetweenSqd(const SkPoint& pt, const S
         return temp;
     }
 }
-}  // namespace pk
+ECK_SKIA_TESS_NAMESPACE_END

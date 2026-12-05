@@ -1,6 +1,5 @@
 ﻿#pragma once
-#define ECK_OPT_NO_DBG_MACRO 1
-
+#include "..\eck\ECK.h"
 #include "CppUnitTest.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -8,9 +7,10 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 #define TS_NS_BEGIN     namespace Ts {
 #define TS_NS_END       }
 
+#undef EckAssert
 #define EckAssert(x)    (void)(!!(x) || (DebugBreak(), 0))
+#undef EckDbgBreak
 #define EckDbgBreak()   DebugBreak()
-#define EckDbgPrint(x)  ;
 /*
 #include "pch.h"
 

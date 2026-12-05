@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2006 The Android Open Source Project
  *
  * Use of this source code is governed by a BSD-style license that can be
@@ -10,13 +10,13 @@
 #include "SkPoint.h"
 #include "SkRect.h"
 
-namespace pk {
+ECK_SKIA_TESS_NAMESPACE_BEGIN
 class SkPointPriv {
 public:
     enum Side {
-        kLeft_Side  = -1,
-        kOn_Side    =  0,
-        kRight_Side =  1,
+        kLeft_Side = -1,
+        kOn_Side = 0,
+        kRight_Side = 1,
     };
 
     static bool AreFinite(const SkPoint array[], int count) {
@@ -30,19 +30,19 @@ public:
     }
 
     static SkScalar DistanceToLineBetweenSqd(const SkPoint& pt, const SkPoint& a,
-                                             const SkPoint& b, Side* side = nullptr);
+        const SkPoint& b, Side* side = nullptr);
 
     static SkScalar DistanceToLineBetween(const SkPoint& pt, const SkPoint& a,
-                                          const SkPoint& b, Side* side = nullptr) {
-        return PkScalarSqrt(DistanceToLineBetweenSqd(pt, a, b, side));
+        const SkPoint& b, Side* side = nullptr) {
+        return SkScalarSqrt(DistanceToLineBetweenSqd(pt, a, b, side));
     }
 
     static SkScalar DistanceToLineSegmentBetweenSqd(const SkPoint& pt, const SkPoint& a,
-                                                   const SkPoint& b);
+        const SkPoint& b);
 
     static SkScalar DistanceToLineSegmentBetween(const SkPoint& pt, const SkPoint& a,
-                                                 const SkPoint& b) {
-        return PkScalarSqrt(DistanceToLineSegmentBetweenSqd(pt, a, b));
+        const SkPoint& b) {
+        return SkScalarSqrt(DistanceToLineSegmentBetweenSqd(pt, a, b));
     }
 
     static SkScalar DistanceToSqd(const SkPoint& pt, const SkPoint& a) {
@@ -57,7 +57,7 @@ public:
 
     static bool EqualsWithinTolerance(const SkPoint& pt, const SkPoint& p, SkScalar tol) {
         return SkScalarNearlyZero(pt.fX - p.fX, tol)
-               && SkScalarNearlyZero(pt.fY - p.fY, tol);
+            && SkScalarNearlyZero(pt.fY - p.fY, tol);
     }
 
     static SkScalar LengthSqd(const SkPoint& pt) {
@@ -94,12 +94,12 @@ public:
     static bool SetLengthFast(SkPoint* pt, float length);
 
     static SkPoint MakeOrthog(const SkPoint& vec, Side side = kLeft_Side) {
-        return (side == kRight_Side) ? SkPoint{-vec.fY, vec.fX} : SkPoint{vec.fY, -vec.fX};
+        return (side == kRight_Side) ? SkPoint{ -vec.fY, vec.fX } : SkPoint{ vec.fY, -vec.fX };
     }
 
     // counter-clockwise fan
     static void SetRectFan(SkPoint v[], SkScalar l, SkScalar t, SkScalar r, SkScalar b,
-            size_t stride) {
+        size_t stride) {
         ((SkPoint*)((intptr_t)v + 0 * stride))->set(l, t);
         ((SkPoint*)((intptr_t)v + 1 * stride))->set(l, b);
         ((SkPoint*)((intptr_t)v + 2 * stride))->set(r, b);
@@ -108,7 +108,7 @@ public:
 
     // tri strip with two counter-clockwise triangles
     static void SetRectTriStrip(SkPoint v[], SkScalar l, SkScalar t, SkScalar r, SkScalar b,
-            size_t stride) {
+        size_t stride) {
         ((SkPoint*)((intptr_t)v + 0 * stride))->set(l, t);
         ((SkPoint*)((intptr_t)v + 1 * stride))->set(l, b);
         ((SkPoint*)((intptr_t)v + 2 * stride))->set(r, t);
@@ -118,4 +118,4 @@ public:
         SetRectTriStrip(v, rect.fLeft, rect.fTop, rect.fRight, rect.fBottom, stride);
     }
 };
-}  // namespace pk
+ECK_SKIA_TESS_NAMESPACE_END

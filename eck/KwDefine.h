@@ -1,9 +1,6 @@
 ﻿#pragma once
 #include "RectTraits.h"
 
-#define KW2D_NAMESPACE_BEGIN    namespace Kw {
-#define KW2D_NAMESPACE_END      }
-
 ECK_NAMESPACE_BEGIN
 KW2D_NAMESPACE_BEGIN
 #pragma region Vector

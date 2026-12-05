@@ -1,7 +1,11 @@
 ﻿#include "pch.h"
 #include "../eck/CGeometryPath.h"
 
+#include <array>
+#include <vector>
+
 using namespace eck;
+using namespace eck::Kw;
 
 TS_NS_BEGIN
 TEST_CLASS(TsCGeometryPath)
@@ -10,8 +14,8 @@ private:
     // 辅助函数：验证点和类型的数量是否匹配
     void AssertPointTypeCountMatch(CGeometryPath& path)
     {
-        auto& vPoint = path.DbgGetPointList();
-        auto& vType = path.DbgGetTypeList();
+        auto& vPoint = path.GetPointList();
+        auto& vType = path.GetTypeList();
         Assert::AreEqual(vPoint.Size(), vType.Size(), L"Point count should match Type count");
     }
 
@@ -29,10 +33,11 @@ private:
         size_t cBezier{};
         bool bInFigure{};
         bool bInvalidSequence{};
+        D2D1_PATH_SEGMENT eSegFlags{ D2D1_PATH_SEGMENT_NONE };
         CTrivialBuffer<D2D1_FIGURE_END> vEnd{};
 
         STDMETHOD_(void, SetFillMode)(D2D1_FILL_MODE) override {}
-        STDMETHOD_(void, SetSegmentFlags)(D2D1_PATH_SEGMENT) override {}
+        STDMETHOD_(void, SetSegmentFlags)(D2D1_PATH_SEGMENT eFlags) override { eSegFlags = eFlags; }
         STDMETHOD_(void, BeginFigure)(D2D1_POINT_2F, D2D1_FIGURE_BEGIN) override
         {
             bInvalidSequence |= bInFigure;
@@ -61,7 +66,129 @@ private:
         }
     };
 
+    class CoverageMesh final : public CGeometryPathTessellationHost
+    {
+    public:
+        struct Vertex { float x, y, alpha; };
+        std::vector<Vertex> vertices;
+        std::vector<std::array<UINT, 3>> triangles;
+        std::vector<RawExtrusionVertex> realization;
+        HRESULT reserveIndexResult = S_OK;
+
+        HRESULT TslReserveVertex(UINT) noexcept override { return S_OK; }
+        HRESULT TslReserveIndex(UINT) noexcept override { return reserveIndexResult; }
+        void TslAppendRawExtrusionVertex(const RawExtrusionVertex& v) noexcept override
+        {
+            realization.push_back(v);
+            TslAppendVertex(v.ptAnchor.x + .5f * v.vExtrusion.x,
+                v.ptAnchor.y + .5f * v.vExtrusion.y, v.fCoverage);
+        }
+        void TslAppendVertex(float x, float y, float alpha) noexcept override
+        { vertices.push_back({ x, y, alpha }); }
+        void TslAppendTriangle(UINT a, UINT b, UINT c) noexcept override
+        { triangles.push_back({ a, b, c }); }
+        UINT TslGetVertexCount() noexcept override { return (UINT)vertices.size(); }
+
+        void Build(const CGeometryPath& path, TessellationMode mode = TessellationMode::MilPixelCoverage)
+        {
+            // Verify index bases when a mesh is appended to an already populated buffer.
+            vertices.push_back({ 0.f, 0.f, 0.f });
+            path.Flatten(*this);
+            Assert::AreEqual((int)TessellationResult::Ok, (int)TessellateGeometry(this, mode));
+            for (const auto& vertex : vertices)
+            {
+                Assert::IsTrue(std::isfinite(vertex.x) && std::isfinite(vertex.y));
+                Assert::IsTrue(vertex.alpha >= 0.f && vertex.alpha <= 1.f);
+            }
+        }
+
+        float CoverageAt(float x, float y) const
+        {
+            const auto edge = [](const Vertex& a, const Vertex& b, float x, float y)
+            { return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x); };
+            const auto inside = [](const Vertex& a, const Vertex& b, float d)
+            { return d > 0.f || (d == 0.f && (b.y < a.y || (b.y == a.y && b.x > a.x))); };
+            float coverage = 0.f;
+            unsigned hits = 0;
+            for (auto indices : triangles)
+            {
+                for (const auto i : indices)
+                    Assert::IsTrue(i > 0 && i < vertices.size());
+                const auto& a = vertices[indices[0]];
+                const auto* b = &vertices[indices[1]];
+                const auto* c = &vertices[indices[2]];
+                if (edge(a, *b, c->x, c->y) < 0.f)
+                    std::swap(b, c);
+                const float area = edge(a, *b, c->x, c->y);
+                const float wa = edge(*b, *c, x, y), wb = edge(*c, a, x, y), wc = edge(a, *b, x, y);
+                if (area > 0.f && inside(*b, *c, wa) && inside(*c, a, wb) && inside(a, *b, wc))
+                {
+                    ++hits;
+                    coverage = (wa * a.alpha + wb * b->alpha + wc * c->alpha) / area;
+                }
+            }
+            Assert::IsTrue(hits <= 1, L"A sample must not be blended twice");
+            return coverage;
+        }
+    };
+
+    static void AddRectangle(CGeometryPath& path, float left, float top, float right, float bottom,
+        D2D1_FIGURE_BEGIN begin = D2D1_FIGURE_BEGIN_FILLED, bool reverse = false)
+    {
+        path.BeginFigure({ left, top }, begin);
+        D2D1_POINT_2F points[]{ { right, top }, { right, bottom }, { left, bottom } };
+        if (reverse)
+            std::swap(points[0], points[2]);
+        path.AddLines(points, 3);
+        path.EndFigure(D2D1_FIGURE_END_CLOSED);
+    }
+
 public:
+    TEST_METHOD(TestAaMesh_SkiaFallbackModes)
+    {
+        CGeometryPath path;
+        AddRectangle(path, 0.f, 0.f, 8.f, 8.f);
+        for (const auto mode : { TessellationMode::SkiaAliased, TessellationMode::SkiaAntiAliased })
+        {
+            CoverageMesh mesh;
+            mesh.Build(path, mode);
+            Assert::IsFalse(mesh.triangles.empty());
+            for (const auto& tri : mesh.triangles)
+                for (const auto i : tri)
+                    Assert::IsTrue(i > 0 && i < mesh.vertices.size());
+        }
+    }
+
+    TEST_METHOD(TestAaMesh_EmptyWindingCancellation)
+    {
+        CGeometryPath path;
+        AddRectangle(path, 0.f, 0.f, 10.f, 8.f);
+        AddRectangle(path, 0.f, 0.f, 10.f, 8.f, D2D1_FIGURE_BEGIN_FILLED, true);
+        CoverageMesh mesh;
+        for (const auto mode : { TessellationMode::MilAliased, TessellationMode::MilAntiAliased })
+        {
+            path.Flatten(mesh);
+            Assert::AreEqual((int)TessellationResult::Ok, (int)TessellateGeometry(&mesh, mode));
+            Assert::IsTrue(mesh.vertices.empty() && mesh.triangles.empty());
+        }
+    }
+
+    TEST_METHOD(TestAaMesh_PropagatesReserveFailureWithoutAppending)
+    {
+        CGeometryPath path;
+        AddRectangle(path, 0.f, 0.f, 8.f, 8.f);
+        CoverageMesh mesh;
+        path.Flatten(mesh);
+        // TessellateGeometry currently reports only success; a failing reserve must
+        // still leave the output untouched instead of appending partial geometry.
+        mesh.reserveIndexResult = E_ACCESSDENIED;
+        Assert::AreEqual((int)TessellationResult::Ok, (int)TessellateGeometry(&mesh));
+        Assert::IsTrue(mesh.vertices.empty() && mesh.triangles.empty());
+        mesh.reserveIndexResult = S_OK;
+        Assert::AreEqual((int)TessellationResult::Ok,
+            (int)TessellateGeometry(&mesh, TessellationMode::MilRawExtrusion));
+    }
+
     TEST_METHOD(TestSetFillMode)
     {
         CGeometryPath path;
@@ -82,8 +209,8 @@ public:
 
         path.BeginFigure(startPoint, D2D1_FIGURE_BEGIN_FILLED);
 
-        auto& vPoint = path.DbgGetPointList();
-        auto& vType = path.DbgGetTypeList();
+        auto& vPoint = path.GetPointList();
+        auto& vType = path.GetTypeList();
 
         Assert::AreEqual((size_t)1, vPoint.Size(), L"Should have 1 point after BeginFigure");
         Assert::AreEqual((size_t)1, vType.Size(), L"Should have 1 type after BeginFigure");
@@ -104,7 +231,7 @@ public:
 
         path.BeginFigure(startPoint, D2D1_FIGURE_BEGIN_HOLLOW);
 
-        auto& vType = path.DbgGetTypeList();
+        auto& vType = path.GetTypeList();
 
         // 验证类型标志
         Assert::IsTrue(HasFlag(vType[0], PathType::FgBegin), L"Should have FgBegin flag");
@@ -125,8 +252,8 @@ public:
 
         path.AddLines(points, 3);
 
-        auto& vPoint = path.DbgGetPointList();
-        auto& vType = path.DbgGetTypeList();
+        auto& vPoint = path.GetPointList();
+        auto& vType = path.GetTypeList();
 
         Assert::AreEqual((size_t)4, vPoint.Size(), L"Should have 4 points total (1 start + 3 lines)");
         AssertPointTypeCountMatch(path);
@@ -154,7 +281,7 @@ public:
         D2D1_POINT_2F points[] = { { 10.0f, 10.0f } };
         path.AddLines(points, 1);
 
-        auto& vType = path.DbgGetTypeList();
+        auto& vType = path.GetTypeList();
 
         // 验证段标志
         Assert::IsTrue(HasFlag(vType[1], PathType::GmLine), L"Should have GmLine flag");
@@ -172,7 +299,7 @@ public:
         D2D1_POINT_2F points[] = { { 10.0f, 10.0f } };
         path.AddLines(points, 1);
 
-        auto& vType = path.DbgGetTypeList();
+        auto& vType = path.GetTypeList();
 
         // 验证段标志
         Assert::IsTrue(HasFlag(vType[1], PathType::GmLine), L"Should have GmLine flag");
@@ -192,8 +319,8 @@ public:
 
         path.AddBeziers(beziers, 2);
 
-        auto& vPoint = path.DbgGetPointList();
-        auto& vType = path.DbgGetTypeList();
+        auto& vPoint = path.GetPointList();
+        auto& vType = path.GetTypeList();
 
         // 1个起点 + 2个贝塞尔曲线(每个3个点) = 7个点
         Assert::AreEqual((size_t)7, vPoint.Size(), L"Should have 7 points total");
@@ -225,7 +352,7 @@ public:
 
         path.AddBeziers(beziers, 1);
 
-        auto& vType = path.DbgGetTypeList();
+        auto& vType = path.GetTypeList();
 
         // 验证所有3个贝塞尔曲线点都有正确的标志
         for (size_t i = 1; i <= 3; ++i)
@@ -246,7 +373,7 @@ public:
 
         path.EndFigure(D2D1_FIGURE_END_OPEN);
 
-        auto& vType = path.DbgGetTypeList();
+        auto& vType = path.GetTypeList();
 
         // 最后一个点应该有FgEnd标志但没有FgClose标志
         Assert::IsTrue(HasFlag(vType.Back(), PathType::FgEnd), L"Last point should have FgEnd flag");
@@ -264,7 +391,7 @@ public:
 
         path.EndFigure(D2D1_FIGURE_END_CLOSED);
 
-        auto& vType = path.DbgGetTypeList();
+        auto& vType = path.GetTypeList();
 
         // 最后一个点应该同时有FgEnd和FgClose标志
         Assert::IsTrue(HasFlag(vType.Back(), PathType::FgEnd), L"Last point should have FgEnd flag");
@@ -289,8 +416,8 @@ public:
 
         path.Close();
 
-        auto& vPoint = path.DbgGetPointList();
-        auto& vType = path.DbgGetTypeList();
+        auto& vPoint = path.GetPointList();
+        auto& vType = path.GetTypeList();
 
         AssertPointTypeCountMatch(path);
 
@@ -331,7 +458,7 @@ public:
         D2D1_POINT_2F points[] = { { 10.0f, 20.0f } };
         path.AddLines(points, 1);
 
-        auto& vPoint = path.DbgGetPointList();
+        auto& vPoint = path.GetPointList();
 
         // 验证点已被偏移
         Assert::AreEqual(5.0f, vPoint[0].x, 0.001f, L"Start X should be offset");
@@ -353,7 +480,7 @@ public:
         D2D1_BEZIER_SEGMENT bezier = { { 10.0f, 10.0f }, { 20.0f, 20.0f }, { 30.0f, 30.0f } };
         path.AddBeziers(&bezier, 1);
 
-        auto& vPoint = path.DbgGetPointList();
+        auto& vPoint = path.GetPointList();
 
         // 验证贝塞尔曲线的所有控制点都被偏移
         Assert::AreEqual(12.0f, vPoint[1].x, 0.001f, L"Bezier control point 1 X should be offset");
@@ -384,7 +511,7 @@ public:
         D2D1_POINT_2F pt3[] = { { 30.0f, 30.0f } };
         path.AddLines(pt3, 1);
 
-        auto& vType = path.DbgGetTypeList();
+        auto& vType = path.GetTypeList();
 
         // 验证第一个段（默认）
         Assert::IsFalse(HasFlag(vType[1], PathType::SgUnstroked), L"First segment should not have SgUnstroked");
@@ -403,8 +530,8 @@ public:
         path.BeginFigure({ 0.f, 0.f }, D2D1_FIGURE_BEGIN_FILLED);
         path.EndFigure(D2D1_FIGURE_END_CLOSED);
 
-        auto& vPoint = path.DbgGetPointList();
-        auto& vType = path.DbgGetTypeList();
+        auto& vPoint = path.GetPointList();
+        auto& vType = path.GetTypeList();
         Assert::AreEqual((size_t)1, vPoint.Size());
         Assert::IsTrue(HasFlag(vType[0], PathType::FgBegin));
         Assert::IsTrue(HasFlag(vType[0], PathType::FgEnd));
@@ -418,7 +545,7 @@ public:
         path.BeginFigure({ 10.f, 20.f }, D2D1_FIGURE_BEGIN_HOLLOW);
         path.EndFigure(D2D1_FIGURE_END_OPEN);
 
-        const auto eType = path.DbgGetTypeList()[0];
+        const auto eType = path.GetTypeList()[0];
         Assert::IsTrue(HasFlag(eType, PathType::FgBegin));
         Assert::IsTrue(HasFlag(eType, PathType::FgEnd));
         Assert::IsFalse(HasFlag(eType, PathType::FgClose));
@@ -471,6 +598,97 @@ public:
         Assert::AreEqual((int)D2D1_FIGURE_END_OPEN, (int)sink.vEnd[2]);
     }
 
+    TEST_METHOD(TestFlatten_ConnectedBeziers)
+    {
+        CGeometryPath path;
+        path.BeginFigure({ 0.f, 0.f }, D2D1_FIGURE_BEGIN_FILLED);
+        const D2D1_BEZIER_SEGMENT curves[]{
+            { { 1.f, 0.f }, { 2.f, 0.f }, { 3.f, 0.f } },
+            { { 4.f, 0.f }, { 5.f, 0.f }, { 6.f, 0.f } },
+        };
+        path.AddBeziers(curves, 2);
+        path.EndFigure(D2D1_FIGURE_END_CLOSED);
+
+        CGeometryPath::PORTABLE_DATA data;
+        path.Flatten(data);
+        Assert::AreEqual((size_t)3, data.vPoint.Size());
+        Assert::AreEqual(data.vPoint.Size(), data.vType.Size());
+        Assert::AreEqual(3.f, data.vPoint[1].x);
+        Assert::AreEqual(6.f, data.vPoint[2].x);
+        Assert::IsTrue(HasFlag(data.vType[1], PathType::GmLine));
+        Assert::IsTrue(HasFlag(data.vType[2], PathType::GmLine | PathType::FgEnd | PathType::FgClose));
+    }
+
+    TEST_METHOD(TestFlatten_OverrideKeepsFirstLineAndOriginalJoin)
+    {
+        CGeometryPath path;
+        path.SetSegmentFlags(D2D1_PATH_SEGMENT_FORCE_UNSTROKED);
+        path.SetBezierFlattenSegmentFlags(D2D1_PATH_SEGMENT_FORCE_ROUND_LINE_JOIN);
+        path.SetUseBezierFlattenSegmentFlags(true);
+        path.BeginFigure({ 0.f, 0.f }, D2D1_FIGURE_BEGIN_FILLED);
+        const D2D1_BEZIER_SEGMENT curve{ { 0.f, 10.f }, { 10.f, 10.f }, { 10.f, 0.f } };
+        path.AddBeziers(&curve, 1);
+        path.EndFigure(D2D1_FIGURE_END_CLOSED);
+
+        CGeometryPath::PORTABLE_DATA data;
+        path.Flatten(data, 0.1f);
+        Assert::IsTrue(data.vPoint.Size() > 2);
+        Assert::AreEqual(data.vPoint.Size(), data.vType.Size());
+        Assert::IsTrue(HasFlag(data.vType[1], PathType::GmLine | PathType::SgUnstroked));
+        Assert::IsFalse(HasFlag(data.vType[1], PathType::SgRoundJoin));
+        for (size_t i = 2; i < data.vType.Size(); ++i)
+            Assert::IsTrue(HasFlag(data.vType[i], PathType::GmLine | PathType::SgRoundJoin));
+        Assert::IsTrue(HasFlag(data.vType.Back(), PathType::FgEnd | PathType::FgClose));
+
+        RecordingSink sink;
+        data.Stream(&sink);
+        Assert::AreEqual(S_OK, sink.Close());
+        Assert::AreEqual(data.vPoint.Size() - 1, sink.cLine);
+    }
+
+    TEST_METHOD(TestStream_CombinedSegmentFlags)
+    {
+        CGeometryPath path;
+        constexpr auto eFlags = (D2D1_PATH_SEGMENT)(D2D1_PATH_SEGMENT_FORCE_UNSTROKED |
+            (UINT)D2D1_PATH_SEGMENT_FORCE_ROUND_LINE_JOIN);
+        const D2D1_POINT_2F pt{ 10.f, 10.f };
+        path.SetSegmentFlags(eFlags);
+        path.BeginFigure({ 0.f, 0.f }, D2D1_FIGURE_BEGIN_FILLED);
+        path.AddLines(&pt, 1);
+        path.EndFigure(D2D1_FIGURE_END_OPEN);
+        Assert::AreEqual(S_OK, path.Close());
+
+        RecordingSink sink;
+        path.Stream(&sink);
+        Assert::AreEqual(S_OK, sink.Close());
+        Assert::AreEqual((size_t)1, sink.cLine);
+        Assert::AreEqual((int)eFlags, (int)path.GetSegmentFlags());
+        Assert::AreEqual((int)eFlags, (int)sink.eSegFlags);
+    }
+
+    TEST_METHOD(TestStream_RejectsIncompleteRawData)
+    {
+        constexpr Kw::Vector2 points[]{ { 0.f, 0.f }, { 1.f, 1.f } };
+        constexpr PathType shortTypes[]{ PathType::FgBegin };
+        constexpr PathType shortBezier[]{ PathType::FgBegin, PathType::GmBezier };
+        RecordingSink sink;
+        CGeometryPath::Stream(points, shortTypes, &sink);
+        CGeometryPath::Stream(points, shortBezier, &sink);
+        Assert::AreEqual((size_t)0, sink.cBegin);
+        Assert::AreEqual((size_t)0, sink.cBezier);
+    }
+
+    TEST_METHOD(TestClose_RejectsSegmentOutsideFigure)
+    {
+        CGeometryPath path;
+        const D2D1_BEZIER_SEGMENT curve{ { 0.f, 10.f }, { 10.f, 10.f }, { 10.f, 0.f } };
+        path.AddBeziers(&curve, 1);
+        Assert::AreEqual(E_FAIL, path.Close());
+        Assert::IsFalse(path.HasBezier());
+        Assert::IsTrue(path.GetPointList().IsEmpty());
+        Assert::IsTrue(path.GetTypeList().IsEmpty());
+    }
+
     TEST_METHOD(TestMultipleFigures)
     {
         CGeometryPath path;
@@ -495,7 +713,7 @@ public:
 
         path.Close();
 
-        auto& vType = path.DbgGetTypeList();
+        auto& vType = path.GetTypeList();
 
         // 应该有3个BeginFigure和3个EndFigure
         int beginCount = 0;
