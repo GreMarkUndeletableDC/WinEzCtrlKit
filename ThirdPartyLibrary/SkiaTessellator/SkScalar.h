@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2006 The Android Open Source Project
  *
  * Use of this source code is governed by a BSD-style license that can be
@@ -9,59 +9,59 @@
 
 #include "SkFloatingPoint.h"
 
-namespace pk {
-#undef PK_SCALAR_IS_FLOAT
-#define PK_SCALAR_IS_FLOAT  1
+ECK_SKIA_TESS_NAMESPACE_BEGIN
+#undef SK_SCALAR_IS_FLOAT
+#define SK_SCALAR_IS_FLOAT  1
 
 typedef float SkScalar;
 
-#define PK_Scalar1                  1.0f
-#define PK_ScalarHalf               0.5f
-#define PK_ScalarSqrt2              PK_FloatSqrt2
-#define PK_ScalarPI                 PK_FloatPI
-#define PK_ScalarRoot2Over2         0.707106781f
-#define PK_ScalarMax                3.402823466e+38f
-#define PK_ScalarInfinity           PK_FloatInfinity
-#define PK_ScalarNegativeInfinity   PK_FloatNegativeInfinity
-#define PK_ScalarNaN                PK_FloatNaN
+#define SK_Scalar1                  1.0f
+#define SK_ScalarHalf               0.5f
+#define SK_ScalarSqrt2              SK_FloatSqrt2
+#define SK_ScalarPI                 SK_FloatPI
+#define SK_ScalarRoot2Over2         0.707106781f
+#define SK_ScalarMax                3.402823466e+38f
+#define SK_ScalarInfinity           SK_FloatInfinity
+#define SK_ScalarNegativeInfinity   SK_FloatNegativeInfinity
+#define SK_ScalarNaN                SK_FloatNaN
 
-#define PkScalarFloorToScalar(x)    pk_float_floor(x)
-#define PkScalarCeilToScalar(x)     pk_float_ceil(x)
-#define PkScalarRoundToScalar(x)    pk_float_floor((x) + 0.5f)
-#define PkScalarTruncToScalar(x)    pk_float_trunc(x)
+#define SkScalarFloorToScalar(x)    sk_float_floor(x)
+#define SkScalarCeilToScalar(x)     sk_float_ceil(x)
+#define SkScalarRoundToScalar(x)    sk_float_floor((x) + 0.5f)
+#define SkScalarTruncToScalar(x)    sk_float_trunc(x)
 
-#define PkScalarFloorToInt(x)       pk_float_floor2int(x)
-#define PkScalarCeilToInt(x)        pk_float_ceil2int(x)
-#define PkScalarRoundToInt(x)       pk_float_round2int(x)
+#define SkScalarFloorToInt(x)       sk_float_floor2int(x)
+#define SkScalarCeilToInt(x)        sk_float_ceil2int(x)
+#define SkScalarRoundToInt(x)       sk_float_round2int(x)
 
-#define PkScalarAbs(x)              pk_float_abs(x)
-#define PkScalarCopySign(x, y)      pk_float_copysign(x, y)
-#define PkScalarMod(x, y)           pk_float_mod(x,y)
-#define PkScalarSqrt(x)             pk_float_sqrt(x)
-#define PkScalarPow(b, e)           pk_float_pow(b, e)
+#define SkScalarAbs(x)              sk_float_abs(x)
+#define SkScalarCopySign(x, y)      sk_float_copysign(x, y)
+#define SkScalarMod(x, y)           sk_float_mod(x,y)
+#define SkScalarSqrt(x)             sk_float_sqrt(x)
+#define SkScalarPow(b, e)           sk_float_pow(b, e)
 
-#define PkScalarSin(radians)        (float)pk_float_sin(radians)
-#define PkScalarCos(radians)        (float)pk_float_cos(radians)
-#define PkScalarTan(radians)        (float)pk_float_tan(radians)
-#define PkScalarASin(val)           (float)pk_float_asin(val)
-#define PkScalarACos(val)           (float)pk_float_acos(val)
-#define PkScalarATan2(y, x)         (float)pk_float_atan2(y,x)
-#define PkScalarExp(x)              (float)pk_float_exp(x)
-#define PkScalarLog(x)              (float)pk_float_log(x)
-#define PkScalarLog2(x)             (float)pk_float_log2(x)
+#define SkScalarSin(radians)        (float)sk_float_sin(radians)
+#define SkScalarCos(radians)        (float)sk_float_cos(radians)
+#define SkScalarTan(radians)        (float)sk_float_tan(radians)
+#define SkScalarASin(val)           (float)sk_float_asin(val)
+#define SkScalarACos(val)           (float)sk_float_acos(val)
+#define SkScalarATan2(y, x)         (float)sk_float_atan2(y,x)
+#define SkScalarExp(x)              (float)sk_float_exp(x)
+#define SkScalarLog(x)              (float)sk_float_log(x)
+#define SkScalarLog2(x)             (float)sk_float_log2(x)
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
-#define PkIntToScalar(x)        static_cast<SkScalar>(x)
-#define PkIntToFloat(x)         static_cast<float>(x)
-#define PkScalarTruncToInt(x)   pk_float_saturate2int(x)
+#define SkIntToScalar(x)        static_cast<SkScalar>(x)
+#define SkIntToFloat(x)         static_cast<float>(x)
+#define SkScalarTruncToInt(x)   sk_float_saturate2int(x)
 
-#define PkScalarToFloat(x)      static_cast<float>(x)
-#define PkFloatToScalar(x)      static_cast<SkScalar>(x)
-#define PkScalarToDouble(x)     static_cast<double>(x)
-#define PkDoubleToScalar(x)     pk_double_to_float(x)
+#define SkScalarToFloat(x)      static_cast<float>(x)
+#define SkFloatToScalar(x)      static_cast<SkScalar>(x)
+#define SkScalarToDouble(x)     static_cast<double>(x)
+#define SkDoubleToScalar(x)     sk_double_to_float(x)
 
-#define PK_ScalarMin            (-PK_ScalarMax)
+#define SK_ScalarMin            (-SK_ScalarMax)
 
 static inline bool SkScalarIsNaN(SkScalar x) { return x != x; }
 
@@ -97,20 +97,20 @@ static inline int SkDScalarRoundToInt(SkScalar x) {
 
 /** Returns the fractional part of the scalar. */
 static inline SkScalar SkScalarFraction(SkScalar x) {
-    return x - PkScalarTruncToScalar(x);
+    return x - SkScalarTruncToScalar(x);
 }
 
 static inline SkScalar SkScalarSquare(SkScalar x) { return x * x; }
 
-#define PkScalarInvert(x)           sk_ieee_float_divide_TODO_IS_DIVIDE_BY_ZERO_SAFE_HERE(PK_Scalar1, (x))
-#define PkScalarAve(a, b)           (((a) + (b)) * PK_ScalarHalf)
-#define PkScalarHalf(a)             ((a) * PK_ScalarHalf)
+#define SkScalarInvert(x)           sk_ieee_float_divide_TODO_IS_DIVIDE_BY_ZERO_SAFE_HERE(SK_Scalar1, (x))
+#define SkScalarAve(a, b)           (((a) + (b)) * SK_ScalarHalf)
+#define SkScalarHalf(a)             ((a) * SK_ScalarHalf)
 
-#define PkDegreesToRadians(degrees) ((degrees) * (PK_ScalarPI / 180))
-#define PkRadiansToDegrees(radians) ((radians) * (180 / PK_ScalarPI))
+#define SkDegreesToRadians(degrees) ((degrees) * (SK_ScalarPI / 180))
+#define SkRadiansToDegrees(radians) ((radians) * (180 / SK_ScalarPI))
 
 static inline bool SkScalarIsInt(SkScalar x) {
-    return x == PkScalarFloorToScalar(x);
+    return x == SkScalarFloorToScalar(x);
 }
 
 /**
@@ -125,28 +125,28 @@ static inline int SkScalarSignAsInt(SkScalar x) {
 
 // Scalar result version of above
 static inline SkScalar SkScalarSignAsScalar(SkScalar x) {
-    return x < 0 ? -PK_Scalar1 : ((x > 0) ? PK_Scalar1 : 0);
+    return x < 0 ? -SK_Scalar1 : ((x > 0) ? SK_Scalar1 : 0);
 }
 
-#define PK_ScalarNearlyZero         (PK_Scalar1 / (1 << 12))
+#define SK_ScalarNearlyZero         (SK_Scalar1 / (1 << 12))
 
 static inline bool SkScalarNearlyZero(SkScalar x,
-                                      SkScalar tolerance = PK_ScalarNearlyZero) {
-    return PkScalarAbs(x) <= tolerance;
+    SkScalar tolerance = SK_ScalarNearlyZero) {
+    return SkScalarAbs(x) <= tolerance;
 }
 
 static inline bool SkScalarNearlyEqual(SkScalar x, SkScalar y,
-                                       SkScalar tolerance = PK_ScalarNearlyZero) {
-    return PkScalarAbs(x-y) <= tolerance;
+    SkScalar tolerance = SK_ScalarNearlyZero) {
+    return SkScalarAbs(x - y) <= tolerance;
 }
 
 static inline float SkScalarSinSnapToZero(SkScalar radians) {
-    float v = PkScalarSin(radians);
+    float v = SkScalarSin(radians);
     return SkScalarNearlyZero(v) ? 0.0f : v;
 }
 
 static inline float SkScalarCosSnapToZero(SkScalar radians) {
-    float v = PkScalarCos(radians);
+    float v = SkScalarCos(radians);
     return SkScalarNearlyZero(v) ? 0.0f : v;
 }
 
@@ -154,7 +154,7 @@ static inline float SkScalarCosSnapToZero(SkScalar radians) {
     If t is 0, return A
     If t is 1, return B
     else interpolate.
-    t must be [0..PK_Scalar1]
+    t must be [0..SK_Scalar1]
 */
 static inline SkScalar SkScalarInterp(SkScalar A, SkScalar B, SkScalar t) {
     return A + (B - A) * t;
@@ -170,7 +170,7 @@ static inline SkScalar SkScalarInterp(SkScalar A, SkScalar B, SkScalar t) {
     keys the first one will be used.
 */
 SkScalar SkScalarInterpFunc(SkScalar searchKey, const SkScalar keys[],
-                            const SkScalar values[], int length);
+    const SkScalar values[], int length);
 
 /*
  *  Helper to compare an array of scalars.
@@ -183,4 +183,4 @@ static inline bool SkScalarsEqual(const SkScalar a[], const SkScalar b[], int n)
     }
     return true;
 }
-}  // namespace pk
+ECK_SKIA_TESS_NAMESPACE_END

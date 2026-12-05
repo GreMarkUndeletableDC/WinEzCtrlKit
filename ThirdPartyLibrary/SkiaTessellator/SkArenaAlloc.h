@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2016 Google Inc.
  *
  * Use of this source code is governed by a BSD-style license that can be
@@ -24,7 +24,7 @@
 #include "SkTo.h"
 
 
-namespace pk {
+ECK_SKIA_TESS_NAMESPACE_BEGIN
 // We found allocating strictly doubling amounts of memory from the heap left too
 // much unused slop, particularly on Android.  Instead we'll follow a Fibonacci-like
 // progression.
@@ -39,12 +39,12 @@ public:
     // describes the size of the first block to be allocated if the static block is exhausted. By
     // convention, firstAllocationSize is the first choice for the block unit size followed by
     // staticBlockSize followed by the default of 1024 bytes.
-    SkFibBlockSizes(uint32_t staticBlockSize, uint32_t firstAllocationSize) : fIndex{0} {
+    SkFibBlockSizes(uint32_t staticBlockSize, uint32_t firstAllocationSize) : fIndex{ 0 } {
         fBlockUnitSize = firstAllocationSize > 0 ? firstAllocationSize :
-                         staticBlockSize     > 0 ? staticBlockSize     : 1024;
+            staticBlockSize > 0 ? staticBlockSize : 1024;
 
-        PkASSERT_RELEASE(0 < fBlockUnitSize);
-        PkASSERT_RELEASE(fBlockUnitSize < std::min(kMaxSize, (1u << 26) - 1));
+        SkASSERT_RELEASE(0 < fBlockUnitSize);
+        SkASSERT_RELEASE(fBlockUnitSize < std::min(kMaxSize, (1u << 26) - 1));
     }
 
     uint32_t nextBlockSize() {
@@ -109,7 +109,8 @@ public:
     SkArenaAlloc(char* block, size_t blockSize, size_t firstHeapAllocation);
 
     explicit SkArenaAlloc(size_t firstHeapAllocation)
-        : SkArenaAlloc(nullptr, 0, firstHeapAllocation) {}
+        : SkArenaAlloc(nullptr, 0, firstHeapAllocation) {
+    }
 
     SkArenaAlloc(const SkArenaAlloc&) = delete;
     SkArenaAlloc& operator=(const SkArenaAlloc&) = delete;
@@ -122,13 +123,14 @@ public:
     auto make(Ctor&& ctor) -> decltype(ctor(nullptr)) {
         using T = std::remove_pointer_t<decltype(ctor(nullptr))>;
 
-        uint32_t size      = ToU32(sizeof(T));
+        uint32_t size = ToU32(sizeof(T));
         uint32_t alignment = ToU32(alignof(T));
         char* objStart;
         if (std::is_trivially_destructible<T>::value) {
             objStart = this->allocObject(size, alignment);
             fCursor = objStart + size;
-        } else {
+        }
+        else {
             objStart = this->allocObjectWithFooter(size + sizeof(Footer), alignment);
             // Can never be UB because max value is alignof(T).
             uint32_t padding = ToU32(objStart - fCursor);
@@ -139,7 +141,7 @@ public:
                 char* objStart = objEnd - (sizeof(T) + sizeof(Footer));
                 ((T*)objStart)->~T();
                 return objStart;
-            };
+                };
             this->installFooter(releaser, padding);
         }
 
@@ -151,7 +153,7 @@ public:
     T* make(Args&&... args) {
         return this->make([&](void* objStart) {
             return new(objStart) T(std::forward<Args>(args)...);
-        });
+            });
     }
 
     template <typename T>
@@ -218,7 +220,8 @@ private:
         if (std::is_trivially_destructible<T>::value) {
             objStart = this->allocObject(arraySize, alignment);
             fCursor = objStart + arraySize;
-        } else {
+        }
+        else {
             constexpr uint32_t overhead = sizeof(Footer) + sizeof(uint32_t);
             AssertRelease(arraySize <= std::numeric_limits<uint32_t>::max() - overhead);
             uint32_t totalSize = arraySize + overhead;
@@ -236,7 +239,7 @@ private:
                     uint32_t count;
                     memmove(&count, objEnd, sizeof(uint32_t));
                     char* objStart = objEnd - count * sizeof(T);
-                    T* array = (T*) objStart;
+                    T* array = (T*)objStart;
                     for (uint32_t i = 0; i < count; i++) {
                         array[i].~T();
                     }
@@ -248,9 +251,9 @@ private:
         return (T*)objStart;
     }
 
-    char*          fDtorCursor;
-    char*          fCursor;
-    char*          fEnd;
+    char* fDtorCursor;
+    char* fCursor;
+    char* fEnd;
 
     SkFibBlockSizes<std::numeric_limits<uint32_t>::max()> fFibonacciProgression;
 };
@@ -264,6 +267,7 @@ template <size_t InlineStorageSize>
 class SkSTArenaAlloc : private std::array<char, InlineStorageSize>, public SkArenaAlloc {
 public:
     explicit SkSTArenaAlloc(size_t firstHeapAllocation = InlineStorageSize)
-        : SkArenaAlloc{this->data(), this->size(), firstHeapAllocation} {}
+        : SkArenaAlloc{ this->data(), this->size(), firstHeapAllocation } {
+    }
 };
-}  // namespace pk
+ECK_SKIA_TESS_NAMESPACE_END

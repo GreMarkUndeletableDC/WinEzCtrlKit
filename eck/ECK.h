@@ -130,6 +130,8 @@ enum MONITOR_DPI_TYPE;
 #define ECK_LYRIC_NAMESPACE_END         }
 #define ECK_UIBASIC_NAMESPACE_BEGIN     namespace UiBasic {
 #define ECK_UIBASIC_NAMESPACE_END       }
+#define KW2D_NAMESPACE_BEGIN            namespace Kw {
+#define KW2D_NAMESPACE_END              }
 
 #pragma region Template
 ECK_NAMESPACE_BEGIN

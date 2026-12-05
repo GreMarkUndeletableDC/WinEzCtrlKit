@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2008 The Android Open Source Project
  *
  * Use of this source code is governed by a BSD-style license that can be
@@ -13,7 +13,7 @@
 #include "SkSafe_math.h"
 
 
-namespace pk {
+ECK_SKIA_TESS_NAMESPACE_BEGIN
 /** Convert a sign-bit int (i.e. float interpreted as int) into a 2s compliement
     int. This also converts -0 (0x80000000) to 0. Doing this to a float allows
     it to be compared using normal C operators (<, <=, etc.)
@@ -39,7 +39,7 @@ static inline int32_t SkFloat2Bits(float x) {
 }
 
 constexpr int32_t gFloatBits_exponent_mask = 0x7F800000;
-constexpr int32_t gFloatBits_matissa_mask  = 0x007FFFFF;
+constexpr int32_t gFloatBits_matissa_mask = 0x007FFFFF;
 
 static inline bool SkFloatBits_IsFinite(int32_t bits) {
     return (bits & gFloatBits_exponent_mask) != gFloatBits_exponent_mask;
@@ -47,7 +47,7 @@ static inline bool SkFloatBits_IsFinite(int32_t bits) {
 
 static inline bool SkFloatBits_IsInf(int32_t bits) {
     return ((bits & gFloatBits_exponent_mask) == gFloatBits_exponent_mask) &&
-            (bits & gFloatBits_matissa_mask) == 0;
+        (bits & gFloatBits_matissa_mask) == 0;
 }
 
 /** Return the float as a 2s compliment int. Just to be used to compare floats
@@ -61,5 +61,5 @@ static inline int32_t SkFloatAs2sCompliment(float x) {
 
 //  Scalar wrappers for float-bit routines
 
-#define PkScalarAs2sCompliment(x)    SkFloatAs2sCompliment(x)
-}  // namespace pk
+#define SkScalarAs2sCompliment(x)    SkFloatAs2sCompliment(x)
+ECK_SKIA_TESS_NAMESPACE_END

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2006 The Android Open Source Project
  *
  * Use of this source code is governed by a BSD-style license that can be
@@ -9,7 +9,7 @@
 
 #include "SkTypes.h"
 
-namespace pk {
+ECK_SKIA_TESS_NAMESPACE_BEGIN
 // 64bit -> 32bit utilities
 
 // Handy util that can be passed two ints, and will automatically promote to
@@ -36,7 +36,7 @@ template <typename T> constexpr inline bool SkIsPow2(T value) {
  *  Only valid if a and b are unsigned and <= 32767 and shift is > 0 and <= 8
  */
 static inline unsigned SkMul16ShiftRound(U16CPU a, U16CPU b, int shift) {
-    unsigned prod = a*b + (1 << (shift - 1));
+    unsigned prod = a * b + (1 << (shift - 1));
     return (prod + (prod >> shift)) >> shift;
 }
 
@@ -45,6 +45,6 @@ static inline unsigned SkMul16ShiftRound(U16CPU a, U16CPU b, int shift) {
  *  Only valid if a and b are unsigned and <= 32767.
  */
 static inline U8CPU SkMulDiv255Round(U16CPU a, U16CPU b) {
-    return SkMul16ShiftRound(a,b,8);
+    return SkMul16ShiftRound(a, b, 8);
 }
-}  // namespace pk
+ECK_SKIA_TESS_NAMESPACE_END
