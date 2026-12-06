@@ -27,9 +27,6 @@
 
 ECK_MIL_TESS_NAMESPACE_BEGIN
 
-
-
-
 const WORD CHAIN_REVERSED =         0x0010;    // Reversed upon creation
 const WORD CHAIN_COINCIDENT =       0X0020;    // Coinicides with active chain on its right
 

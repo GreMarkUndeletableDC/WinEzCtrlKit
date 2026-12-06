@@ -53,7 +53,7 @@ inline static
 UINT
 EaNumDigits(
     const UINT* nn,          // The unsigned number base address.
-    UINT nl                                  // The unsigned number length.
+    UINT nl                  // The unsigned number length.
     )
 {
     Assert(nl > 0);
@@ -104,9 +104,9 @@ inline static
 COMPARISON
 EaCompare(
     const UINT* mm,              // First number base address
-    int ml,                                   // First number length
+    int ml,                      // First number length
     const UINT* nn,              // Second number base address
-    int nl                                    // Second number length
+    int nl                       // Second number length
     )
 {
     Assert(mm && nn && ml > 0 && nl > 0);
@@ -146,9 +146,9 @@ EaCompare(
 inline static
 void
 EaCopyDigitsAndZeroOverflowDigit(
-    UINT* dest,  // Destination number base address
-    const UINT* source,          // Source number base address
-    int nl             // Number of digits to copy, must be > 0
+    UINT* dest,         // Destination number base address
+    const UINT* source, // Source number base address
+    int nl              // Number of digits to copy, must be > 0
     )
 {
     // Copy the nl first digits of source into destination, set the last digit of destination to 0.
@@ -172,9 +172,9 @@ EaCopyDigitsAndZeroOverflowDigit(
 inline static
 void
 EaCopyDigits(
-    UINT* dest,       // Destination number base
-    const UINT* source,              // Source number base
-    int nl                 // Number of digits to copy, must be > 0
+    UINT* dest,         // Destination number base
+    const UINT* source, // Source number base
+    int nl              // Number of digits to copy, must be > 0
     )
 {
     // Copy the nl first digits of source into destination.
@@ -201,9 +201,9 @@ EaCopyDigits(
 inline static
 UINT
 EaAddCarry(
-    UINT* nn,      // The unsigned number base address.
-    int nl, // The number of significant digits.
-    UINT uCarryIn                     // Carry, either 0 or 1.
+    UINT* nn,       // The unsigned number base address.
+    int nl,         // The number of significant digits.
+    UINT uCarryIn   // Carry, either 0 or 1.
 )
 {
     Assert(nn && nl > 0 && (uCarryIn < 2));
@@ -248,9 +248,9 @@ EaAddCarry(
 inline static
 UINT
 EaSubtractBorrow(
-    UINT* nn,    // The unsigned number base address.
-    int nl,                         // The number of significant digits
-    UINT uBorrowIn                  // Borrow, either 0 or 1.
+    UINT* nn,       // The unsigned number base address.
+    int nl,         // The number of significant digits
+    UINT uBorrowIn  // Borrow, either 0 or 1.
 )
 {
     Assert(nn && nl > 0 && (uBorrowIn < 2));
@@ -291,11 +291,11 @@ EaSubtractBorrow(
 inline static
 UINT
 EaAdd(
-    UINT* mm,                 // The first number.
-    int ml,            // The first number number of significant digits.
-    const UINT* nn,              // The second number.
-    int nl,                    // The second number number of significant digits.
-    UINT uCarryIn                                // Carry, either 0 or 1.
+    UINT* mm,       // The first number.
+    int ml,         // The first number number of significant digits.
+    const UINT* nn, // The second number.
+    int nl,         // The second number number of significant digits.
+    UINT uCarryIn   // Carry, either 0 or 1.
     )
 {
     Assert(mm && ml > 0 && nn && nl > 0 && (uCarryIn < 2) && ml >= nl);
@@ -339,11 +339,11 @@ EaAdd(
 inline static
 UINT
 EaSubtract(
-    UINT* mm,                 // The first number.
-    int ml,               // The first number number of significant digits.
-    const UINT* nn,              // The second number.
-    int nl,                    // The second number number of significant digits.
-    UINT uBorrowIn                               // Borrow, either 0 or 1.
+    UINT* mm,       // The first number.
+    int ml,         // The first number number of significant digits.
+    const UINT* nn, // The second number.
+    int nl,         // The second number number of significant digits.
+    UINT uBorrowIn  // Borrow, either 0 or 1.
     )
 {
     Assert(mm && ml > 0 && nn && nl > 0 && uBorrowIn < 2 && ml >= nl);
@@ -393,11 +393,11 @@ EaSubtract(
 inline static
 UINT
 EaMultiplyDigit(
-    UINT* pp,          // The sum.
-    int pl,  // The sum's number of digits.
-    const UINT* mm,       // The multiplier, strictly shorter than the sum.
-    int ml,     // The multiplier's number of significant digits.
-    UINT d                                // The multiplicand.
+    UINT* pp,       // The sum.
+    int pl,         // The sum's number of digits.
+    const UINT* mm, // The multiplier, strictly shorter than the sum.
+    int ml,         // The multiplier's number of significant digits.
+    UINT d          // The multiplicand.
     )
 {
     Assert(pp && mm && pl > ml && ml > 0);
@@ -459,10 +459,10 @@ UINT
 EaMultiply(
     UINT* pp,        // The sum.
     __range(ml+nl, MAX_DIGITS) int pl,  // The sum's number of digits.
-    const UINT* mm,     // The multiplier.
-    int ml,   // The multiplier's number of significant digits.
-    const UINT* nn,     // The multiplicand
-    int nl    // The multiplicand's number of significant digits.
+    const UINT* mm, // The multiplier.
+    int ml,         // The multiplier's number of significant digits.
+    const UINT* nn, // The multiplicand
+    int nl          // The multiplicand's number of significant digits.
     )
 {
     Assert(pp && pl > 0 && mm && ml > 0 && nn && nl > 0);

@@ -26,8 +26,8 @@ ECK_MIL_TESS_NAMESPACE_BEGIN
 
 // Macros
 
-    // Round interval bounds outward without aliasing or depending on the host ABI.
-    inline double NextDouble(double x)
+// Round interval bounds outward without aliasing or depending on the host ABI.
+inline double NextDouble(double x)
 {
     return std::nextafter(x, std::numeric_limits<double>::infinity());
 }

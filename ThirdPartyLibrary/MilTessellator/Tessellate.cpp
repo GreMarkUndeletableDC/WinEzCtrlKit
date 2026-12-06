@@ -43,7 +43,7 @@ KeepCeilingCorner(
     // Intersections have approximate grid coordinates. Retain a collinear
     // ceiling vertex until a proper triangle can use it; emitting then dropping
     // a zero-area ear here would otherwise leave a T-junction at that vertex.
-    constexpr double gridError = 8 * DBL_EPSILON * LARGESTINTEGER26;
+    const double gridError = 8 * DBL_EPSILON * LARGESTINTEGER26;
     const double rounding = gridError * (abs(u.X) + abs(u.Y) + abs(v.X) + abs(v.Y));
     return Determinant(u, v) >= -rounding;
 }

@@ -44,19 +44,19 @@ using EventComparator = GrAATriangulator::EventComparator;
 
 struct SSVertex {
     SSVertex(Vertex* v) : fVertex(v) {}
-    Vertex* fVertex;
-    SSEdge* fPrev;
-    SSEdge* fNext;
+    Vertex* fVertex{};
+    SSEdge* fPrev{};
+    SSEdge* fNext{};
 };
 
 struct GrAATriangulator::SSEdge {
     SSEdge(Edge* edge, SSVertex* prev, SSVertex* next)
         : fEdge(edge), fPrev(prev), fNext(next) {
     }
-    Edge* fEdge;
-    Event* fEvent;
-    SSVertex* fPrev;
-    SSVertex* fNext;
+    Edge* fEdge{};
+    Event* fEvent{};
+    SSVertex* fPrev{};
+    SSVertex* fNext{};
 };
 
 typedef std::unordered_map<Vertex*, SSVertex*> SSVertexMap;
