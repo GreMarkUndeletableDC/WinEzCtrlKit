@@ -1,0 +1,464 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>16.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{B3D1A6E8-5C42-4F17-9E80-A1C2D3E4F560}</ProjectGuid>
+    <RootNamespace>ThirdPartyLibrary</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;ECK_OPT_MYDBG;ECK_OPT_DISABLE_5260=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <FloatingPointModel>Precise</FloatingPointModel>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);$(MSBuildThisFileDirectory)..;$(MSBuildThisFileDirectory)Detours;$(MSBuildThisFileDirectory)FastFloat;$(MSBuildThisFileDirectory)MilTessellator;$(MSBuildThisFileDirectory)PhNt;$(MSBuildThisFileDirectory)PugiXml;$(MSBuildThisFileDirectory)SkiaTessellator;$(MSBuildThisFileDirectory)UCharDet;$(MSBuildThisFileDirectory)UCharDet\LangModels;$(MSBuildThisFileDirectory)YyJson;$(MSBuildThisFileDirectory)ZLib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;ECK_OPT_MYDBG;ECK_OPT_DISABLE_5260=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <FloatingPointModel>Precise</FloatingPointModel>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);$(MSBuildThisFileDirectory)..;$(MSBuildThisFileDirectory)Detours;$(MSBuildThisFileDirectory)FastFloat;$(MSBuildThisFileDirectory)MilTessellator;$(MSBuildThisFileDirectory)PhNt;$(MSBuildThisFileDirectory)PugiXml;$(MSBuildThisFileDirectory)SkiaTessellator;$(MSBuildThisFileDirectory)UCharDet;$(MSBuildThisFileDirectory)UCharDet\LangModels;$(MSBuildThisFileDirectory)YyJson;$(MSBuildThisFileDirectory)ZLib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;_WINDOWS;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;ECK_OPT_MYDBG;ECK_OPT_DISABLE_5260=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <FloatingPointModel>Precise</FloatingPointModel>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);$(MSBuildThisFileDirectory)..;$(MSBuildThisFileDirectory)Detours;$(MSBuildThisFileDirectory)FastFloat;$(MSBuildThisFileDirectory)MilTessellator;$(MSBuildThisFileDirectory)PhNt;$(MSBuildThisFileDirectory)PugiXml;$(MSBuildThisFileDirectory)SkiaTessellator;$(MSBuildThisFileDirectory)UCharDet;$(MSBuildThisFileDirectory)UCharDet\LangModels;$(MSBuildThisFileDirectory)YyJson;$(MSBuildThisFileDirectory)ZLib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;_WINDOWS;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_DEPRECATE;ECK_OPT_MYDBG;ECK_OPT_DISABLE_5260=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <FloatingPointModel>Precise</FloatingPointModel>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);$(MSBuildThisFileDirectory)..;$(MSBuildThisFileDirectory)Detours;$(MSBuildThisFileDirectory)FastFloat;$(MSBuildThisFileDirectory)MilTessellator;$(MSBuildThisFileDirectory)PhNt;$(MSBuildThisFileDirectory)PugiXml;$(MSBuildThisFileDirectory)SkiaTessellator;$(MSBuildThisFileDirectory)UCharDet;$(MSBuildThisFileDirectory)UCharDet\LangModels;$(MSBuildThisFileDirectory)YyJson;$(MSBuildThisFileDirectory)ZLib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="Detours\detours.h" />
+    <ClInclude Include="Detours\detver.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Detours\creatwth.cpp" />
+    <ClCompile Include="Detours\detours.cpp" />
+    <ClCompile Include="Detours\disasm.cpp" />
+    <ClCompile Include="Detours\disolarm.cpp" />
+    <ClCompile Include="Detours\disolarm64.cpp" />
+    <ClCompile Include="Detours\disolia64.cpp" />
+    <ClCompile Include="Detours\disolx64.cpp" />
+    <ClCompile Include="Detours\disolx86.cpp" />
+    <ClCompile Include="Detours\image.cpp" />
+    <ClCompile Include="Detours\modules.cpp" />
+    <ClCompile Include="Detours\uimports.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="FastFloat\ascii_number.h" />
+    <ClInclude Include="FastFloat\bigint.h" />
+    <ClInclude Include="FastFloat\constexpr_feature_detect.h" />
+    <ClInclude Include="FastFloat\decimal_to_binary.h" />
+    <ClInclude Include="FastFloat\digit_comparison.h" />
+    <ClInclude Include="FastFloat\fast_float.h" />
+    <ClInclude Include="FastFloat\fast_table.h" />
+    <ClInclude Include="FastFloat\float_common.h" />
+    <ClInclude Include="FastFloat\parse_number.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="MilTessellator\BaseTypes.h" />
+    <ClInclude Include="MilTessellator\ExactArithmetic.h" />
+    <ClInclude Include="MilTessellator\GeometryTessellator.h" />
+    <ClInclude Include="MilTessellator\Heap.h" />
+    <ClInclude Include="MilTessellator\IntervalArithmetic.h" />
+    <ClInclude Include="MilTessellator\LineSegmentIntersection.h" />
+    <ClInclude Include="MilTessellator\Scanner.h" />
+    <ClInclude Include="MilTessellator\Tessellate.h" />
+    <ClInclude Include="MilTessellator\WpfCompat.h" />
+    <ClInclude Include="MilTessellator\WpfTessellator.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="MilTessellator\ExactArithmetic.cpp" />
+    <ClCompile Include="MilTessellator\GeometryTessellator.cpp" />
+    <ClCompile Include="MilTessellator\LineSegmentIntersection.cpp" />
+    <ClCompile Include="MilTessellator\Scanner.cpp" />
+    <ClCompile Include="MilTessellator\Tessellate.cpp" />
+    <ClCompile Include="MilTessellator\WpfTessellator.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="PhNt\ntafd.h" />
+    <ClInclude Include="PhNt\ntbcd.h" />
+    <ClInclude Include="PhNt\ntd3dkmt.h" />
+    <ClInclude Include="PhNt\ntdbg.h" />
+    <ClInclude Include="PhNt\ntexapi.h" />
+    <ClInclude Include="PhNt\ntgdi.h" />
+    <ClInclude Include="PhNt\ntimage.h" />
+    <ClInclude Include="PhNt\ntintsafe.h" />
+    <ClInclude Include="PhNt\ntioapi.h" />
+    <ClInclude Include="PhNt\ntkeapi.h" />
+    <ClInclude Include="PhNt\ntldr.h" />
+    <ClInclude Include="PhNt\ntlpcapi.h" />
+    <ClInclude Include="PhNt\ntmisc.h" />
+    <ClInclude Include="PhNt\ntmmapi.h" />
+    <ClInclude Include="PhNt\ntnls.h" />
+    <ClInclude Include="PhNt\ntobapi.h" />
+    <ClInclude Include="PhNt\ntpebteb.h" />
+    <ClInclude Include="PhNt\ntpfapi.h" />
+    <ClInclude Include="PhNt\ntpnpapi.h" />
+    <ClInclude Include="PhNt\ntpoapi.h" />
+    <ClInclude Include="PhNt\ntpsapi.h" />
+    <ClInclude Include="PhNt\ntregapi.h" />
+    <ClInclude Include="PhNt\ntrtl.h" />
+    <ClInclude Include="PhNt\ntsam.h" />
+    <ClInclude Include="PhNt\ntseapi.h" />
+    <ClInclude Include="PhNt\ntsmss.h" />
+    <ClInclude Include="PhNt\ntstrsafe.h" />
+    <ClInclude Include="PhNt\ntsxs.h" />
+    <ClInclude Include="PhNt\nttmapi.h" />
+    <ClInclude Include="PhNt\nttp.h" />
+    <ClInclude Include="PhNt\nttypesafe.h" />
+    <ClInclude Include="PhNt\ntuser.h" />
+    <ClInclude Include="PhNt\ntwmi.h" />
+    <ClInclude Include="PhNt\ntwow64.h" />
+    <ClInclude Include="PhNt\ntxcapi.h" />
+    <ClInclude Include="PhNt\ntzwapi.h" />
+    <ClInclude Include="PhNt\phnt.h" />
+    <ClInclude Include="PhNt\phnt_ntdef.h" />
+    <ClInclude Include="PhNt\phnt_windows.h" />
+    <ClInclude Include="PhNt\smbios.h" />
+    <ClInclude Include="PhNt\subprocesstag.h" />
+    <ClInclude Include="PhNt\usermgr.h" />
+    <ClInclude Include="PhNt\winsta.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="PugiXml\pugiconfig.hpp" />
+    <ClInclude Include="PugiXml\pugixml.hpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="PugiXml\pugixml.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="SkiaTessellator\EckSkia.h" />
+    <ClInclude Include="SkiaTessellator\GrAATriangulator.h" />
+    <ClInclude Include="SkiaTessellator\GrTriangulator.h" />
+    <ClInclude Include="SkiaTessellator\SkArenaAlloc.h" />
+    <ClInclude Include="SkiaTessellator\SkFloatBits.h" />
+    <ClInclude Include="SkiaTessellator\SkFloatingPoint.h" />
+    <ClInclude Include="SkiaTessellator\SkMath.h" />
+    <ClInclude Include="SkiaTessellator\SkMathPriv.h" />
+    <ClInclude Include="SkiaTessellator\SkNx.h" />
+    <ClInclude Include="SkiaTessellator\SkNx_neon.h" />
+    <ClInclude Include="SkiaTessellator\SkNx_sse.h" />
+    <ClInclude Include="SkiaTessellator\SkPathTypes.h" />
+    <ClInclude Include="SkiaTessellator\SkPoint.h" />
+    <ClInclude Include="SkiaTessellator\SkPointPriv.h" />
+    <ClInclude Include="SkiaTessellator\SkRect.h" />
+    <ClInclude Include="SkiaTessellator\SkRectPriv.h" />
+    <ClInclude Include="SkiaTessellator\SkSafe_math.h" />
+    <ClInclude Include="SkiaTessellator\SkSafe32.h" />
+    <ClInclude Include="SkiaTessellator\SkScalar.h" />
+    <ClInclude Include="SkiaTessellator\SkTFitsIn.h" />
+    <ClInclude Include="SkiaTessellator\SkTo.h" />
+    <ClInclude Include="SkiaTessellator\SkTPin.h" />
+    <ClInclude Include="SkiaTessellator\SkTypes.h" />
+    <ClInclude Include="SkiaTessellator\SkVertexWriter.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="SkiaTessellator\GrAATriangulator.cpp" />
+    <ClCompile Include="SkiaTessellator\GrTriangulator.cpp" />
+    <ClCompile Include="SkiaTessellator\SkArenaAlloc.cpp" />
+    <ClCompile Include="SkiaTessellator\SkPoint.cpp" />
+    <ClCompile Include="SkiaTessellator\SkRect.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="UCharDet\CharDistribution.h" />
+    <ClInclude Include="UCharDet\JpCntx.h" />
+    <ClInclude Include="UCharDet\nsBig5Prober.h" />
+    <ClInclude Include="UCharDet\nsCharSetProber.h" />
+    <ClInclude Include="UCharDet\nsCJKDetector.h" />
+    <ClInclude Include="UCharDet\nsCodingStateMachine.h" />
+    <ClInclude Include="UCharDet\nsEscCharsetProber.h" />
+    <ClInclude Include="UCharDet\nsEUCJPProber.h" />
+    <ClInclude Include="UCharDet\nsEUCKRProber.h" />
+    <ClInclude Include="UCharDet\nsEUCTWProber.h" />
+    <ClInclude Include="UCharDet\nsGB2312Prober.h" />
+    <ClInclude Include="UCharDet\nsHebrewProber.h" />
+    <ClInclude Include="UCharDet\nsJohabProber.h" />
+    <ClInclude Include="UCharDet\nsLanguageDetector.h" />
+    <ClInclude Include="UCharDet\nsLanguageDetector-generated.h" />
+    <ClInclude Include="UCharDet\nsLatin1Prober.h" />
+    <ClInclude Include="UCharDet\nsMBCSGroupProber.h" />
+    <ClInclude Include="UCharDet\nsPkgInt.h" />
+    <ClInclude Include="UCharDet\nsSBCharSetProber.h" />
+    <ClInclude Include="UCharDet\nsSBCharSetProber-generated.h" />
+    <ClInclude Include="UCharDet\nsSBCSGroupProber.h" />
+    <ClInclude Include="UCharDet\nsSJISProber.h" />
+    <ClInclude Include="UCharDet\nsUniversalDetector.h" />
+    <ClInclude Include="UCharDet\nsUTF8Prober.h" />
+    <ClInclude Include="UCharDet\nscore.h" />
+    <ClInclude Include="UCharDet\prmem.h" />
+    <ClInclude Include="UCharDet\uchardet.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="UCharDet\CharDistribution.cpp" />
+    <ClCompile Include="UCharDet\JpCntx.cpp" />
+    <ClCompile Include="UCharDet\nsBig5Prober.cpp" />
+    <ClCompile Include="UCharDet\nsCharSetProber.cpp" />
+    <ClCompile Include="UCharDet\nsCJKDetector.cpp" />
+    <ClCompile Include="UCharDet\nsEscCharsetProber.cpp" />
+    <ClCompile Include="UCharDet\nsEscSM.cpp" />
+    <ClCompile Include="UCharDet\nsEUCJPProber.cpp" />
+    <ClCompile Include="UCharDet\nsEUCKRProber.cpp" />
+    <ClCompile Include="UCharDet\nsEUCTWProber.cpp" />
+    <ClCompile Include="UCharDet\nsGB2312Prober.cpp" />
+    <ClCompile Include="UCharDet\nsHebrewProber.cpp" />
+    <ClCompile Include="UCharDet\nsJohabProber.cpp" />
+    <ClCompile Include="UCharDet\nsLanguageDetector.cpp" />
+    <ClCompile Include="UCharDet\nsLatin1Prober.cpp" />
+    <ClCompile Include="UCharDet\nsMBCSGroupProber.cpp" />
+    <ClCompile Include="UCharDet\nsMBCSSM.cpp" />
+    <ClCompile Include="UCharDet\nsSBCharSetProber.cpp" />
+    <ClCompile Include="UCharDet\nsSBCSGroupProber.cpp" />
+    <ClCompile Include="UCharDet\nsSJISProber.cpp" />
+    <ClCompile Include="UCharDet\nsUniversalDetector.cpp" />
+    <ClCompile Include="UCharDet\nsUTF8Prober.cpp" />
+    <ClCompile Include="UCharDet\uchardet.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="UCharDet\LangModels\LangArabicModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangBelarusianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangBulgarianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangCatalanModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangCroatianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangCzechModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangDanishModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangEnglishModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangEsperantoModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangEstonianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangFinnishModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangFrenchModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangGeorgianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangGermanModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangGreekModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangHebrewModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangHindiModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangHungarianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangIrishModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangItalianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangLatvianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangLithuanianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangMacedonianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangMalteseModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangNorwegianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangPolishModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangPortugueseModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangRomanianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangRussianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangSerbianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangSlovakModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangSloveneModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangSpanishModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangSwedishModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangThaiModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangTurkishModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangUkrainianModel.cpp" />
+    <ClCompile Include="UCharDet\LangModels\LangVietnameseModel.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="YyJson\yyjson.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="YyJson\yyjson.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="ZLib\crc32.h" />
+    <ClInclude Include="ZLib\deflate.h" />
+    <ClInclude Include="ZLib\gzguts.h" />
+    <ClInclude Include="ZLib\inffast.h" />
+    <ClInclude Include="ZLib\inffixed.h" />
+    <ClInclude Include="ZLib\inflate.h" />
+    <ClInclude Include="ZLib\inftrees.h" />
+    <ClInclude Include="ZLib\trees.h" />
+    <ClInclude Include="ZLib\zconf.h" />
+    <ClInclude Include="ZLib\zlib.h" />
+    <ClInclude Include="ZLib\zutil.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="ZLib\adler32.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\compress.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\crc32.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\deflate.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\gzclose.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\gzlib.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\gzread.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\gzwrite.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\infback.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\inffast.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\inflate.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\inftrees.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\trees.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\uncompr.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="ZLib\zutil.c">
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Detours\LICENSE.txt" />
+    <None Include="Detours\README.txt" />
+    <None Include="FastFloat\LICENSE.txt" />
+    <None Include="FastFloat\README.txt" />
+    <None Include="LICENSE\LICENSE_win32-custom-menubar-aero-theme.txt" />
+    <None Include="MilTessellator\LICENSE.txt" />
+    <None Include="PhNt\LICENSE" />
+    <None Include="PugiXml\LICENSE.txt" />
+    <None Include="PugiXml\README.txt" />
+    <None Include="SkiaTessellator\LICENSE.txt" />
+    <None Include="ThirdParty.props" />
+    <None Include="ThirdParty_UCharDet.props" />
+    <None Include="UCharDet\EUCKRFreq.tab" />
+    <None Include="UCharDet\EUCTWFreq.tab" />
+    <None Include="UCharDet\GB2312Freq.tab" />
+    <None Include="UCharDet\JISFreq.tab" />
+    <None Include="UCharDet\JohabFreq.tab" />
+    <None Include="UCharDet\LICENSE.txt" />
+    <None Include="UCharDet\README.txt" />
+    <None Include="YyJson\LICENSE.txt" />
+    <None Include="YyJson\README.txt" />
+    <None Include="ZLib\LICENSE.txt" />
+    <None Include="ZLib\README.txt" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+  <PropertyGroup Condition="'$(EckBuildThirdParty)' != 'true'">
+    <BuildDependsOn>EckThirdPartyIntelliSenseOnly</BuildDependsOn>
+    <RebuildDependsOn>EckThirdPartyIntelliSenseOnly</RebuildDependsOn>
+    <CleanDependsOn>EckThirdPartyIntelliSenseOnly</CleanDependsOn>
+  </PropertyGroup>
+  <Target Name="EckThirdPartyIntelliSenseOnly">
+    <Message Importance="high" Text="ThirdPartyLibrary: IntelliSense-only project, build skipped (sources are compiled by WinEzCtrlKit via ThirdParty.props)." />
+  </Target>
+</Project>

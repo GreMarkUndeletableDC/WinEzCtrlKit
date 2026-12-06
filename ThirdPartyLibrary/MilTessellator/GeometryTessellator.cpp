@@ -1,4 +1,4 @@
-#include "GeometryTessellator.h"
+﻿#include "GeometryTessellator.h"
 #include "WpfTessellator.h"
 
 namespace Kw = eck::Kw;
@@ -9,85 +9,85 @@ namespace
 {
     struct Output
     {
-        std::vector<TVertex> vertices;
-        std::vector<TIndex> indices;
+        std::vector<TVertex> vVertex;
+        std::vector<VertexId> vIndex;
     };
     struct Delta
     {
         int y, x;
-        double value;
+        double Value;
     };
 }
 
-static constexpr double kRadius = 0.5;
-static constexpr HRESULT kUnsupported = HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
 static constexpr size_t kMaxCoverageDeltas = 2 * 1024 * 1024;
 
-static Point operator+(Point a, Point b) noexcept { return { a.x + b.x, a.y + b.y }; }
-static Point operator-(Point a, Point b) noexcept { return { a.x - b.x, a.y - b.y }; }
-static Point operator*(Point a, double s) noexcept { return { a.x * s, a.y * s }; }
-static double Dot(Point a, Point b) noexcept { return a.x * b.x + a.y * b.y; }
-static double Cross(Point a, Point b) noexcept { return a.x * b.y - a.y * b.x; }
-static Point Unit(Point a) noexcept
+MIL_FORCEINLINE static Kw::Vector2 ToKwVector(GpPointR a) noexcept
 {
-    const auto length = std::hypot(a.x, a.y);
-    return length == 0 ? Point{} : a * (1 / length);
+    return { (float)a.X, (float)a.Y };
 }
-static Kw::Vector2 ToPointF(Point a) noexcept { return { (float)a.x, (float)a.y }; }
-static Point ToPointD(Kw::Vector2 a) noexcept { return { a.x, a.y }; }
-static Point Baked(const TVertex& v) noexcept
+MIL_FORCEINLINE static GpPointR ToGpPointR(Kw::Vector2 a) noexcept
 {
-    // Round to the same precision as the actual host output before checking topology.
-    return ToPointD(ToPointF(ToPointD(v.ptAnchor) + ToPointD(v.vExtrusion) * kRadius));
+    return { a.x, a.y };
 }
 
+// 遍历输入路径
+//   1. 转为GpPointR
+//   2. 检索每个实心子图形的终点索引
 static HRESULT ReadPath(
-    Kw::ITessellationHost& host,
-    std::vector<Point>& points,
-    std::vector<TIndex>& ends) noexcept
+    _In_ Kw::ITessellationHost* pHost,
+    Mil_Out_buffer_ std::vector<GpPointR>& vPoint,
+    Mil_Out_buffer_ std::vector<VertexId>& vEnd) noexcept
 {
-    const Kw::Vector2* src{};
-    const Kw::PathType* types{};
-    UINT count{};
-    const auto hr = host.PaGetFlattenData(&src, &types, &count);
+    const Kw::Vector2* pInput{};
+    const Kw::PathType* pInputType{};
+    UINT cInput{};
+    const auto hr = pHost->PaGetFlattenData(&pInput, &pInputType, &cInput);
     if (FAILED(hr))
         return hr;
-    if (count && (!src || !types))
-        return E_INVALIDARG;
-    points.reserve(count);
-    bool filled = false;
-    size_t begin = 0;
-    const auto close = [&]() noexcept
+    if (cInput && (!pInput || !pInputType))
+        return WGXERR_INPUT_POINTER;
+
+    vPoint.reserve(cInput);
+    vEnd.clear();
+
+    bool bFill{};
+    size_t idxBegin{};
+    const auto FigureEnd = [&]() noexcept
         {
-            if (points.size() > begin + 1 && points.back().x == points[begin].x &&
-                points.back().y == points[begin].y)
-                points.pop_back();
-            if (points.size() - begin >= 3)
-                ends.push_back((TIndex)points.size());
+            if (vPoint.size() > idxBegin + 1 &&
+                vPoint.back().X == vPoint[idxBegin].X &&
+                vPoint.back().Y == vPoint[idxBegin].Y)
+                vPoint.pop_back();
+
+            if (vPoint.size() - idxBegin >= 3)// 如果路径有效闭合，记录终点索引
+                vEnd.push_back((VertexId)vPoint.size());
             else
-                points.resize(begin);
-            begin = points.size();
+                vPoint.resize(idxBegin);
+            idxBegin = vPoint.size();
         };
-    for (UINT i = 0; i < count; ++i)
+
+    for (UINT i = 0; i < cInput; ++i)
     {
-        if ((types[i] & Kw::PathType::FgBegin) != Kw::PathType{})
+        if ((pInputType[i] & Kw::PathType::FgBegin) != Kw::PathType::None)
         {
-            close();
-            filled = (types[i] & Kw::PathType::FgFill) != Kw::PathType{};
+            FigureEnd();
+            bFill = (pInputType[i] & Kw::PathType::FgFill) != Kw::PathType::None;
         }
-        else if (!filled)
+        else if (!bFill)
             continue;
-        else if ((types[i] & Kw::PathType::GmMask) != Kw::PathType::GmLine)
-            return E_INVALIDARG; // A control point must not turn into a polygon vertex.
-        if (!filled)
-            continue;
-        const auto pt = ToPointD(src[i]);
-        if (!std::isfinite(pt.x) || !std::isfinite(pt.y))
-            return E_INVALIDARG;
-        if (points.size() == begin || pt.x != points.back().x || pt.y != points.back().y)
-            points.push_back(pt);
+        else if ((pInputType[i] & Kw::PathType::GmMask) != Kw::PathType::GmLine)
+            return WGXERR_INPUT_NO_LINES;
+
+        if (bFill)
+        {
+            const auto pt = ToGpPointR(pInput[i]);
+            if (vPoint.size() == idxBegin ||
+                pt.X != vPoint.back().X ||
+                pt.Y != vPoint.back().Y)
+                vPoint.push_back(pt);
+        }
     }
-    close();
+    FigureEnd();
     return S_OK;
 }
 
@@ -98,27 +98,27 @@ static HRESULT ReadPath(
 static bool BuildAA(const Mesh& mesh, Output& output) noexcept
 {
     size_t boundaryPoints = 0;
-    for (const auto& loop : mesh.contours)
+    for (const auto& loop : mesh.vContour)
         boundaryPoints += loop.size();
-    if (uint64_t(mesh.vertices.size()) + 2ull * boundaryPoints > UINT_MAX ||
-        uint64_t(mesh.indices.size()) + 8ull * boundaryPoints > UINT_MAX)
+    if (uint64_t(mesh.vVertex.size()) + 2ull * boundaryPoints > UINT_MAX ||
+        uint64_t(mesh.vIndex.size()) + 8ull * boundaryPoints > UINT_MAX)
         return false;
-    output.vertices.clear();
-    output.indices.clear();
-    output.vertices.reserve(mesh.vertices.size() + 2 * boundaryPoints);
-    output.indices = mesh.indices;
-    output.indices.reserve(mesh.indices.size() + 8 * boundaryPoints);
-    for (const auto p : mesh.vertices)
-        output.vertices.push_back({ ToPointF(p), {}, 1.f });
-    struct Join { TIndex in, out; };
+    output.vVertex.clear();
+    output.vIndex.clear();
+    output.vVertex.reserve(mesh.vVertex.size() + 2 * boundaryPoints);
+    output.vIndex = mesh.vIndex;
+    output.vIndex.reserve(mesh.vIndex.size() + 8 * boundaryPoints);
+    for (const auto p : mesh.vVertex)
+        output.vVertex.push_back({ ToKwVector(p), {}, 1.f });
+    struct Join { VertexId in, out; };
     std::vector<Join> joins;
-    const auto makeOuter = [&](Point p, Point direction)
+    const auto makeOuter = [&](GpPointR p, GpPointR direction)
         {
-            const auto i = (TIndex)output.vertices.size();
-            output.vertices.push_back({ ToPointF(p), ToPointF(direction), 0.f });
+            const auto i = (VertexId)output.vVertex.size();
+            output.vVertex.push_back({ ToKwVector(p), ToKwVector(direction), 0.f });
             return i;
         };
-    for (const auto& loop : mesh.contours)
+    for (const auto& loop : mesh.vContour)
     {
         const auto n = loop.size();
         if (n < 3)
@@ -129,24 +129,24 @@ static bool BuildAA(const Mesh& mesh, Output& output) noexcept
             const auto id = loop[i];
             // D2D keeps one output vertex per scanner vertex even when two contour
             // sectors meet there; the last extrusion wins and both rings share it.
-            const auto p = mesh.vertices[id];
-            const auto a = Unit(p - mesh.vertices[loop[(i + n - 1) % n]]);
-            const auto b = Unit(mesh.vertices[loop[(i + 1) % n]] - p);
-            const Point na{ a.y,-a.x }, nb{ b.y,-b.x };
+            const auto p = mesh.vVertex[id];
+            const auto a = Unit(p - mesh.vVertex[loop[(i + n - 1) % n]]);
+            const auto b = Unit(mesh.vVertex[loop[(i + 1) % n]] - p);
+            const GpPointR na{ a.Y, -a.X }, nb{ b.Y, -b.X };
             const auto bisector = na + nb;
             const auto length = Dot(bisector, bisector);
-            output.vertices[id].vExtrusion = length < 1e-8 ? Kw::Vector2{}
-            : ToPointF(Unit(bisector) * -1);
+            output.vVertex[id].vExtrusion =
+                length < 1e-8 ? Kw::Vector2{} : ToKwVector(Unit(bisector) * -1);
             const auto in = makeOuter(p, na), out = makeOuter(p, nb);
             joins.push_back({ in,out });
             if (Cross(a, b) >= 0)
-                output.indices.insert(output.indices.end(), { in,out,id });
+                output.vIndex.insert(output.vIndex.end(), { in,out,id });
         }
         for (size_t i = 0; i < n; ++i)
         {
             const size_t j = (i + 1) % n;
             const auto a = loop[i], b = joins[i].out, c = joins[j].in, d = loop[j];
-            output.indices.insert(output.indices.end(), { a,b,d,d,b,c });
+            output.vIndex.insert(output.vIndex.end(), { a,b,d,d,b,c });
         }
     }
     return true;
@@ -155,19 +155,19 @@ static bool BuildAA(const Mesh& mesh, Output& output) noexcept
 // Sparse scanline integration of the already-resolved, oriented fill boundary. For each
 // edge piece in one cell, add a trapezoid in that cell and its signed height to the right.
 // A difference at the next cell makes processing independent of long constant spans.
-static bool AccumulateEdge(Point a, Point b, auto&& addDeltas) noexcept
+static bool AccumulateEdge(GpPointR a, GpPointR b, auto&& addDeltas) noexcept
 {
-    if (a.y == b.y)
+    if (a.Y == b.Y)
         return true;
-    const double sign = a.y < b.y ? -1 : 1; // A downward left-fill edge subtracts to its right.
-    if (a.y > b.y)
+    const double sign = a.Y < b.Y ? -1 : 1; // A downward left-fill edge subtracts to its right.
+    if (a.Y > b.Y)
         std::swap(a, b);
-    const auto slope = (b.x - a.x) / (b.y - a.y);
-    double ya = a.y, xa = a.x;
-    for (int y = (int)std::floor(a.y); ya < b.y; ++y)
+    const auto slope = (b.X - a.X) / (b.Y - a.Y);
+    double ya = a.Y, xa = a.X;
+    for (int y = (int)std::floor(a.Y); ya < b.Y; ++y)
     {
-        const auto yb = std::min(b.y, double(y + 1));
-        const auto xb = yb == b.y ? b.x : a.x + (yb - a.y) * slope;
+        const auto yb = std::min(b.Y, double(y + 1));
+        const auto xb = yb == b.Y ? b.X : a.X + (yb - a.Y) * slope;
         double lo = std::min(xa, xb), hi = std::max(xa, xb);
         int x = (int)std::floor(lo);
         const auto add = [&](double end, double height)
@@ -203,14 +203,14 @@ static bool BuildPixelCoverage(const Mesh& mesh, Output& output) noexcept
 {
     constexpr double kMaxCoord = 1 << 22; // x+0.5 must fit exactly in a float.
     double xmin = kMaxCoord, xmax = -kMaxCoord, ymin = kMaxCoord, ymax = -kMaxCoord;
-    for (const auto p : mesh.vertices)
+    for (const auto p : mesh.vVertex)
     {
-        if (!(std::abs(p.x) < kMaxCoord && std::abs(p.y) < kMaxCoord))
+        if (!(std::abs(p.X) < kMaxCoord && std::abs(p.Y) < kMaxCoord))
             return false;
-        xmin = std::min(xmin, p.x);
-        xmax = std::max(xmax, p.x);
-        ymin = std::min(ymin, p.y);
-        ymax = std::max(ymax, p.y);
+        xmin = std::min(xmin, p.X);
+        xmax = std::max(xmax, p.X);
+        ymin = std::min(ymin, p.Y);
+        ymax = std::max(ymax, p.Y);
     }
     const int top = (int)std::floor(ymin) - 1, bottom = (int)std::ceil(ymax);
     const int left = (int)std::floor(xmin) - 1, right = (int)std::ceil(xmax);
@@ -220,9 +220,9 @@ static bool BuildPixelCoverage(const Mesh& mesh, Output& output) noexcept
     size_t pieces = 0;
     const auto accumulate = [&](const auto& add) noexcept
         {
-            for (const auto& loop : mesh.contours)
+            for (const auto& loop : mesh.vContour)
                 for (size_t i = 0; i < loop.size(); ++i)
-                    if (!AccumulateEdge(mesh.vertices[loop[i]], mesh.vertices[loop[(i + 1) % loop.size()]],
+                    if (!AccumulateEdge(mesh.vVertex[loop[i]], mesh.vVertex[loop[(i + 1) % loop.size()]],
                         [&](int y, int x, double a, double b)
                         {
                             if (++pieces > kMaxCoverageDeltas / 2)
@@ -291,7 +291,7 @@ static bool BuildPixelCoverage(const Mesh& mesh, Output& output) noexcept
             while (i < deltas.size() && y == deltas[i].y)
             {
                 const int x = deltas[i].x;
-                do { coverage += deltas[i++].value; } while (i < deltas.size() && y == deltas[i].y && x == deltas[i].x);
+                do { coverage += deltas[i++].Value; } while (i < deltas.size() && y == deltas[i].y && x == deltas[i].x);
                 sample(row, x, prevAlpha, coverage);
             }
             sample(row, right, prevAlpha, 0);
@@ -364,18 +364,18 @@ static bool BuildPixelCoverage(const Mesh& mesh, Output& output) noexcept
 
     const auto vertex = [&](int x, size_t y, BYTE alpha) noexcept
         {
-            const auto id = (TIndex)output.vertices.size();
-            output.vertices.push_back({ {float(x) + 0.5f,float(top + (int)y) + 0.5f},{},alpha / 255.f });
+            const auto id = (VertexId)output.vVertex.size();
+            output.vVertex.push_back({ {float(x) + 0.5f,float(top + (int)y) + 0.5f},{},alpha / 255.f });
             return id;
         };
-    output.indices.reserve(patches.size() * 6);
-    using Entry = std::pair<int, TIndex>;
+    output.vIndex.reserve(patches.size() * 6);
+    using Entry = std::pair<int, VertexId>;
     std::vector<Entry> oldBottom, newBottom;
     size_t y0 = size_t(-1), y1 = size_t(-1), cursor = 0;
     Entry lastTop{ INT_MIN, 0 };
     for (const auto& p : patches)
     {
-        TIndex tl, tr, bl, br;
+        VertexId tl, tr, bl, br;
         if (p.extended)
         {
             tl = vertex(p.left, p.top, p.tl);
@@ -419,83 +419,97 @@ static bool BuildPixelCoverage(const Mesh& mesh, Output& output) noexcept
             br = lower(p.right, p.br);
         }
         if (p.tl || p.tr || p.bl)
-            output.indices.insert(output.indices.end(), { tl,tr,bl });
+            output.vIndex.insert(output.vIndex.end(), { tl,tr,bl });
         if (p.tr || p.bl || p.br)
-            output.indices.insert(output.indices.end(), { tr,br,bl });
+            output.vIndex.insert(output.vIndex.end(), { tr,br,bl });
     }
     return true;
 }
 
-static HRESULT Emit(Kw::ITessellationHost& host, const Output& output, bool realization) noexcept
+static HRESULT Emit(Kw::ITessellationHost& host, const Output& output, bool rawExtrusion) noexcept
 {
-    if (output.indices.empty())
+    if (output.vIndex.empty())
         return S_OK;
     const auto base = host.TslGetVertexCount();
-    if (output.vertices.size() > UINT_MAX - base || output.indices.size() > UINT_MAX)
+    if (output.vVertex.size() > UINT_MAX - base || output.vIndex.size() > UINT_MAX)
         return HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW);
-    auto hr = host.TslReserveVertex((UINT)output.vertices.size());
+    auto hr = host.TslReserveVertex((UINT)output.vVertex.size());
     if (FAILED(hr))
         return hr;
-    hr = host.TslReserveIndex((UINT)output.indices.size());
+    hr = host.TslReserveIndex((UINT)output.vIndex.size());
     if (FAILED(hr))
         return hr;
-    for (const auto& v : output.vertices)
+    const auto radius = host.TslGetAaBandWidth() * 0.5f;
+    for (const auto& v : output.vVertex)
     {
-        if (realization)
+        if (rawExtrusion)
             host.TslAppendRawExtrusionVertex(v);
         else
         {
-            const auto pt = ToPointF(Baked(v));
-            host.TslAppendVertex(pt.x, pt.y, v.fCoverage);
+            const auto pt = v.ptAnchor + v.vExtrusion * radius;
+            host.TslAppendVertex(pt.x, pt.y, v.kCoverage);
         }
     }
-    for (size_t i = 0; i < output.indices.size(); i += 3)
-        host.TslAppendTriangle(base + output.indices[i], base + output.indices[i + 1], base + output.indices[i + 2]);
+    for (size_t i = 0; i < output.vIndex.size(); i += 3)
+        host.TslAppendTriangle(base + output.vIndex[i], base + output.vIndex[i + 1], base + output.vIndex[i + 2]);
     return S_OK;
 }
 
-HRESULT TessellateGeometry(Kw::ITessellationHost* pHost, Kw::TessellationMode mode) noexcept
+HRESULT TessellateGeometry(
+    _In_ Kw::ITessellationHost* pHost,
+    Kw::TessellationMode eMode) noexcept
 {
+    HRESULT hr;
     if (!pHost)
         return E_POINTER;
+    if (eMode == Kw::TessellationMode::SkiaAliased ||
+        eMode == Kw::TessellationMode::SkiaAntiAliased)
+        return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
     if (pHost->PaIsEmpty())
-        return S_OK;
-    // Skia modes are dispatched by the public eck::Kw::TessellateGeometry entry.
-    if (mode == Kw::TessellationMode::SkiaAliased || mode == Kw::TessellationMode::SkiaAntiAliased)
-        return kUnsupported;
+        return S_FALSE;
 
-    std::vector<Point> points;
-    std::vector<TIndex> ends;
-    auto hr = ReadPath(*pHost, points, ends);
-    if (FAILED(hr) || ends.empty())
+    // -- 读入路径数据
+
+    std::vector<GpPointR> vPoint{};
+    std::vector<VertexId> vEnd{};
+    hr = ReadPath(pHost, vPoint, vEnd);
+    if (FAILED(hr))
         return hr;
-    Mesh mesh;
-    hr = Tessellate(
-        points, ends,
-        pHost->PaGetFillType() == Kw::FillType::Alternate,
-        mesh);
-    if (FAILED(hr) || mesh.indices.empty())
+    if (vPoint.empty())
+        return S_FALSE;
+
+    // -- WpfGfx无抗锯齿细分
+
+    Mesh Mesh{};
+    hr = Tessellate(Mesh, vPoint, vEnd,
+        pHost->PaGetFillType() == Kw::FillType::Alternate);
+    if (FAILED(hr))
         return hr;
+    if (Mesh.vVertex.empty())
+        return S_FALSE;
+
+    // -- 后处理，增加抗锯齿并录制到ITessellationHost
+
     Output output;
-    switch (mode)
+    switch (eMode)
     {
     case Kw::TessellationMode::MilAliased:
-        output.vertices.reserve(mesh.vertices.size());
-        for (const auto p : mesh.vertices)
-            output.vertices.push_back({ ToPointF(p), {}, 1.f });
-        output.indices = std::move(mesh.indices);
+        output.vVertex.reserve(Mesh.vVertex.size());
+        for (const auto p : Mesh.vVertex)
+            output.vVertex.push_back({ ToKwVector(p), {}, 1.f });
+        output.vIndex = std::move(Mesh.vIndex);
         break;
     case Kw::TessellationMode::MilRawExtrusion:
-        if (!BuildAA(mesh, output))
-            return kUnsupported;
+        if (!BuildAA(Mesh, output))
+            return WGXERR_BUILD_FAILED;
         return Emit(*pHost, output, true);
     case Kw::TessellationMode::MilAntiAliased:
-        if (!BuildAA(mesh, output))
-            return kUnsupported;
+        if (!BuildAA(Mesh, output))
+            return WGXERR_BUILD_FAILED;
         break;
     case Kw::TessellationMode::MilPixelCoverage:
-        if (!BuildPixelCoverage(mesh, output))
-            return kUnsupported;
+        if (!BuildPixelCoverage(Mesh, output))
+            return WGXERR_BUILD_FAILED;
         break;
     default:
         return E_INVALIDARG;

@@ -13,6 +13,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "UnitTest", "UnitTest\UnitTe
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "EckTemplate", "EckTemplate\EckTemplate.vcxproj", "{BD5AE098-1C5A-48BC-8CCD-26F78FF503E9}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ThirdPartyLibrary", "ThirdPartyLibrary\ThirdPartyLibrary.vcxproj", "{B3D1A6E8-5C42-4F17-9E80-A1C2D3E4F560}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|ARM64 = Debug|ARM64
@@ -83,6 +85,12 @@ Global
 		{BD5AE098-1C5A-48BC-8CCD-26F78FF503E9}.Release|x64.Build.0 = Release|x64
 		{BD5AE098-1C5A-48BC-8CCD-26F78FF503E9}.Release|x86.ActiveCfg = Release|Win32
 		{BD5AE098-1C5A-48BC-8CCD-26F78FF503E9}.Release|x86.Build.0 = Release|Win32
+		{B3D1A6E8-5C42-4F17-9E80-A1C2D3E4F560}.Debug|ARM64.ActiveCfg = Debug|x64
+		{B3D1A6E8-5C42-4F17-9E80-A1C2D3E4F560}.Debug|x64.ActiveCfg = Debug|x64
+		{B3D1A6E8-5C42-4F17-9E80-A1C2D3E4F560}.Debug|x86.ActiveCfg = Debug|Win32
+		{B3D1A6E8-5C42-4F17-9E80-A1C2D3E4F560}.Release|ARM64.ActiveCfg = Release|x64
+		{B3D1A6E8-5C42-4F17-9E80-A1C2D3E4F560}.Release|x64.ActiveCfg = Release|x64
+		{B3D1A6E8-5C42-4F17-9E80-A1C2D3E4F560}.Release|x86.ActiveCfg = Release|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

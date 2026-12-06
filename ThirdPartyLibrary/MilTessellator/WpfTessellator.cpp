@@ -1,221 +1,214 @@
-﻿#include "Tessellate.h"
+﻿#include "WpfTessellator.h"
+#include "Tessellate.h"
 
 #include <unordered_map>
 
 ECK_MIL_TESS_NAMESPACE_BEGIN
-static double Cross(const Point& a, const Point& b, const Point& c) noexcept
-{
-    return (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-}
-
 class MeshSink final : public GeometrySink
 {
+private:
+    Mesh* m_pMesh;
 public:
-    Mesh mesh;
+    constexpr MeshSink(Mesh* pMesh_) noexcept : m_pMesh{ pMesh_ } {}
 
-    HRESULT AddVertex(const GpPointR& point, VertexId* id) override
+    HRESULT AddVertex(const GpPointR& pt, VertexId* id) noexcept override
     {
-        if (mesh.vertices.size() == InvalidVertex)
-            return E_OUTOFMEMORY;
-        *id = static_cast<VertexId>(mesh.vertices.size());
-        mesh.vertices.push_back({ point.X, point.Y });
+        *id = static_cast<VertexId>(m_pMesh->vVertex.size());
+        m_pMesh->vVertex.push_back(pt);
         return S_OK;
     }
 
-    GpPointR GetVertex(VertexId id) const override
+    GpPointR GetVertex(VertexId id) const noexcept override
     {
-        return { mesh.vertices[id].x, mesh.vertices[id].y };
+        return m_pMesh->vVertex[id];
     }
 
-    HRESULT AddTriangle(VertexId a, VertexId b, VertexId c) override
+    HRESULT AddTriangle(VertexId a, VertexId b, VertexId c) noexcept override
     {
         if (a != b && a != c && b != c)
-            mesh.indices.insert(mesh.indices.end(), { a, b, c });
+            m_pMesh->vIndex.insert(m_pMesh->vIndex.end(), { a, b, c });
         return S_OK;
     }
 };
 
 using EdgeKey = std::uint64_t;
-EdgeKey UndirectedEdge(VertexId a, VertexId b)
+MIL_FORCEINLINE constexpr EdgeKey UndirectedEdge(VertexId a, VertexId b) noexcept
 {
-    return (EdgeKey((std::min)(a, b)) << 32) | (std::max)(a, b);
+    return (EdgeKey(std::min(a, b)) << 32) | std::max(a, b);
 }
 
-std::size_t NextCorner(std::size_t i)
+MIL_FORCEINLINE constexpr size_t NextCorner(size_t i) noexcept
 {
-    return i % 3 == 2 ? i - 2 : i + 1;
+    return (i % 3 == 2) ? (i - 2) : (i + 1);
 }
 
 // Pair directed half-edges of the CCW fill triangles. At a pinch vertex,
 // walk through the incident filled fan instead of picking an arbitrary
 // next edge by vertex ID. Each arc is visited once over all these walks.
-HRESULT ExtractContours(Mesh& mesh)
+static HRESULT ExtractContours(Mesh& Mesh) noexcept
 {
-    auto& idx = mesh.indices;
-    constexpr auto none = (std::numeric_limits<std::size_t>::max)();
-    std::vector<std::size_t> opposite(idx.size(), none);
-    std::unordered_map<EdgeKey, std::size_t> edges;
-    edges.reserve(idx.size());
-    for (std::size_t i = 0; i < idx.size(); ++i)
+    auto& vIndex = Mesh.vIndex;
+
+    std::vector<size_t> vOpposite(vIndex.size(), SIZE_MAX);
+    std::unordered_map<EdgeKey, size_t> hmEdge{};
+    hmEdge.reserve(vIndex.size());
+
+    for (size_t i = 0; i < vIndex.size(); ++i)
     {
-        const auto a = idx[i], b = idx[NextCorner(i)];
-        const auto [it, inserted] = edges.try_emplace(UndirectedEdge(a, b), i);
-        if (!inserted)
+        const auto a = vIndex[i], b = vIndex[NextCorner(i)];
+        const auto [it, b] = hmEdge.try_emplace(UndirectedEdge(a, b), i);
+        if (!b)
         {
             const auto j = it->second;
-            if (opposite[j] != none || idx[j] != b)
+            if (vOpposite[j] != SIZE_MAX || vIndex[j] != b)
                 return E_FAIL;
-            opposite[j] = i;
-            opposite[i] = j;
+            vOpposite[j] = i;
+            vOpposite[i] = j;
         }
     }
 
-    std::vector<bool> visited(idx.size());
-    for (std::size_t i = 0; i < idx.size(); ++i)
+    std::vector<bool> vVisited(vIndex.size());
+    for (size_t i = 0; i < vIndex.size(); ++i)
     {
-        if (opposite[i] != none || visited[i])
+        if (vOpposite[i] != SIZE_MAX || vVisited[i])
             continue;
 
-        auto& loop = mesh.contours.emplace_back();
-        auto edge = i;
+        auto& e = Mesh.vContour.emplace_back();
+        auto idxEdge = i;
         do
         {
-            if (visited[edge])
+            if (vVisited[idxEdge])
                 return E_FAIL;
-            visited[edge] = true;
-            loop.push_back(idx[edge]);
+            vVisited[idxEdge] = true;
+            e.push_back(vIndex[idxEdge]);
 
-            edge = NextCorner(edge);
-            while (opposite[edge] != none)
-                edge = NextCorner(opposite[edge]);
-        } while (edge != i);
+            idxEdge = NextCorner(idxEdge);
+            while (vOpposite[idxEdge] != SIZE_MAX)
+                idxEdge = NextCorner(vOpposite[idxEdge]);
+        } while (idxEdge != i);
 
-        if (loop.size() < 3)
+        if (e.size() < 3)
             return E_FAIL;
     }
     return S_OK;
 }
 
-HRESULT FinishMesh(const CTessellator& tessellator, Mesh& mesh)
+static HRESULT FinishMesh(const CTessellator& Tessellator, Mesh& Mesh) noexcept
 {
-    auto& idx = mesh.indices;
-    std::size_t written = 0;
-    for (std::size_t i = 0; i < idx.size(); i += 3)
+    auto& vIndex = Mesh.vIndex;
+
+    // -- 过滤退化三角形
+
+    bool bDegenerate = false;
+    size_t idxWrite{};
+    for (size_t i = 0; i < vIndex.size(); i += 3)
     {
-        const auto a = idx[i], b = idx[i + 1], c = idx[i + 2];
-        const auto cross = Cross(mesh.vertices[a], mesh.vertices[b], mesh.vertices[c]);
-        if (cross < 0)
-            return E_FAIL;
-        if (cross > 0)
+        const auto a = vIndex[i], b = vIndex[i + 1], c = vIndex[i + 2];
+        const auto t = Cross(Mesh.vVertex[a], Mesh.vVertex[b], Mesh.vVertex[c]);
+        if (t > DBL_EPSILON)
         {
-            idx[written++] = a;
-            idx[written++] = b;
-            idx[written++] = c;
+            if (!bDegenerate)
+                continue;
+            vIndex[idxWrite++] = a;
+            vIndex[idxWrite++] = b;
+            vIndex[idxWrite++] = c;
+        }
+        else if (!bDegenerate)
+        {
+            idxWrite = i;
+            bDegenerate = true;
         }
     }
-    idx.resize(written);
+    if (bDegenerate)
+        vIndex.resize(idxWrite);
 
-    // Keep only vertices referenced by at least one nondegenerate triangle.
-    std::vector<VertexId> remap(mesh.vertices.size(), InvalidVertex);
-    for (auto id : idx)
-        remap[id] = 0;
-    VertexId vertexCount = 0;
-    for (std::size_t i = 0; i < remap.size(); ++i)
+    // -- 移除孤立顶点
+
+    std::vector<VertexId> vRemap(Mesh.vVertex.size(), InvalidVertexId);
+    for (const auto idx : vIndex)
+        vRemap[idx] = 0;
+    VertexId idxVertex{};
+    for (size_t i = 0; i < vRemap.size(); ++i)
     {
-        if (remap[i] == InvalidVertex)
+        if (vRemap[i] == InvalidVertexId)
             continue;
-        const auto p = tessellator.ToOutputPoint({ mesh.vertices[i].x, mesh.vertices[i].y });
-        if (!std::isfinite(p.X) || !std::isfinite(p.Y))
-            return E_FAIL;
-        remap[i] = vertexCount;
-        mesh.vertices[vertexCount++] = { p.X, p.Y };
+        vRemap[i] = idxVertex;
+        Mesh.vVertex[idxVertex++] = Tessellator.ToOutputPoint(Mesh.vVertex[i]);
     }
-    mesh.vertices.resize(vertexCount);
-    for (auto& id : idx)
-        id = remap[id];
-    // Check after storing the output coordinates. Measuring the rounded
-    // output in workspace units avoids overflow or underflow of the area.
-    auto workspace = [&](VertexId id) {
-        const auto& p = mesh.vertices[id];
-        const auto q = tessellator.ToWorkspacePoint({ p.x, p.y });
-        return Point{ q.X, q.Y };
-        };
-    for (std::size_t i = 0; i < idx.size(); i += 3)
-        if (!(Cross(workspace(idx[i]), workspace(idx[i + 1]), workspace(idx[i + 2])) > 0))
+    Mesh.vVertex.resize(idxVertex);
+    for (auto& idx : vIndex)
+        idx = vRemap[idx];
+
+    // --
+
+    for (size_t i = 0; i < vIndex.size(); i += 3)
+    {
+        if (Cross(
+            Tessellator.ToWorkspacePoint(Mesh.vVertex[vIndex[i]]),
+            Tessellator.ToWorkspacePoint(Mesh.vVertex[vIndex[i + 1]]),
+            Tessellator.ToWorkspacePoint(Mesh.vVertex[vIndex[i + 2]])) <= 0)
             return E_FAIL;
-    return ExtractContours(mesh);
+    }
+
+    return ExtractContours(Mesh);
 }
 
 HRESULT Tessellate(
-    std::span<const Point> points,
-    std::span<const std::uint32_t> contourEnds,
-    bool evenOdd,
-    Mesh& out) noexcept
+    Mil_Out_buffer_ Mesh& Out,
+    std::span<const GpPointR> spPoint,
+    std::span<const VertexId> spEndIndex,
+    bool bAlternateFill) noexcept
 {
-    if ((contourEnds.empty() ? 0 : contourEnds.back()) != points.size())
-        return E_INVALIDARG;
-    std::size_t begin = 0;
-    for (auto end : contourEnds)
+    HRESULT hr;
+    Out.Clear();
+    if (spPoint.empty())
+        return S_FALSE;
+
+    WorkspaceBounds Bounds{ DBL_MAX, DBL_MAX, -DBL_MAX, -DBL_MAX };
+    for (const auto& e : spPoint)
     {
-        if (end < begin || end > points.size())
-            return E_INVALIDARG;
-        begin = end;
+        Bounds.left = std::min(Bounds.left, e.X);
+        Bounds.top = std::min(Bounds.top, e.Y);
+        Bounds.right = std::max(Bounds.right, e.X);
+        Bounds.bottom = std::max(Bounds.bottom, e.Y);
     }
 
-    auto inf = std::numeric_limits<double>::infinity();
-    WorkspaceBounds bounds{ inf, inf, -inf, -inf };
-    for (const auto& p : points)
-    {
-        bounds.left = std::min(bounds.left, p.x);
-        bounds.top = std::min(bounds.top, p.y);
-        bounds.right = std::max(bounds.right, p.x);
-        bounds.bottom = std::max(bounds.bottom, p.y);
-    }
-    if (points.empty())
-    {
-        out = {};
-        return S_OK;
-    }
-
-    MeshSink sink;
-    CTessellator tessellator(sink);
-    bool degenerate = false;
-    HRESULT hr = tessellator.SetWorkspaceTransform(bounds, degenerate);
+    MeshSink Sink{ &Out };
+    CTessellator Tessellator{ Sink };
+    bool bDegenerate{};
+    hr = Tessellator.SetWorkspaceTransform(Bounds, bDegenerate);
     if (FAILED(hr))
         return hr;
-    if (degenerate)
-    {
-        out = {};
-        return S_OK;
-    }
+    if (bDegenerate)
+        return S_FALSE;
 
-    tessellator.SetFillMode(evenOdd ? MilFillMode::Alternate : MilFillMode::Winding);
-    begin = 0;
-    for (auto end : contourEnds)
+    Tessellator.SetFillMode(bAlternateFill ?
+        MilFillMode::Alternate : MilFillMode::Winding);
+    
+    size_t idxBegin{};
+    for (const auto idxEnd : spEndIndex)
     {
-        if (end - begin >= 3)
+        hr = Tessellator.StartFigure(spPoint[idxBegin]);
+        if (FAILED(hr))
+            return hr;
+        for (auto i = idxBegin + 1; i < idxEnd; ++i)
         {
-            hr = tessellator.StartFigure({ points[begin].x, points[begin].y });
-            if (FAILED(hr))
-                return hr;
-            for (auto i = begin + 1; i < end; ++i)
-            {
-                hr = tessellator.AddLine({ points[i].x, points[i].y });
-                if (FAILED(hr))
-                    return hr;
-            }
-            hr = tessellator.EndFigure();
+            hr = Tessellator.AddLine(spPoint[i]);
             if (FAILED(hr))
                 return hr;
         }
-        begin = end;
+        hr = Tessellator.EndFigure();
+        if (FAILED(hr))
+            return hr;
+        idxBegin = idxEnd;
     }
 
-    hr = tessellator.Scan();
-    if (SUCCEEDED(hr))
-        hr = FinishMesh(tessellator, sink.mesh);
-    if (SUCCEEDED(hr))
-        out = std::move(sink.mesh);
-    return hr;
+    hr = Tessellator.Scan();
+    if (FAILED(hr))
+        return hr;
+    hr = FinishMesh(Tessellator, Out);
+    if (FAILED(hr))
+        return hr;
+    return S_OK;
 }
 ECK_MIL_TESS_NAMESPACE_END

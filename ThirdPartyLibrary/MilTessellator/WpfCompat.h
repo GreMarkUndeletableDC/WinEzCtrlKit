@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 // Standalone compatibility layer for the line-only subset of dotnet/wpf at
 // 4d8df4924e8be3d2279e022346649e8f862166ab (MIT; see LICENSE.TXT).
@@ -7,7 +7,11 @@
 // shape, Bezier, tracing, and renderer dependencies. Compile with precise FP and
 // no floating-point contraction; RobustIntersections relies on IEEE binary64.
 
-#include "WpfTessellator.h"
+#ifndef NOMINMAX
+#define NOMINMAX 1
+#endif
+
+#include <Windows.h>
 
 #include <algorithm>
 #include <cassert>
@@ -19,42 +23,100 @@
 #include <numeric>
 #include <utility>
 
-#define Assert(expr) assert(expr)
-#define MIL_FORCEINLINE __forceinline
-#define IFC(expr) do { hr = (expr); if (FAILED(hr)) goto Cleanup; } while (false)
-#define IFCOOM(expr) do { if (!(expr)) { hr = E_OUTOFMEMORY; goto Cleanup; } } while (false)
-#define RRETURN(hr) return (hr)
-#define THR(expr) (expr)
+
+#define ECK_MIL_TESS_NAMESPACE_BEGIN    namespace eck::Detail::MilTessellator {
+#define ECK_MIL_TESS_NAMESPACE_END      }
 
 ECK_MIL_TESS_NAMESPACE_BEGIN
-static_assert(std::numeric_limits<double>::is_iec559&&
+
+#define Assert(expr)    assert(expr)
+#define MIL_FORCEINLINE __forceinline
+#define IFC(expr)       do { hr = (expr); if (FAILED(hr)) goto Cleanup; } while (0)
+#define IFCOOM(expr)    do { if (!(expr)) { hr = E_OUTOFMEMORY; goto Cleanup; } } while (0)
+#define RRETURN(hr)     return (hr)
+#define THR(expr)       (expr)
+#define Mil_Out_buffer_
+
+static_assert(
+    std::numeric_limits<double>::is_iec559&&
     std::numeric_limits<double>::digits == 53);
 
-inline constexpr HRESULT WGXERR_SCANNER_FAILED = E_FAIL;
-inline constexpr HRESULT WGXERR_BADNUMBER = E_INVALIDARG;
+inline namespace HResult
+{
+    inline constexpr USHORT WGX_FACILITY = 1;
 
-using GpReal = double;
+#undef ECK_TEMP
+#define ECK_TEMP(Code) MAKE_HRESULT(0, WGX_FACILITY, Code) | (1 << 29);
+
+    inline constexpr HRESULT WGXERR_SCANNER_FAILED = ECK_TEMP(1);
+    inline constexpr HRESULT WGXERR_BADNUMBER = ECK_TEMP(2);
+    inline constexpr HRESULT WGXERR_INPUT_INVALID = ECK_TEMP(3);
+    inline constexpr HRESULT WGXERR_INPUT_EMPTY = ECK_TEMP(4);
+    inline constexpr HRESULT WGXERR_INPUT_NO_LINES = ECK_TEMP(5);
+    inline constexpr HRESULT WGXERR_INPUT_POINTER = ECK_TEMP(6);
+    inline constexpr HRESULT WGXERR_BUILD_FAILED = ECK_TEMP(7);
+
+#undef ECK_TEMP
+}
+
 using VertexId = UINT;
-inline constexpr auto InvalidVertex = std::numeric_limits<VertexId>::max();
+inline constexpr auto InvalidVertexId = std::numeric_limits<VertexId>::max();
 
 using std::abs;
 using std::max;
 using std::min;
 
-inline double RoundToGrid(double x) noexcept { return std::floor(x + 0.5); }
+MIL_FORCEINLINE double RoundToGrid(double x) noexcept { return std::floor(x + 0.5); }
 
 namespace MilFillMode { enum Enum { Alternate, Winding }; }
 struct WorkspaceBounds { double left, top, right, bottom; };
+
+using GpReal = double;
+
 struct GpPointR
 {
-    double X, Y;
+    GpReal X, Y;
+
     bool operator==(const GpPointR&) const = default;
-    GpPointR operator+(const GpPointR& p) const { return { X + p.X, Y + p.Y }; }
-    GpPointR operator-(const GpPointR& p) const { return { X - p.X, Y - p.Y }; }
-    GpPointR operator*(double k) const { return { X * k, Y * k }; }
+    MIL_FORCEINLINE constexpr GpPointR operator+(const GpPointR& p) const noexcept
+    {
+        return { X + p.X, Y + p.Y };
+    }
+    MIL_FORCEINLINE constexpr GpPointR operator-(const GpPointR& p) const noexcept
+    {
+        return { X - p.X, Y - p.Y };
+    }
+    MIL_FORCEINLINE constexpr GpPointR operator*(double k) const noexcept
+    {
+        return { X * k, Y * k };
+    }
+    MIL_FORCEINLINE constexpr GpPointR operator/(double k) const noexcept
+    {
+        return { X / k, Y / k };
+    }
 };
-inline double Determinant(const GpPointR& a, const GpPointR& b) noexcept
-{ return a.X * b.Y - a.Y * b.X; }
+MIL_FORCEINLINE constexpr double Determinant(const GpPointR& a, const GpPointR& b) noexcept
+{
+    return a.X * b.Y - a.Y * b.X;
+}
+MIL_FORCEINLINE constexpr double Cross(
+    const GpPointR& a, const GpPointR& b, const GpPointR& c) noexcept
+{
+    return (b.X - a.X) * (c.Y - b.Y) - (b.Y - a.Y) * (c.X - b.X);
+}
+MIL_FORCEINLINE constexpr double Cross(const GpPointR& a, const GpPointR& b) noexcept
+{
+    return a.X * b.Y - a.Y * b.X;
+}
+MIL_FORCEINLINE constexpr double Dot(const GpPointR& a, const GpPointR& b) noexcept
+{
+    return a.X * b.X + a.Y * b.Y;
+}
+MIL_FORCEINLINE constexpr GpPointR Unit(GpPointR a) noexcept
+{
+    const auto length = std::hypot(a.X, a.Y);
+    return length == 0 ? GpPointR{} : (a / length);
+}
 
 template<class T>
 class TMemBlockBase
@@ -81,9 +143,9 @@ public:
 struct GeometrySink
 {
     virtual ~GeometrySink() = default;
-    virtual HRESULT AddVertex(const GpPointR& point, VertexId* id) = 0;
-    virtual GpPointR GetVertex(VertexId id) const = 0;
-    virtual HRESULT AddTriangle(VertexId a, VertexId b, VertexId c) = 0;
+    virtual HRESULT AddVertex(const GpPointR& point, VertexId* id) noexcept = 0;
+    virtual GpPointR GetVertex(VertexId id) const noexcept = 0;
+    virtual HRESULT AddTriangle(VertexId a, VertexId b, VertexId c) noexcept = 0;
 };
 ECK_MIL_TESS_NAMESPACE_END
 
