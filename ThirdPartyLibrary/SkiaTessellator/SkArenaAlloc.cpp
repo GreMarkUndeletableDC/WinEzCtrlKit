@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2016 Google Inc.
  *
  * Use of this source code is governed by a BSD-style license that can be
@@ -9,14 +9,14 @@
 #include <algorithm>
 #include <new>
 
-namespace pk {
+ECK_SKIA_TESS_NAMESPACE_BEGIN
 static char* end_chain(char*) { return nullptr; }
 
 SkArenaAlloc::SkArenaAlloc(char* block, size_t size, size_t firstHeapAllocation)
-    : fDtorCursor {block}
-    , fCursor     {block}
-    , fEnd        {block + ToU32(size)}
-    , fFibonacciProgression{ToU32(size), ToU32(firstHeapAllocation)}
+    : fDtorCursor{ block }
+    , fCursor{ block }
+    , fEnd{ block + ToU32(size) }
+    , fFibonacciProgression{ ToU32(size), ToU32(firstHeapAllocation) }
 {
     if (size < sizeof(Footer)) {
         fEnd = fCursor = fDtorCursor = nullptr;
@@ -50,7 +50,7 @@ void SkArenaAlloc::RunDtorsOnBlock(char* footerEnd) {
         FooterAction* action;
         uint8_t       padding;
 
-        memcpy(&action,  footerEnd - sizeof( Footer), sizeof( action));
+        memcpy(&action, footerEnd - sizeof(Footer), sizeof(action));
         memcpy(&padding, footerEnd - sizeof(padding), sizeof(padding));
 
         footerEnd = action(footerEnd) - (ptrdiff_t)padding;
@@ -62,7 +62,7 @@ char* SkArenaAlloc::NextBlock(char* footerEnd) {
     char* next;
     memmove(&next, objEnd, sizeof(char*));
     RunDtorsOnBlock(next);
-    delete [] objEnd;
+    delete[] objEnd;
     return nullptr;
 }
 
@@ -139,7 +139,7 @@ restart:
 
 // SkFibonacci47 is the first 47 Fibonacci numbers. Fib(47) is the largest value less than 2 ^ 32.
 // Used by SkFibBlockSizes.
-std::array<const uint32_t, 47> SkFibonacci47 {
+std::array<const uint32_t, 47> SkFibonacci47{
                 1,         1,          2,          3,          5,          8,
                13,        21,         34,         55,         89,        144,
               233,       377,        610,        987,       1597,       2584,
@@ -149,4 +149,4 @@ std::array<const uint32_t, 47> SkFibonacci47 {
          24157817,  39088169,   63245986,  102334155,  165580141,  267914296,
         433494437, 701408733, 1134903170, 1836311903, 2971215073,
 };
-}  // namespace pk
+ECK_SKIA_TESS_NAMESPACE_END

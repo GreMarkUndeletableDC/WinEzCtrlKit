@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2006 The Android Open Source Project
  *
  * Use of this source code is governed by a BSD-style license that can be
@@ -11,7 +11,7 @@
 #include "SkScalar.h"
 #include "SkSafe32.h"
 
-namespace pk {
+ECK_SKIA_TESS_NAMESPACE_BEGIN
 struct SkIPoint;
 
 /** SkIVector provides an alternative name for SkIPoint. SkIVector and SkIPoint
@@ -33,7 +33,7 @@ struct SkIPoint {
         @return   SkIPoint (x, y)
     */
     static constexpr SkIPoint Make(int32_t x, int32_t y) {
-        return {x, y};
+        return { x, y };
     }
 
     /** Returns x-axis value of SkIPoint.
@@ -69,7 +69,7 @@ struct SkIPoint {
         @return  SkIPoint as (-fX, -fY)
     */
     SkIPoint operator-() const {
-        return {-fX, -fY};
+        return { -fX, -fY };
     }
 
     /** Offsets SkIPoint by ivector v. Sets SkIPoint to (fX + v.fX, fY + v.fY).
@@ -157,7 +157,7 @@ typedef SkPoint SkVector;
 /** \struct SkPoint
     SkPoint holds two 32-bit floating point coordinates.
 */
-struct PK_API SkPoint {
+struct SK_API SkPoint {
     SkScalar fX; //!< x-axis value
     SkScalar fY; //!< y-axis value
 
@@ -168,7 +168,7 @@ struct PK_API SkPoint {
         @return   SkPoint (x, y)
     */
     static constexpr SkPoint Make(SkScalar x, SkScalar y) {
-        return {x, y};
+        return { x, y };
     }
 
     /** Returns x-axis value of SkPoint or vector.
@@ -209,8 +209,8 @@ struct PK_API SkPoint {
         @param y  new value for fY
     */
     void iset(int32_t x, int32_t y) {
-        fX = PkIntToScalar(x);
-        fY = PkIntToScalar(y);
+        fX = SkIntToScalar(x);
+        fY = SkIntToScalar(y);
     }
 
     /** Sets fX to p.fX and fY to p.fY, promoting integers to SkScalar values.
@@ -222,8 +222,8 @@ struct PK_API SkPoint {
         @param p  SkIPoint members promoted to SkScalar
     */
     void iset(const SkIPoint& p) {
-        fX = PkIntToScalar(p.fX);
-        fY = PkIntToScalar(p.fY);
+        fX = SkIntToScalar(p.fX);
+        fY = SkIntToScalar(p.fY);
     }
 
     /** Sets fX to absolute value of pt.fX; and fY to absolute value of pt.fY.
@@ -231,8 +231,8 @@ struct PK_API SkPoint {
         @param pt  members providing magnitude for fX and fY
     */
     void setAbs(const SkPoint& pt) {
-        fX = PkScalarAbs(pt.fX);
-        fY = PkScalarAbs(pt.fY);
+        fX = SkScalarAbs(pt.fX);
+        fY = SkScalarAbs(pt.fY);
     }
 
     /** Adds offset (dx, dy) to each SkPoint in points array of length count.
@@ -341,7 +341,7 @@ struct PK_API SkPoint {
         @return  SkPoint as (-fX, -fY)
     */
     SkPoint operator-() const {
-        return {-fX, -fY};
+        return { -fX, -fY };
     }
 
     /** Adds vector v to SkPoint. Sets SkPoint to: (fX + v.fX, fY + v.fY).
@@ -368,7 +368,7 @@ struct PK_API SkPoint {
         @return       SkPoint as (fX * scale, fY * scale)
     */
     SkPoint operator*(SkScalar scale) const {
-        return {fX * scale, fY * scale};
+        return { fX * scale, fY * scale };
     }
 
     /** Multiplies SkPoint by scale. Sets SkPoint to: (fX * scale, fY * scale).
@@ -435,7 +435,7 @@ struct PK_API SkPoint {
         @return   vector from b to a
     */
     friend SkVector operator-(const SkPoint& a, const SkPoint& b) {
-        return {a.fX - b.fX, a.fY - b.fY};
+        return { a.fX - b.fX, a.fY - b.fY };
     }
 
     /** Returns SkPoint resulting from SkPoint a offset by vector b, computed as:
@@ -449,7 +449,7 @@ struct PK_API SkPoint {
         @return   SkPoint equal to a offset by b
     */
     friend SkPoint operator+(const SkPoint& a, const SkVector& b) {
-        return {a.fX + b.fX, a.fY + b.fY};
+        return { a.fX + b.fX, a.fY + b.fY };
     }
 
     /** Returns the Euclidean distance from origin, computed as:
@@ -523,4 +523,4 @@ struct PK_API SkPoint {
     }
 
 };
-}  // namespace pk
+ECK_SKIA_TESS_NAMESPACE_END
