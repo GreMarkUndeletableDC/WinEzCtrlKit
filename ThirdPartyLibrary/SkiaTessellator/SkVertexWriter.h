@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Minimal stand-in for Skia's skgpu::VertexWriter, used by the ported tessellator.
  *
  * The upstream tessellator streams non-indexed vertices (position [, coverage]) through
@@ -33,10 +33,10 @@ namespace skgpu
             return *this;
         }
 
-        VertexWriter& operator<<(float fCoverage) noexcept
+        VertexWriter& operator<<(float kCoverage) noexcept
         {
             if (fEmitCoverage)
-                this->FlushVertex(fCoverage);
+                this->FlushVertex(kCoverage);
             return *this;
         }
 
@@ -56,10 +56,10 @@ namespace skgpu
         Mark mark() const noexcept { return Mark{ fVertexCount }; }
 
     private:
-        void FlushVertex(float fCoverage) noexcept
+        void FlushVertex(float kCoverage) noexcept
         {
             const UINT index = fHost->TslGetVertexCount();
-            fHost->TslAppendVertex(fX, fY, fCoverage);
+            fHost->TslAppendVertex(fX, fY, kCoverage);
             fTriangle[fTriangleCount++] = index;
             ++fVertexCount;
             if (fTriangleCount == 3)

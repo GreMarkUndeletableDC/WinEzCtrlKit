@@ -9,6 +9,7 @@ ECK_NAMESPACE_BEGIN
 KW2D_NAMESPACE_BEGIN
 enum class PathType : BYTE
 {
+    None = 0,
     // -- 图形指令
 
     // 直线，录制一个终点
@@ -72,10 +73,10 @@ struct RawExtrusionVertex
 {
     Kw::Vector2 ptAnchor;
     Kw::Vector2 vExtrusion;
-    float fCoverage;
+    float kCoverage;
 };
 
-// 提供访问多边形路径数据以及录制顶点和索引的能力，此接口由路径数据提供者实现
+// 提供访问多边形路径数据以及录制顶点和索引的能力，此接口由路径数据提供者实现。
 // 细分器向接口输出带索引的三角形列表，三角形绕序不确定，因此渲染时应禁用面剔除
 struct ITessellationHost
 {
@@ -98,6 +99,8 @@ struct ITessellationHost
     virtual UINT TslGetVertexCount() noexcept = 0;
 
     virtual void TslAppendRawExtrusionVertex(const RawExtrusionVertex& v) noexcept {}
+
+    virtual float TslGetAaBandWidth() noexcept { return 1.f; }
 };
 
 TessellationResult TessellateGeometry(

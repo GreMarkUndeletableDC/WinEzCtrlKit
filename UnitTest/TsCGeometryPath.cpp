@@ -81,7 +81,7 @@ private:
         {
             realization.push_back(v);
             TslAppendVertex(v.ptAnchor.x + .5f * v.vExtrusion.x,
-                v.ptAnchor.y + .5f * v.vExtrusion.y, v.fCoverage);
+                v.ptAnchor.y + .5f * v.vExtrusion.y, v.kCoverage);
         }
         void TslAppendVertex(float x, float y, float alpha) noexcept override
         { vertices.push_back({ x, y, alpha }); }
