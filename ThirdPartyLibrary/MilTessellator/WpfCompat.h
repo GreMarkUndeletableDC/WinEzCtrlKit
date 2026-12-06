@@ -20,10 +20,7 @@
 #include <utility>
 
 #define Assert(expr) assert(expr)
-#ifndef C_ASSERT
-#define C_ASSERT(expr) static_assert(expr)
-#endif
-#define MIL_FORCEINLINE inline
+#define MIL_FORCEINLINE __forceinline
 #define IFC(expr) do { hr = (expr); if (FAILED(hr)) goto Cleanup; } while (false)
 #define IFCOOM(expr) do { if (!(expr)) { hr = E_OUTOFMEMORY; goto Cleanup; } } while (false)
 #define RRETURN(hr) return (hr)
