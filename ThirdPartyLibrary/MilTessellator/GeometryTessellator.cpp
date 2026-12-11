@@ -1,28 +1,40 @@
 ﻿#include "GeometryTessellator.h"
 #include "WpfTessellator.h"
 
+#include <algorithm>
+
 ECK_MIL_TESS_NAMESPACE_BEGIN
 namespace
 {
-    struct PxcDelta
+    struct PXC_DELTA
     {
         int y, x;
         double Value;
     };
-    struct PxcPatch
+    struct PXC_PATCH
     {
         int left, right;
         size_t top, bottom;
         BYTE tl, tr, bl, br;
         bool extended = false;
     };
-    struct PxcKnot
+    struct PXC_KNOT
     {
         int x;
         BYTE alpha;
-        bool operator==(const PxcKnot&) const = default;
+        bool operator==(const PXC_KNOT&) const = default;
     };
-    struct Join
+    struct PXC_ROW
+    {
+        size_t first;
+        size_t count;
+    };
+    struct PXC_ENTRY
+    {
+        int x;
+        VertexId id;
+    };
+    struct JOIN
     {
         VertexId In;
         VertexId Out;
@@ -129,7 +141,7 @@ static HRESULT PostProcessAntiAlias(
     Kw::RawExtrusionVertex RawVertex{};
 
     const auto pWorkBuffer = (BYTE*)pHost->TslWorkBuffer(
-        sizeof(GpPointR) * cVertex + sizeof(Join) * cMaxJoin);
+        sizeof(GpPointR) * cVertex + sizeof(JOIN) * cMaxJoin);
     if (!pWorkBuffer)
         return E_OUTOFMEMORY;
     const auto pExtrusion = (GpPointR*)pWorkBuffer;
@@ -177,7 +189,7 @@ static HRESULT PostProcessAntiAlias(
         const auto n = e.size();
         if (n < 3)
             continue;
-        const auto pJoin = (Join*)(pWorkBuffer + sizeof(GpPointR) * cVertex);
+        const auto pJoin = (JOIN*)(pWorkBuffer + sizeof(GpPointR) * cVertex);
         for (size_t i = 0; i < n; ++i)
         {
             const auto idx = e[i];
@@ -220,14 +232,11 @@ static HRESULT PostProcessAntiAlias(
     return S_OK;
 }
 
-// Sparse scanline integration of the already-resolved, oriented fill boundary. For each
-// edge piece in one cell, add a trapezoid in that cell and its signed height to the right.
-// A difference at the next cell makes processing independent of long constant spans.
-static bool PxcAccumulateEdge(GpPointR a, GpPointR b, auto&& addDeltas) noexcept
+static bool PxcAccumulateEdge(GpPointR a, GpPointR b, auto&& AddDeltas) noexcept
 {
     if (a.Y == b.Y)
         return true;
-    const double sign = a.Y < b.Y ? -1 : 1; // A downward left-fill edge subtracts to its right.
+    const double sign = a.Y < b.Y ? -1 : 1; // 向下的左边填充边对其右侧为负
     if (a.Y > b.Y)
         std::swap(a, b);
     const auto slope = (b.X - a.X) / (b.Y - a.Y);
@@ -238,15 +247,15 @@ static bool PxcAccumulateEdge(GpPointR a, GpPointR b, auto&& addDeltas) noexcept
         const auto xb = yb == b.Y ? b.X : a.X + (yb - a.Y) * slope;
         double lo = std::min(xa, xb), hi = std::max(xa, xb);
         int x = (int)floor(lo);
-        const auto add = [&](double end, double height)
+        const auto Add = [&](double end, double height)
             {
                 const auto part = height * (x + 1 - (lo + end) * 0.5);
-                return addDeltas(y, x, part, height - part);
+                return AddDeltas(y, x, part, height - part);
             };
         const auto height = (yb - ya) * sign;
         if (hi <= x + 1)
         {
-            if (!add(hi, height))
+            if (!Add(hi, height))
                 return false;
         }
         else
@@ -254,11 +263,11 @@ static bool PxcAccumulateEdge(GpPointR a, GpPointR b, auto&& addDeltas) noexcept
             const auto hPerX = height / (hi - lo);
             while (hi > x + 1)
             {
-                if (!add(x + 1, (x + 1 - lo) * hPerX))
+                if (!Add(x + 1, (x + 1 - lo) * hPerX))
                     return false;
                 lo = ++x;
             }
-            if (!add(hi, (hi - lo) * hPerX))
+            if (!Add(hi, (hi - lo) * hPerX))
                 return false;
         }
         ya = yb;
@@ -267,65 +276,82 @@ static bool PxcAccumulateEdge(GpPointR a, GpPointR b, auto&& addDeltas) noexcept
     return true;
 }
 
-// Place samples on pixel centers so there is no alpha step at row edges. Constant
-// runs (including wholly transparent gaps between disconnected figures) cost O(1).
-static bool PxcBuildPatch(
-    const std::vector<std::vector<PxcKnot>>& rows,
-    Mil_Out_buffer_ std::vector<PxcPatch>& patches) noexcept
+static bool PxcRowEqual(
+    const PXC_KNOT* pKnots,
+    const PXC_ROW& a,
+    const PXC_ROW& b) noexcept
 {
-    constexpr size_t kMaxPatches = 256 * 1024;
-    std::vector<size_t> previousFlat, flat;
-    for (size_t y = 0; y + 1 < rows.size();)
+    return a.count == b.count &&
+        std::equal(pKnots + a.first, pKnots + a.first + a.count, pKnots + b.first);
+}
+
+static bool PxcBuildPatch(
+    const PXC_ROW* pRows,
+    const PXC_KNOT* pKnots,
+    size_t cRow,
+    PXC_PATCH* pPatches,
+    size_t cPatchCap,
+    size_t* pFlatPrev,
+    size_t* pFlatCur,
+    size_t& cPatch) noexcept
+{
+    size_t cFlatPrev = 0, cFlatCur = 0;
+    for (size_t y = 0; y + 1 < cRow;)
     {
-        const auto& upper = rows[y];
-        size_t next = y + 1;
-        if (upper == rows[next])
-            while (next + 1 < rows.size() && upper == rows[next + 1])
-                ++next;
-        const auto& lower = rows[next];
-        size_t i = 0, j = 0, prev = 0;
+        size_t yNext = y + 1;
+        if (PxcRowEqual(pKnots, pRows[y], pRows[yNext]))
+            while (yNext + 1 < cRow && PxcRowEqual(pKnots, pRows[y], pRows[yNext + 1]))
+                ++yNext;
+
+        const auto* pUpper = pKnots + pRows[y].first;
+        const auto* pLower = pKnots + pRows[yNext].first;
+        const auto cUpper = pRows[y].count, cLower = pRows[yNext].count;
+
+        size_t i = 0, j = 0, iPrev = 0;
         int x = INT_MIN;
         BYTE a = 0, b = 0;
-        while (i < upper.size() || j < lower.size())
+        while (i < cUpper || j < cLower)
         {
-            const int end = std::min(i < upper.size() ? upper[i].x : INT_MAX,
-                j < lower.size() ? lower[j].x : INT_MAX);
-            const auto c = i < upper.size() && upper[i].x == end ? upper[i++].alpha : a;
-            const auto d = j < lower.size() && lower[j].x == end ? lower[j++].alpha : b;
+            const int nEnd = std::min(i < cUpper ? pUpper[i].x : INT_MAX,
+                j < cLower ? pLower[j].x : INT_MAX);
+            const auto c = i < cUpper && pUpper[i].x == nEnd ? pUpper[i++].alpha : a;
+            const auto d = j < cLower && pLower[j].x == nEnd ? pLower[j++].alpha : b;
             if (x != INT_MIN && (a || b || c || d))
             {
-                auto index = patches.size();
+                auto idxPatch = cPatch;
                 if (a == b && c == d)
                 {
-                    while (prev < previousFlat.size() && patches[previousFlat[prev]].left < x)
-                        ++prev;
-                    if (prev != previousFlat.size())
+                    while (iPrev < cFlatPrev && pPatches[pFlatPrev[iPrev]].left < x)
+                        ++iPrev;
+                    if (iPrev < cFlatPrev)
                     {
-                        const auto& p = patches[previousFlat[prev]];
-                        if (p.left == x && p.right == end && p.tl == a && p.tr == c)
-                            index = previousFlat[prev];
+                        const auto& Patch = pPatches[pFlatPrev[iPrev]];
+                        if (Patch.left == x && Patch.right == nEnd &&
+                            Patch.tl == a && Patch.tr == c)
+                            idxPatch = pFlatPrev[iPrev];
                     }
-                    flat.push_back(index);
+                    pFlatCur[cFlatCur++] = idxPatch;
                 }
-                if (index == patches.size())
+                if (idxPatch == cPatch)
                 {
-                    if (index == kMaxPatches)
+                    if (cPatch == cPatchCap)
                         return false;
-                    patches.push_back({ x,end,y,next,a,c,b,d });
+                    pPatches[cPatch++] = { x, nEnd, y, yNext, a, c, b, d };
                 }
                 else
                 {
-                    patches[index].bottom = next;
-                    patches[index].extended = true;
+                    pPatches[idxPatch].bottom = yNext;
+                    pPatches[idxPatch].extended = true;
                 }
             }
-            x = end;
+            x = nEnd;
             a = c;
             b = d;
         }
-        previousFlat.swap(flat);
-        flat.clear();
-        y = next;
+        std::swap(pFlatPrev, pFlatCur);
+        cFlatPrev = cFlatCur;
+        cFlatCur = 0;
+        y = yNext;
     }
     return true;
 }
@@ -334,8 +360,11 @@ static HRESULT PostProcessPixelCoverage(
     _In_ Kw::ITessellationHost* pHost,
     const Mesh& Mesh) noexcept
 {
-    constexpr size_t kMaxCoverageDeltas = 2 * 1024 * 1024;
-    constexpr GpReal MaxCoord = 1 << 22; // x+0.5 must fit exactly in a float.
+    constexpr size_t MaxPieceCount = 1024 * 1024;
+    constexpr size_t MaxPatchCount = 256 * 1024;
+    constexpr size_t MaxDenseCell = 256 * 1024;
+    constexpr int MaxPixelHeight = 16384;
+    constexpr GpReal MaxCoord = 1 << 22; // x+0.5必须能被float精确表示
     HRESULT hr;
 
     GpReal xMin = MaxCoord, xMax = -MaxCoord, yMin = MaxCoord, yMax = -MaxCoord;
@@ -352,162 +381,227 @@ static HRESULT PostProcessPixelCoverage(
     const int top = (int)floor(yMin) - 1, bottom = (int)ceil(yMax);
     const int left = (int)floor(xMin) - 1, right = (int)ceil(xMax);
     const int width = right - left + 1, height = bottom - top + 1;
-    if (height > 16384)
+    if (height > MaxPixelHeight)
         return WGXERR_INPUT_LARGE_COORD;
 
-    size_t pieces = 0;
-    const auto accumulate = [&](const auto& add) noexcept
+    size_t cPieceBound = 0;
+    for (const auto& vContour : Mesh.vContour)
+    {
+        const auto cPoint = vContour.size();
+        for (size_t i = 0; i < cPoint; ++i)
         {
-            for (const auto& loop : Mesh.vContour)
-                for (size_t i = 0; i < loop.size(); ++i)
+            const auto& a = Mesh.vVertex[vContour[i]];
+            const auto& b = Mesh.vVertex[vContour[(i + 1) % cPoint]];
+            const auto dDy = std::abs(b.Y - a.Y);
+            if (dDy == 0)
+                continue;
+            // 行数不超过ceil(|dy|) + 1，每行的格数不超过floor(|dx|) + 3
+            const auto cPieceCell = (size_t(std::ceil(dDy)) + 1) *
+                (size_t(std::floor(std::abs(b.X - a.X))) + 3);
+            cPieceBound = cPieceCell > MaxPieceCount - cPieceBound ?
+                MaxPieceCount : cPieceBound + cPieceCell;
+        }
+    }
+
+    const auto cCell = uint64_t(width) * height;
+    const bool bDense = cCell <= MaxDenseCell;
+    const size_t cRow = size_t(height);
+    const size_t cDelta = bDense ? size_t(cCell) : 2 * cPieceBound;
+    const size_t cKnotCap = 2 * cDelta + 2 * cRow;
+    const size_t cPatchCap = std::min(MaxPatchCount, 2 * cKnotCap);
+    const size_t cEntryCap = std::min(size_t(width) + 2, 2 * cPatchCap + 2);
+    const size_t cbDelta = bDense ? size_t(cCell) * sizeof(double) : cDelta * sizeof(PXC_DELTA);
+    const size_t cbArena =
+        sizeof(PXC_ROW) * cRow + cbDelta + sizeof(PXC_KNOT) * cKnotCap +
+        sizeof(PXC_PATCH) * cPatchCap + sizeof(size_t) * cPatchCap * 2 +
+        sizeof(PXC_ENTRY) * cEntryCap * 2;
+
+    auto pCursor = (BYTE*)pHost->TslWorkBuffer(cbArena);
+    if (!pCursor)
+        return E_OUTOFMEMORY;
+
+    const auto pRows = (PXC_ROW*)pCursor;
+    pCursor += sizeof(PXC_ROW) * cRow;
+    const auto pDelta = pCursor;
+    pCursor += cbDelta;
+    const auto pKnots = (PXC_KNOT*)pCursor;
+    pCursor += sizeof(PXC_KNOT) * cKnotCap;
+    const auto pPatches = (PXC_PATCH*)pCursor;
+    pCursor += sizeof(PXC_PATCH) * cPatchCap;
+    auto pFlatPrev = (size_t*)pCursor;
+    pCursor += sizeof(size_t) * cPatchCap;
+    auto pFlatCur = (size_t*)pCursor;
+    pCursor += sizeof(size_t) * cPatchCap;
+    auto pOldBottom = (PXC_ENTRY*)pCursor;
+    pCursor += sizeof(PXC_ENTRY) * cEntryCap;
+    auto pNewBottom = (PXC_ENTRY*)pCursor;
+
+    ZeroMemory(pRows, sizeof(PXC_ROW) * cRow);
+
+    size_t cPiece = 0;
+    const auto Accumulate = [&](const auto& Add) noexcept
+        {
+            for (const auto& e : Mesh.vContour)
+                for (size_t i = 0; i < e.size(); ++i)
                     if (!PxcAccumulateEdge(
-                        Mesh.vVertex[loop[i]],
-                        Mesh.vVertex[loop[(i + 1) % loop.size()]],
+                        Mesh.vVertex[e[i]],
+                        Mesh.vVertex[e[(i + 1) % e.size()]],
                         [&](int y, int x, double a, double b)
                         {
-                            if (++pieces > kMaxCoverageDeltas / 2)
+                            if (++cPiece > MaxPieceCount)
                                 return false;
                             if (x < right)
-                                add(y, x, a, b);
+                                Add(y, x, a, b);
                             return true;
                         }))
                         return false;
             return true;
         };
-    std::vector<std::vector<PxcKnot>> rows(height);
-    const auto sample = [](std::vector<PxcKnot>& row, int x, BYTE& prevAlpha, double coverage) noexcept
+
+    size_t cKnotUsed = 0;
+    const auto Sample = [&](PXC_ROW& Row, int x, BYTE& byPrevAlpha, double kCoverage) noexcept
         {
-            const auto alpha = BYTE(std::clamp(coverage, 0., 1.) * 255 + 0.5);
-            if (alpha != prevAlpha)
+            const auto byAlpha = BYTE(std::clamp(kCoverage, 0., 1.) * 255 + 0.5);
+            if (byAlpha == byPrevAlpha)
+                return;
+            if (Row.count == 0 || pKnots[cKnotUsed - 1].x < x - 1)
             {
-                if (row.empty() || row.back().x < x - 1)
-                    row.push_back({ x - 1, prevAlpha });
-                row.push_back({ x, alpha });
-                prevAlpha = alpha;
+                pKnots[cKnotUsed++] = { x - 1, byPrevAlpha };
+                ++Row.count;
             }
+            pKnots[cKnotUsed++] = { x, byAlpha };
+            ++Row.count;
+            byPrevAlpha = byAlpha;
         };
-    const auto count = uint64_t(width) * height;
-    if (count <= 256 * 1024)
+
+    if (bDense)
     {
-        std::vector<double> deltas((size_t)count);
-        if (!accumulate([&](int y, int x, double a, double b)
+        const auto pDeltas = (double*)pDelta;
+        ZeroMemory(pDeltas, cbDelta);
+        if (!Accumulate([&](int y, int x, double a, double b) noexcept
             {
                 const size_t i = size_t(y - top) * width + size_t(x - left);
-                deltas[i] += a;
-                deltas[i + 1] += b;
+                pDeltas[i] += a;
+                pDeltas[i + 1] += b;
             }))
             return WGXERR_BUILD_FAILED;
         for (int y = 0; y < height; ++y)
         {
-            double coverage = 0;
-            BYTE prevAlpha = 0;
+            auto& Row = pRows[y];
+            Row.first = cKnotUsed;
+            double kCoverage = 0;
+            BYTE byPrevAlpha = 0;
             for (int x = 1; x + 1 < width; ++x)
             {
-                coverage += deltas[size_t(y) * width + x];
-                sample(rows[y], left + x, prevAlpha, coverage);
+                kCoverage += pDeltas[size_t(y) * width + x];
+                Sample(Row, left + x, byPrevAlpha, kCoverage);
             }
-            sample(rows[y], right, prevAlpha, 0);
+            Sample(Row, right, byPrevAlpha, 0);
         }
     }
     else
     {
-        std::vector<PxcDelta> deltas;
-        if (!accumulate([&](int y, int x, double a, double b)
+        const auto pDeltas = (PXC_DELTA*)pDelta;
+        size_t cDeltas = 0;
+        if (!Accumulate([&](int y, int x, double dA, double dB)
             {
-                deltas.push_back({ y,x,a });
-                if (b != 0 && x + 1 < right)
-                    deltas.push_back({ y,x + 1,b });
+                pDeltas[cDeltas++] = { y, x, dA };
+                if (dB != 0 && x + 1 < right)
+                    pDeltas[cDeltas++] = { y, x + 1, dB };
             }))
             return WGXERR_BUILD_FAILED;
-        std::ranges::sort(deltas, [](const PxcDelta& a, const PxcDelta& b)
+        std::sort(pDeltas, pDeltas + cDeltas, [](const PXC_DELTA& a, const PXC_DELTA& b) noexcept
             { return a.y == b.y ? a.x < b.x : a.y < b.y; });
-        for (size_t i = 0; i < deltas.size();)
+        for (size_t i = 0; i < cDeltas;)
         {
-            const int y = deltas[i].y;
-            auto& row = rows[size_t(y - top)];
-            double coverage = 0;
-            BYTE prevAlpha = 0;
-            while (i < deltas.size() && y == deltas[i].y)
+            const int y = pDeltas[i].y;
+            auto& Row = pRows[size_t(y - top)];
+            Row.first = cKnotUsed;
+            double kCoverage = 0;
+            BYTE byPrevAlpha = 0;
+            while (i < cDeltas && y == pDeltas[i].y)
             {
-                const int x = deltas[i].x;
-                do { coverage += deltas[i++].Value; } while (i < deltas.size() && y == deltas[i].y && x == deltas[i].x);
-                sample(row, x, prevAlpha, coverage);
+                const int x = pDeltas[i].x;
+                do { kCoverage += pDeltas[i++].Value; }
+                while (i < cDeltas && y == pDeltas[i].y && x == pDeltas[i].x);
+                Sample(Row, x, byPrevAlpha, kCoverage);
             }
-            sample(row, right, prevAlpha, 0);
+            Sample(Row, right, byPrevAlpha, 0);
         }
     }
 
-    std::vector<PxcPatch> patches;
-    if (!PxcBuildPatch(rows, patches))
+    size_t cPatch = 0;
+    if (!PxcBuildPatch(pRows, pKnots, cRow, pPatches, cPatchCap, pFlatPrev, pFlatCur, cPatch))
         return WGXERR_BUILD_FAILED;
 
     hr = pHost->TslReserveVertex((UINT)Mesh.vVertex.size());
     if (FAILED(hr))
         return hr;
-    hr = pHost->TslReserveIndex(UINT(patches.size() * 6));
+    hr = pHost->TslReserveIndex(UINT(cPatch * 6));
     if (FAILED(hr))
         return hr;
 
     const auto idxBase = pHost->TslGetVertexCount();
     auto idxVertex = idxBase;
 
-    const auto vertex = [&](int x, size_t y, BYTE alpha) noexcept
+    const auto Vertex = [&](int x, size_t y, BYTE byAlpha) noexcept
         {
             pHost->TslAppendVertex(
                 float(x) + 0.5f,
                 float(top + (int)y) + 0.5f,
-                alpha / 255.f);
+                byAlpha / 255.f);
             return idxVertex++;
         };
 
-    using Entry = std::pair<int, VertexId>;
-    std::vector<Entry> oldBottom, newBottom;
-    size_t y0 = size_t(-1), y1 = size_t(-1), cursor = 0;
-    Entry lastTop{ INT_MIN, 0 };
-    for (const auto& p : patches)
+    size_t cOld = 0, cNew = 0;
+    size_t y0 = size_t(-1), y1 = size_t(-1), idxCursor = 0;
+    PXC_ENTRY LastTop{ INT_MIN, 0 };
+    for (size_t k = 0; k < cPatch; ++k)
     {
+        const auto& p = pPatches[k];
         VertexId tl, tr, bl, br;
         if (p.extended)
         {
-            tl = vertex(p.left, p.top, p.tl);
-            tr = vertex(p.right, p.top, p.tr);
-            bl = vertex(p.left, p.bottom, p.bl);
-            br = vertex(p.right, p.bottom, p.br);
+            tl = Vertex(p.left, p.top, p.tl);
+            tr = Vertex(p.right, p.top, p.tr);
+            bl = Vertex(p.left, p.bottom, p.bl);
+            br = Vertex(p.right, p.bottom, p.br);
         }
         else
         {
             if (p.top != y0)
             {
-                oldBottom.swap(newBottom);
-                newBottom.clear();
+                std::swap(pOldBottom, pNewBottom);
+                std::swap(cOld, cNew);
+                cNew = 0;
                 if (p.top != y1)
-                    oldBottom.clear();
+                    cOld = 0;
                 y0 = p.top;
                 y1 = p.bottom;
-                cursor = 0;
-                lastTop.first = INT_MIN;
+                idxCursor = 0;
+                LastTop.x = INT_MIN;
             }
-            const auto upper = [&](int x, BYTE alpha)
+            const auto Upper = [&](int x, BYTE byAlpha) noexcept
                 {
-                    if (lastTop.first != x)
+                    if (LastTop.x != x)
                     {
-                        while (cursor < oldBottom.size() && oldBottom[cursor].first < x)
-                            ++cursor;
-                        lastTop = { x, cursor < oldBottom.size() && oldBottom[cursor].first == x ?
-                            oldBottom[cursor].second : vertex(x,y0,alpha) };
+                        while (idxCursor < cOld && pOldBottom[idxCursor].x < x)
+                            ++idxCursor;
+                        LastTop = { x, idxCursor < cOld && pOldBottom[idxCursor].x == x ?
+                            pOldBottom[idxCursor].id : Vertex(x, y0, byAlpha) };
                     }
-                    return lastTop.second;
+                    return LastTop.id;
                 };
-            const auto lower = [&](int x, BYTE alpha)
+            const auto Lower = [&](int x, BYTE byAlpha) noexcept
                 {
-                    if (newBottom.empty() || newBottom.back().first != x)
-                        newBottom.emplace_back(x, vertex(x, y1, alpha));
-                    return newBottom.back().second;
+                    if (cNew == 0 || pNewBottom[cNew - 1].x != x)
+                        pNewBottom[cNew++] = { x, Vertex(x, y1, byAlpha) };
+                    return pNewBottom[cNew - 1].id;
                 };
-            tl = upper(p.left, p.tl);
-            tr = upper(p.right, p.tr);
-            bl = lower(p.left, p.bl);
-            br = lower(p.right, p.br);
+            tl = Upper(p.left, p.tl);
+            tr = Upper(p.right, p.tr);
+            bl = Lower(p.left, p.bl);
+            br = Lower(p.right, p.br);
         }
         if (p.tl || p.tr || p.bl)
             pHost->TslAppendTriangle(tl, tr, bl);
