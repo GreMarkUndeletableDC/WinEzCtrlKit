@@ -47,7 +47,7 @@ inline namespace HResult
     inline constexpr USHORT WGX_FACILITY = 1;
 
 #undef ECK_TEMP
-#define ECK_TEMP(Code) MAKE_HRESULT(1, WGX_FACILITY, Code) | (1 << 29);
+#define ECK_TEMP(Code) MAKE_HRESULT(1, WGX_FACILITY, Code) | (1 << 29)
 
     inline constexpr HRESULT WGXERR_SCANNER_FAILED = ECK_TEMP(1);
     inline constexpr HRESULT WGXERR_BADNUMBER = ECK_TEMP(2);

@@ -63,12 +63,6 @@ enum class TessellationMode : BYTE
     SkiaAntiAlias,
 };
 
-enum class TessellationResult
-{
-    Ok,
-    OutOfMemory,
-};
-
 struct RawExtrusionVertex
 {
     Kw::Vector2 pt;
@@ -103,7 +97,7 @@ struct ITessellationHost
     virtual float TslGetAntiAliasBandWidth() noexcept { return 1.f; }
 };
 
-TessellationResult TessellateGeometry(
+HRESULT TessellateGeometry(
     _In_ ITessellationHost* pHost,
     TessellationMode eMode = TessellationMode::MilAntiAlias) noexcept;
 KW2D_NAMESPACE_END

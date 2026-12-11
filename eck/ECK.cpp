@@ -2320,7 +2320,7 @@ ECK_NAMESPACE_END
 
 ECK_NAMESPACE_BEGIN
 KW2D_NAMESPACE_BEGIN
-TessellationResult TessellateGeometry(
+HRESULT TessellateGeometry(
     _In_ ITessellationHost* pHost,
     TessellationMode eMode) noexcept
 {
@@ -2334,10 +2334,9 @@ TessellationResult TessellateGeometry(
             bool bLinear{};
             (void)Detail::SkiaTessellator::GrTriangulator::PathToTriangles(pHost, &bLinear);
         }
-        return TessellationResult::Ok;
+        return S_OK;
     }
-    const auto hr = Detail::MilTessellator::TessellateGeometry(pHost, eMode);
-    return TessellationResult::Ok;
+    return Detail::MilTessellator::TessellateGeometry(pHost, eMode);
 }
 KW2D_NAMESPACE_END
 ECK_NAMESPACE_END
