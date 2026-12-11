@@ -95,7 +95,8 @@ private:
 public:
     CColorReducing() noexcept
     {
-        m_MemSet.SetPageSize(4096 * 30);
+        m_MemSet.SetBlockSize(16384);
+        m_MemSet.SetMinimumObjectSize(sizeof(NODE) - 1);
         m_Root.bCut = true;
     }
     CColorReducing(UINT cMaxColor) noexcept : CColorReducing{}
@@ -128,7 +129,7 @@ public:
                 ((b >> nShift) & 0b001);
             if (!pCurrNode->pChild[idx])
             {
-                const auto p = (NODE*)m_MemSet.Allocate(sizeof(NODE));
+                const auto p = (NODE*)m_MemSet.Allocate(sizeof(NODE), alignof(NODE));
                 pCurrNode->pChild[idx] = p;
                 if (!m_bNotInit)
                     ZeroMemory(p, sizeof(NODE));

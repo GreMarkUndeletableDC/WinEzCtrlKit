@@ -8,13 +8,14 @@ ECK_NAMESPACE_BEGIN
 /// </summary>
 /// <param name="pStart">起始地址</param>
 /// <param name="pCurr">当前地址</param>
-/// <param name="cbAlign">对齐尺寸</param>
+/// <param name="cbAlign">对齐尺寸，必须是2的幂</param>
 /// <returns>当前地址到下一对齐边界的距离，如果当前地址已经落在对齐边界上，则返回0</returns>
 EckInlineNdCe size_t CalculateNextAlignmentBoundaryDistance(
     const void* pStart, const void* pCurr, size_t cbAlign) noexcept
 {
+    EckAssert(cbAlign && !(cbAlign & (cbAlign - 1)));
     const auto uDistance = (size_t)pCurr - (size_t)pStart;
-    return (((uDistance - 1u) / cbAlign + 1u) * cbAlign - uDistance);
+    return ((uDistance + cbAlign - 1) & ~(cbAlign - 1)) - uDistance;
 }
 
 /// <summary>
@@ -22,7 +23,7 @@ EckInlineNdCe size_t CalculateNextAlignmentBoundaryDistance(
 /// </summary>
 /// <param name="pStart">起始指针</param>
 /// <param name="pCurr">当前指针</param>
-/// <param name="cbAlign">对齐尺寸</param>
+/// <param name="cbAlign">对齐尺寸，必须是2的幂</param>
 /// <returns>步进后的指针，如果当前指针已经落在对齐边界上，则指针不变</returns>
 template<class T>
 EckInlineNdCe T* StepToNextAlignmentBoundary(T* pStart, T* pCurr, size_t cbAlign) noexcept
@@ -33,13 +34,11 @@ EckInlineNdCe T* StepToNextAlignmentBoundary(T* pStart, T* pCurr, size_t cbAlign
 EckInlineNdCe void* PointerSkipType(auto* p) noexcept { return (void*)((BYTE*)p + sizeof(*p)); }
 EckInlineNdCe const void* PointerSkipType(const auto* p) noexcept { return (const void*)((PCBYTE)p + sizeof(*p)); }
 
-// 计算对齐后内存尺寸
+// 计算对齐后内存尺寸，cbAlign必须是2的幂
 EckInlineNdCe size_t AlignedSize(size_t cbSize, size_t cbAlign) noexcept
 {
-    if (cbSize / cbAlign * cbAlign == cbSize)
-        return cbSize;
-    else
-        return (cbSize / cbAlign + 1) * cbAlign;
+    EckAssert(cbAlign && !(cbAlign & (cbAlign - 1)));
+    return (cbSize + cbAlign - 1) & ~(cbAlign - 1);
 }
 
 template<class T>
