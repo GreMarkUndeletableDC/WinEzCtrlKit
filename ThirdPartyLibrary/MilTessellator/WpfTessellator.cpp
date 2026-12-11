@@ -1,7 +1,8 @@
 ﻿#include "WpfTessellator.h"
 #include "Tessellate.h"
 
-#include <unordered_map>
+#include <algorithm>
+#include <cstdint>
 
 ECK_MIL_TESS_NAMESPACE_BEGIN
 class MeshSink final : public GeometrySink
@@ -32,6 +33,13 @@ public:
 };
 
 using EdgeKey = std::uint64_t;
+
+struct SORTED_EDGE
+{
+    EdgeKey Key;
+    size_t idx;
+};
+
 MIL_FORCEINLINE constexpr EdgeKey UndirectedEdge(VertexId a, VertexId b) noexcept
 {
     return (EdgeKey(std::min(a, b)) << 32) | std::max(a, b);
@@ -50,34 +58,45 @@ static HRESULT ExtractContours(
     Mesh& Mesh) noexcept
 {
     auto& vIndex = Mesh.vIndex;
+    const size_t cEdge = vIndex.size();
 
+    const auto cbSorted = sizeof(SORTED_EDGE) * cEdge;
     const auto pWorkBuffer = (BYTE*)pHost->TslWorkBuffer(
-        (sizeof(size_t) + sizeof(bool)) * vIndex.size());
+        cbSorted + (sizeof(size_t) + sizeof(bool)) * cEdge);
     if (!pWorkBuffer)
         return E_OUTOFMEMORY;
 
-    const auto pOpposite = (size_t*)pWorkBuffer;
-    const auto pVisited = (bool*)(pWorkBuffer + sizeof(size_t) * vIndex.size());
-    for (size_t i = 0; i < vIndex.size(); ++i)
-        pOpposite[i] = SIZE_MAX;
-    ZeroMemory(pVisited, sizeof(bool) * vIndex.size());
+    const auto pSorted = (SORTED_EDGE*)pWorkBuffer;
+    const auto pOpposite = (size_t*)(pWorkBuffer + cbSorted);
+    const auto pVisited = (bool*)(pWorkBuffer + cbSorted + sizeof(size_t) * cEdge);
 
-    std::unordered_map<EdgeKey, size_t> hmEdge{};
-    hmEdge.reserve(vIndex.size());
-
-    for (size_t i = 0; i < vIndex.size(); ++i)
+    for (size_t i = 0; i < cEdge; ++i)
     {
-        const auto a = vIndex[i], b = vIndex[NextCorner(i)];
-        const auto [it, bInsert] = hmEdge.try_emplace(UndirectedEdge(a, b), i);
-        if (!bInsert)
-        {
-            const auto j = it->second;
-            if (pOpposite[j] != SIZE_MAX || vIndex[j] != b)
-                return WGXERR_INTERNAL;
-            pOpposite[j] = i;
-            pOpposite[i] = j;
-        }
+        pSorted[i] = { UndirectedEdge(vIndex[i], vIndex[NextCorner(i)]), i };
+        pOpposite[i] = SIZE_MAX;
     }
+    std::sort(pSorted, pSorted + cEdge,
+        [](const SORTED_EDGE& a, const SORTED_EDGE& b) noexcept { return a.Key < b.Key; });
+
+    for (size_t i = 0; i < cEdge; )
+    {
+        size_t j = i + 1;
+        while (j < cEdge && pSorted[j].Key == pSorted[i].Key)
+            ++j;
+        if (j - i > 2)
+            return WGXERR_INTERNAL;
+        if (j - i == 2)
+        {
+            const auto a = pSorted[i].idx, b = pSorted[i + 1].idx;
+            if (vIndex[a] != vIndex[NextCorner(b)] || vIndex[b] != vIndex[NextCorner(a)])
+                return WGXERR_INTERNAL;
+            pOpposite[a] = b;
+            pOpposite[b] = a;
+        }
+        i = j;
+    }
+
+    ZeroMemory(pVisited, sizeof(bool) * cEdge);
 
     for (size_t i = 0; i < vIndex.size(); ++i)
     {
