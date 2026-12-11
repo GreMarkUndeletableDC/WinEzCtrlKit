@@ -376,9 +376,6 @@
     <ClCompile Include="SkiaTessellator\GrTriangulator.cpp">
       <Filter>SkiaTessellator</Filter>
     </ClCompile>
-    <ClCompile Include="SkiaTessellator\SkArenaAlloc.cpp">
-      <Filter>SkiaTessellator</Filter>
-    </ClCompile>
     <ClCompile Include="SkiaTessellator\SkPoint.cpp">
       <Filter>SkiaTessellator</Filter>
     </ClCompile>

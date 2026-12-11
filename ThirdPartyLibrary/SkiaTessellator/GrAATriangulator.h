@@ -29,7 +29,7 @@ public:
         if (!pHost || pHost->PaIsEmpty()) {
             return false;
         }
-        SkArenaAlloc alloc(kArenaDefaultChunkSize);
+        SkArenaAlloc alloc(pHost);
         GrAATriangulator aaTriangulator(pHost, &alloc);
         aaTriangulator.fRoundVerticesToQuarterPixel = true;
         aaTriangulator.fEmitCoverage = true;

@@ -234,7 +234,7 @@ YXComparePoints(double xA, double yA, double xB, double yB)
 //      Default constructor.
 //
 //------------------------------------------------------------------------------
-CLineSegmentIntersection::CLineSegmentIntersection()
+CLineSegmentIntersection::CLineSegmentIntersection() noexcept
 {
     Initialize();
 }
@@ -271,25 +271,6 @@ CLineSegmentIntersection::Initialize()
     m_eKind = CLineSegmentIntersection::KIND_UNDEFINED;
     m_eLocationAB = m_eLocationCD = CLineSegmentIntersection::LOCATION_UNDEFINED;
 
-}
-
-//+-----------------------------------------------------------------------------
-//
-//  Member:
-//      CLineSegmentIntersection::~CLineSegmentIntersection
-//
-//  Synopsis:
-//      Non virtual destructor.
-//
-//  Note:
-//      CLineSegmentIntersection instances might be deallocated without this
-//      destructor being called. If this destructor is modified to actually do
-//      something, a DeInitialize method should be added to this class.  Use
-//      placement delete as an alternative.
-//
-//------------------------------------------------------------------------------
-CLineSegmentIntersection::~CLineSegmentIntersection()
-{
 }
 
 //+-----------------------------------------------------------------------------

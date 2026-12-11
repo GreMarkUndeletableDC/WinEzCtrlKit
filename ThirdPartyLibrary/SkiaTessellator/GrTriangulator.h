@@ -51,14 +51,12 @@ inline SkPathFillType hostFillType(Kw::ITessellationHost* pHost) noexcept
  */
 class GrTriangulator {
 public:
-    constexpr static int kArenaDefaultChunkSize = 16 * 1024;
-
     [[nodiscard]] static bool PathToTriangles(Kw::ITessellationHost* pHost, bool* isLinear) {
         *isLinear = true;
         if (!pHost || pHost->PaIsEmpty()) {
             return false;
         }
-        SkArenaAlloc alloc(kArenaDefaultChunkSize);
+        SkArenaAlloc alloc(pHost);
         GrTriangulator triangulator(pHost, &alloc);
         auto [polys, success] = triangulator.pathToPolys(kDefaultTolerance,
             SkRect::MakeEmpty(), isLinear);

@@ -203,7 +203,8 @@ public:
     class CIntersectionPool : public TMemBlockBase<CLineSegmentIntersection>
     {
     public:
-        CIntersectionPool()
+        constexpr explicit CIntersectionPool(Kw::ITessellationHost* pHost) noexcept
+            : TMemBlockBase<CLineSegmentIntersection>(pHost)
         {
         }
 
@@ -451,10 +452,6 @@ public:
             const CVertex& pOther);
         // Copy construction
 
-        ~CVertex()
-        {
-        }
-
         // Chain topology:
         void InsertAsHead(
             CVertex*& pHead);
@@ -666,6 +663,11 @@ public:
     class CVertexPool : public TMemBlockBase<CVertex>
     {
     public:
+        constexpr explicit CVertexPool(Kw::ITessellationHost* pHost) noexcept
+            : TMemBlockBase<CVertex>(pHost)
+        {
+        }
+
         HRESULT AllocateVertex(
             CVertex*& pNew);      // The allocated vertex
 
@@ -723,8 +725,7 @@ public:
         }
 
     public:
-        CChain() {}
-        ~CChain() {}
+        CChain() = default;
 
         void Initialize(
             CVertexPool* pVertexPool,
@@ -1205,10 +1206,11 @@ public:
     class CChainPool : public TMemBlockBase<CChain>
     {
     public:
-        CChainPool()
+        constexpr explicit CChainPool(Kw::ITessellationHost* pHost) noexcept
+            : TMemBlockBase<CChain>(pHost),
+            m_eFillMode(MilFillMode::Winding),
+            m_wShapeIndex(0)
         {
-            m_eFillMode = MilFillMode::Winding;
-            m_wShapeIndex = 0;
         }
 
         virtual ~CChainPool()
@@ -1361,7 +1363,7 @@ public:
     {
     public:
 
-        CChainList();
+        explicit CChainList(Kw::ITessellationHost* pHost);
 
         void SetFillMode(
             MilFillMode::Enum eFillMode)
@@ -1659,7 +1661,7 @@ public:
 
 
 public:
-    CScanner();
+    explicit CScanner(Kw::ITessellationHost* pHost);
 
     virtual ~CScanner()
     {

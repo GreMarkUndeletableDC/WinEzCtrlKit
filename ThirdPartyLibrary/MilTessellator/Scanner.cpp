@@ -1963,9 +1963,11 @@ CScanner::CChainPool::SetNext()
 //      Constructor
 //
 //------------------------------------------------------------------------------
-CScanner::CChainList::CChainList()
+CScanner::CChainList::CChainList(Kw::ITessellationHost* pHost)
     : m_pCurrent(nullptr),
-      m_pFiguresFirstChain(nullptr)
+      m_pFiguresFirstChain(nullptr),
+      m_oVertexPool(pHost),
+      m_oChainPool(pHost)
 {
     SCAN_TEST_INIT; // Start tracking the test case # ifdef DBG
 }
@@ -2713,8 +2715,10 @@ CScanner::CClassifier::Classify(
 //      Constructor
 //
 //------------------------------------------------------------------------------
-CScanner::CScanner()
-    :m_oJunction(&m_oClassifier,
+CScanner::CScanner(Kw::ITessellationHost* pHost)
+    :m_oChains(pHost),
+     m_oIntersectionPool(pHost),
+     m_oJunction(&m_oClassifier,
      m_oIntersectionPool),
      m_ptCenter(0.0, 0.0),
      m_fDone(false)

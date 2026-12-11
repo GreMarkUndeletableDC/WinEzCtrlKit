@@ -11,18 +11,8 @@
 #define NOMINMAX 1
 #endif
 
-#include <Windows.h>
-
-#include <algorithm>
-#include <cassert>
-#include <cfloat>
-#include <climits>
-#include <cmath>
-#include <deque>
-#include <limits>
-#include <numeric>
-#include <utility>
-#include <vector>
+#include "../../eck/ITessellationHost.h"
+#include "../../eck/CMemorySet.h"
 
 
 #define ECK_MIL_TESS_NAMESPACE_BEGIN    namespace eck::Detail::MilTessellator {
@@ -128,26 +118,36 @@ MIL_FORCEINLINE GpPointR Normalize(GpPointR a) noexcept
     return r < 1e-4 ? GpPointR{} : (a / r);
 }
 
-template<class T>
+template<CcpNonTypedMemorySetType T>
 class TMemBlockBase
 {
-    std::deque<T> items_;
-    std::vector<T*> free_;
-
+    static_assert(alignof(T) <= 8);
+    Kw::ITessellationHost* m_pHost;
 public:
-    HRESULT Allocate(T** item)
+    constexpr explicit TMemBlockBase(Kw::ITessellationHost* pHost) noexcept
+        : m_pHost{ pHost }
     {
-        if (free_.empty())
-            *item = &items_.emplace_back();
-        else
+    }
+
+    HRESULT Allocate(T** pp) noexcept
+    {
+        const auto p = (T*)m_pHost->TslMemoryAllocate(sizeof(T), true);
+        if (!p)
         {
-            *item = free_.back();
-            free_.pop_back();
+            *pp = nullptr;
+            return E_OUTOFMEMORY;
         }
+        *pp = ::new(p) T;
         return S_OK;
     }
 
-    void Free(T* item) { free_.push_back(item); }
+    void Free(T* p) noexcept
+    {
+        if (!p)
+            return;
+        p->~T();
+        m_pHost->TslMemoryFree(p, sizeof(T));
+    }
 };
 
 struct GeometrySink

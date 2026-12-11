@@ -102,6 +102,12 @@ struct ITessellationHost
     // 此方法必须实现，分配的内存最低对齐到8字节；
     // 返回的内存在Host生命周期内保持有效，每次调用此方法先前分配的内存都不再可用
     virtual void* TslWorkBuffer(size_t cb) noexcept = 0;
+
+    // 细分器请求一段小型内存；
+    // 此方法必须实现，分配的内存最低对齐到8字节；
+    // bFreeable为true时，细分器可能调用TslMemoryFree释放此内存
+    virtual void* TslMemoryAllocate(size_t cb, bool bFreeable) = 0;
+    virtual void TslMemoryFree(void* p, size_t cb) = 0;
 };
 
 HRESULT TessellateGeometry(

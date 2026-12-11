@@ -65,8 +65,6 @@ protected:
     class CVertexRef
     {
     public:
-        CVertexRef() {}
-        ~CVertexRef() {}
 
         void Initialize(
             const GpPointR& point,   // The vertex to initialize to
@@ -146,7 +144,8 @@ protected:
     class CVertexRefPool : public TMemBlockBase<CVertexRef>
     {
     public:
-        CVertexRefPool()
+        constexpr explicit CVertexRefPool(Kw::ITessellationHost* pHost) noexcept
+            : TMemBlockBase<CVertexRef>(pHost)
         {
         }
 
@@ -167,11 +166,11 @@ protected:
 
 public:
     CTessellator(
+        Kw::ITessellationHost* pHost,
         GeometrySink& sink)
-        // Tessellation sink
-
-        : CScanner(),
-        m_refSink(sink)
+        : CScanner(pHost),
+        m_refSink(sink),
+        m_oMem(pHost)
     {
     }
 

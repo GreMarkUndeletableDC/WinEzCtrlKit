@@ -259,7 +259,6 @@
   <ItemGroup>
     <ClCompile Include="SkiaTessellator\GrAATriangulator.cpp" />
     <ClCompile Include="SkiaTessellator\GrTriangulator.cpp" />
-    <ClCompile Include="SkiaTessellator\SkArenaAlloc.cpp" />
     <ClCompile Include="SkiaTessellator\SkPoint.cpp" />
     <ClCompile Include="SkiaTessellator\SkRect.cpp" />
   </ItemGroup>

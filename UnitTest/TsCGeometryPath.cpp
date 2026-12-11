@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include "../eck/CGeometryPath.h"
+#include "../eck/CMemorySet.h"
 
 #include <array>
 #include <vector>
@@ -77,6 +78,14 @@ private:
         // 与真实 Host 一致：持有一块可复用的工作内存
         std::vector<unsigned char> workBuffer;
         unsigned char workDummy{};
+        // 细分器内部对象的内存全部由这一个内存集提供：可释放的走空闲链，
+        // 其余在本次细分结束后由 ClearRecord 统一回收
+        CFreeableMemorySet mem{};
+
+        CoverageMesh()
+        {
+            mem.SetFlags(MEMSF_ONLY_TOP_BLOCK | MEMSF_INC_BLOCK_SIZE);
+        }
 
         void* TslWorkBuffer(size_t cb) noexcept override
         {
@@ -85,6 +94,16 @@ private:
             if (cb > workBuffer.size())
                 workBuffer.resize(cb);
             return workBuffer.data();
+        }
+
+        void* TslMemoryAllocate(size_t cb, bool) override
+        {
+            return mem.AllocateFreeable(cb, 8);
+        }
+
+        void TslMemoryFree(void* p, size_t cb) override
+        {
+            mem.Free(p, cb, 8);
         }
 
         HRESULT TslReserveVertex(UINT) noexcept override { return S_OK; }
@@ -112,6 +131,8 @@ private:
                 Assert::IsTrue(std::isfinite(vertex.x) && std::isfinite(vertex.y));
                 Assert::IsTrue(vertex.alpha >= 0.f && vertex.alpha <= 1.f);
             }
+            // 细分器用 bFreeable=false 申请的对象在本次细分后失效，由宿主统一回收
+            mem.ClearRecord();
         }
 
         float CoverageAt(float x, float y) const

@@ -215,7 +215,7 @@ HRESULT Tessellate(
     }
 
     CMeshSink Sink{ &Out };
-    CTessellator Tessellator{ Sink };
+    CTessellator Tessellator{ pHost, Sink };
     bool bDegenerate{};
     hr = Tessellator.SetWorkspaceTransform(Bounds, bDegenerate);
     if (FAILED(hr))

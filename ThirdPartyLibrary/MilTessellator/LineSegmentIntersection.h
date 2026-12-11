@@ -130,13 +130,10 @@ public:
     };
 
     // Constructor.
-    CLineSegmentIntersection();
+    CLineSegmentIntersection() noexcept;
 
     // Copy constructor and assignment operator.
     // The compiler generated ones do the right thing.
-
-    // Non virtual destructor.
-    ~CLineSegmentIntersection();
 
     // Initialize this instance. Memory allocators bypassing the constructor must call
     // this method.
