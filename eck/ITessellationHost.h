@@ -95,6 +95,11 @@ struct ITessellationHost
     virtual void TslAppendRawExtrusionVertex(const RawExtrusionVertex& v) noexcept {}
 
     virtual float TslGetAntiAliasBandWidth() noexcept { return 1.f; }
+
+    // 细分器请求一段内存；
+    // 此方法必须实现，分配的内存最低对齐到8字节；
+    // 返回的内存在Host生命周期内保持有效，每次调用此方法先前分配的内存都不再可用
+    virtual void* TslWorkBuffer(size_t cb) noexcept = 0;
 };
 
 HRESULT TessellateGeometry(

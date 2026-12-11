@@ -22,7 +22,11 @@ namespace
         BYTE alpha;
         bool operator==(const PxcKnot&) const = default;
     };
-
+    struct Join
+    {
+        VertexId In;
+        VertexId Out;
+    };
 }
 
 MIL_FORCEINLINE static Kw::Vector2 ToKwVector(GpPointR a) noexcept
@@ -106,9 +110,12 @@ static HRESULT PostProcessAntiAlias(
 {
     HRESULT hr;
     const auto cVertex = Mesh.vVertex.size();
-    size_t cBoundaryPoint{};
+    size_t cBoundaryPoint{}, cMaxJoin{};
     for (const auto& e : Mesh.vContour)
+    {
         cBoundaryPoint += e.size();
+        cMaxJoin = std::max(cMaxJoin, e.size());
+    }
 
     hr = pHost->TslReserveVertex(UINT(cVertex + 2 * cBoundaryPoint));
     if (FAILED(hr))
@@ -121,8 +128,12 @@ static HRESULT PostProcessAntiAlias(
     const auto fRadius = pHost->TslGetAntiAliasBandWidth() * 0.5f;
     Kw::RawExtrusionVertex RawVertex{};
 
-    // 计算每个顶点的外扩方向，填充顶点与边缘环共用
-    std::vector<GpPointR> vExtrusion(cVertex);
+    const auto pWorkBuffer = (BYTE*)pHost->TslWorkBuffer(
+        sizeof(GpPointR) * cVertex + sizeof(Join) * cMaxJoin);
+    if (!pWorkBuffer)
+        return E_OUTOFMEMORY;
+    const auto pExtrusion = (GpPointR*)pWorkBuffer;
+    ZeroMemory(pExtrusion, sizeof(GpPointR) * cVertex);
     for (const auto& e : Mesh.vContour)
     {
         const auto n = e.size();
@@ -135,24 +146,22 @@ static HRESULT PostProcessAntiAlias(
             const GpPointR a = Normalize(pt - Mesh.vVertex[e[(i + n - 1) % n]]);
             const GpPointR b = Normalize(Mesh.vVertex[e[(i + 1) % n]] - pt);
             const GpPointR na{ a.Y, -a.X }, nb{ b.Y, -b.X };
-            vExtrusion[idx] = -Normalize(na + nb);
+            pExtrusion[idx] = -Normalize(na + nb);
         }
     }
-
-    // -- 填充顶点与三角形
 
     for (size_t i = 0; i < cVertex; ++i)
     {
         if (bRawExtrusion)
         {
             RawVertex.pt = ToKwVector(Mesh.vVertex[i]);
-            RawVertex.veExtrusion = ToKwVector(vExtrusion[i]);
+            RawVertex.veExtrusion = ToKwVector(pExtrusion[i]);
             RawVertex.kCoverage = 1.f;
             pHost->TslAppendRawExtrusionVertex(RawVertex);
         }
         else
         {
-            const GpPointR t = Mesh.vVertex[i] + vExtrusion[i] * fRadius;
+            const GpPointR t = Mesh.vVertex[i] + pExtrusion[i] * fRadius;
             pHost->TslAppendVertex((float)t.X, (float)t.Y, 1.f);
         }
     }
@@ -162,22 +171,13 @@ static HRESULT PostProcessAntiAlias(
             idxBase + Mesh.vIndex[i + 1],
             idxBase + Mesh.vIndex[i + 2]);
 
-    // -- 边缘带
-
-    struct Join
-    {
-        VertexId In;
-        VertexId Out;
-    };
-    std::vector<Join> vJoin{};
-
     auto idxVertex = idxBase + (VertexId)cVertex;
     for (const auto& e : Mesh.vContour)
     {
         const auto n = e.size();
         if (n < 3)
             continue;
-        vJoin.clear();
+        const auto pJoin = (Join*)(pWorkBuffer + sizeof(GpPointR) * cVertex);
         for (size_t i = 0; i < n; ++i)
         {
             const auto idx = e[i];
@@ -202,7 +202,7 @@ static HRESULT PostProcessAntiAlias(
                 pHost->TslAppendVertex((float)t.X, (float)t.Y, 0.f);
             }
             idxVertex += 2;
-            vJoin.emplace_back(idxVertex - 2, idxVertex - 1);
+            pJoin[i] = { idxVertex - 2, idxVertex - 1 };
             if (Cross(a, b) >= 0)// 如果必要，增加凸角Bevel；多边形为CCW，则左转为凸角
                 pHost->TslAppendTriangle(idxVertex - 2, idxVertex - 1, idxBase + idx);
         }
@@ -210,8 +210,8 @@ static HRESULT PostProcessAntiAlias(
         {
             const auto j = (i + 1) % n;
             const auto a = idxBase + e[i];
-            const auto b = vJoin[i].Out;
-            const auto c = vJoin[j].In;
+            const auto b = pJoin[i].Out;
+            const auto c = pJoin[j].In;
             const auto d = idxBase + e[j];
             pHost->TslAppendTriangle(a, b, d);
             pHost->TslAppendTriangle(d, b, c);
@@ -543,7 +543,7 @@ HRESULT TessellateGeometry(
     // -- WpfGfx无抗锯齿细分
 
     Mesh Mesh{};
-    hr = Tessellate(Mesh, vPoint, vEnd,
+    hr = Tessellate(pHost, Mesh, vPoint, vEnd,
         pHost->PaGetFillType() == Kw::FillType::Alternate);
     if (FAILED(hr))
         return hr;

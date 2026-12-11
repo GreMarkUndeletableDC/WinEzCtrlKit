@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "../../eck/ITessellationHost.h"
 #include "WpfCompat.h"
 
 #include <span>
@@ -20,6 +21,7 @@ struct Mesh
 };
 
 HRESULT Tessellate(
+    _In_ Kw::ITessellationHost* pHost,
     Mil_Out_buffer_ Mesh& Out,
     std::span<const GpPointR> spPoint,
     std::span<const VertexId> spEnd,

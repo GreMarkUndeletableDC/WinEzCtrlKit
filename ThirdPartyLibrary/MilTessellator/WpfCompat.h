@@ -59,6 +59,8 @@ inline namespace HResult
     inline constexpr HRESULT WGXERR_INPUT_LARGE_COORD = ECK_TEMP(5);
     // 后处理构建失败
     inline constexpr HRESULT WGXERR_BUILD_FAILED = ECK_TEMP(6);
+    // 内部核算失败
+    inline constexpr HRESULT WGXERR_INTERNAL = ECK_TEMP(7);
 
 #undef ECK_TEMP
 }

@@ -45,11 +45,23 @@ MIL_FORCEINLINE constexpr size_t NextCorner(size_t i) noexcept
 // Pair directed half-edges of the CCW fill triangles. At a pinch vertex,
 // walk through the incident filled fan instead of picking an arbitrary
 // next edge by vertex ID. Each arc is visited once over all these walks.
-static HRESULT ExtractContours(Mesh& Mesh) noexcept
+static HRESULT ExtractContours(
+    _In_ Kw::ITessellationHost* pHost,
+    Mesh& Mesh) noexcept
 {
     auto& vIndex = Mesh.vIndex;
 
-    std::vector<size_t> vOpposite(vIndex.size(), SIZE_MAX);
+    const auto pWorkBuffer = (BYTE*)pHost->TslWorkBuffer(
+        (sizeof(size_t) + sizeof(bool)) * vIndex.size());
+    if (!pWorkBuffer)
+        return E_OUTOFMEMORY;
+
+    const auto pOpposite = (size_t*)pWorkBuffer;
+    const auto pVisited = (bool*)(pWorkBuffer + sizeof(size_t) * vIndex.size());
+    for (size_t i = 0; i < vIndex.size(); ++i)
+        pOpposite[i] = SIZE_MAX;
+    ZeroMemory(pVisited, sizeof(bool) * vIndex.size());
+
     std::unordered_map<EdgeKey, size_t> hmEdge{};
     hmEdge.reserve(vIndex.size());
 
@@ -60,40 +72,42 @@ static HRESULT ExtractContours(Mesh& Mesh) noexcept
         if (!bInsert)
         {
             const auto j = it->second;
-            if (vOpposite[j] != SIZE_MAX || vIndex[j] != b)
-                return E_FAIL;
-            vOpposite[j] = i;
-            vOpposite[i] = j;
+            if (pOpposite[j] != SIZE_MAX || vIndex[j] != b)
+                return WGXERR_INTERNAL;
+            pOpposite[j] = i;
+            pOpposite[i] = j;
         }
     }
 
-    std::vector<bool> vVisited(vIndex.size());
     for (size_t i = 0; i < vIndex.size(); ++i)
     {
-        if (vOpposite[i] != SIZE_MAX || vVisited[i])
+        if (pOpposite[i] != SIZE_MAX || pVisited[i])
             continue;
 
         auto& e = Mesh.vContour.emplace_back();
         auto idxEdge = i;
         do
         {
-            if (vVisited[idxEdge])
-                return E_FAIL;
-            vVisited[idxEdge] = true;
+            if (pVisited[idxEdge])
+                return WGXERR_INTERNAL;
+            pVisited[idxEdge] = true;
             e.push_back(vIndex[idxEdge]);
 
             idxEdge = NextCorner(idxEdge);
-            while (vOpposite[idxEdge] != SIZE_MAX)
-                idxEdge = NextCorner(vOpposite[idxEdge]);
+            while (pOpposite[idxEdge] != SIZE_MAX)
+                idxEdge = NextCorner(pOpposite[idxEdge]);
         } while (idxEdge != i);
 
         if (e.size() < 3)
-            return E_FAIL;
+            return WGXERR_INTERNAL;
     }
     return S_OK;
 }
 
-static HRESULT FinishMesh(const CTessellator& Tessellator, Mesh& Mesh) noexcept
+static HRESULT FinishMesh(
+    _In_ Kw::ITessellationHost* pHost,
+    const CTessellator& Tessellator,
+    Mesh& Mesh) noexcept
 {
     auto& vIndex = Mesh.vIndex;
 
@@ -124,20 +138,26 @@ static HRESULT FinishMesh(const CTessellator& Tessellator, Mesh& Mesh) noexcept
 
     // -- 移除孤立顶点
 
-    std::vector<VertexId> vRemap(Mesh.vVertex.size(), InvalidVertexId);
+    const auto pRemap = (VertexId*)pHost->TslWorkBuffer(
+        sizeof(VertexId) * Mesh.vVertex.size());
+    if (!pRemap)
+        return E_OUTOFMEMORY;
+    for (size_t i = 0; i < Mesh.vVertex.size(); ++i)
+        pRemap[i] = InvalidVertexId;
     for (const auto idx : vIndex)
-        vRemap[idx] = 0;
+        pRemap[idx] = 0;
+
     VertexId idxVertex{};
-    for (size_t i = 0; i < vRemap.size(); ++i)
+    for (size_t i = 0; i < Mesh.vVertex.size(); ++i)
     {
-        if (vRemap[i] == InvalidVertexId)
+        if (pRemap[i] == InvalidVertexId)
             continue;
-        vRemap[i] = idxVertex;
+        pRemap[i] = idxVertex;
         Mesh.vVertex[idxVertex++] = Tessellator.ToOutputPoint(Mesh.vVertex[i]);
     }
     Mesh.vVertex.resize(idxVertex);
     for (auto& idx : vIndex)
-        idx = vRemap[idx];
+        idx = pRemap[idx];
 
     // --
 
@@ -147,13 +167,14 @@ static HRESULT FinishMesh(const CTessellator& Tessellator, Mesh& Mesh) noexcept
             Tessellator.ToWorkspacePoint(Mesh.vVertex[vIndex[i]]),
             Tessellator.ToWorkspacePoint(Mesh.vVertex[vIndex[i + 1]]),
             Tessellator.ToWorkspacePoint(Mesh.vVertex[vIndex[i + 2]])) <= 0)
-            return E_FAIL;
+            return WGXERR_INTERNAL;
     }
 
-    return ExtractContours(Mesh);
+    return ExtractContours(pHost, Mesh);
 }
 
 HRESULT Tessellate(
+    _In_ Kw::ITessellationHost* pHost,
     Mil_Out_buffer_ Mesh& Out,
     std::span<const GpPointR> spPoint,
     std::span<const VertexId> spEndIndex,
@@ -206,7 +227,7 @@ HRESULT Tessellate(
     hr = Tessellator.Scan();
     if (FAILED(hr))
         return hr;
-    hr = FinishMesh(Tessellator, Out);
+    hr = FinishMesh(pHost, Tessellator, Out);
     if (FAILED(hr))
         return hr;
     return S_OK;

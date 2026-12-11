@@ -74,6 +74,18 @@ private:
         std::vector<std::array<UINT, 3>> triangles;
         std::vector<RawExtrusionVertex> realization;
         HRESULT reserveIndexResult = S_OK;
+        // 与真实 Host 一致：持有一块可复用的工作内存
+        std::vector<unsigned char> workBuffer;
+        unsigned char workDummy{};
+
+        void* TslWorkBuffer(size_t cb) noexcept override
+        {
+            if (cb == 0)
+                return &workDummy;
+            if (cb > workBuffer.size())
+                workBuffer.resize(cb);
+            return workBuffer.data();
+        }
 
         HRESULT TslReserveVertex(UINT) noexcept override { return S_OK; }
         HRESULT TslReserveIndex(UINT) noexcept override { return reserveIndexResult; }
@@ -94,7 +106,7 @@ private:
             // Verify index bases when a mesh is appended to an already populated buffer.
             vertices.push_back({ 0.f, 0.f, 0.f });
             path.Flatten(*this);
-            Assert::AreEqual((int)TessellationResult::Ok, (int)TessellateGeometry(this, mode));
+            Assert::IsTrue(SUCCEEDED(TessellateGeometry(this, mode)));
             for (const auto& vertex : vertices)
             {
                 Assert::IsTrue(std::isfinite(vertex.x) && std::isfinite(vertex.y));
@@ -168,7 +180,7 @@ public:
         for (const auto mode : { TessellationMode::MilAliased, TessellationMode::MilAntiAlias })
         {
             path.Flatten(mesh);
-            Assert::AreEqual((int)TessellationResult::Ok, (int)TessellateGeometry(&mesh, mode));
+            Assert::IsTrue(SUCCEEDED(TessellateGeometry(&mesh, mode)));
             Assert::IsTrue(mesh.vertices.empty() && mesh.triangles.empty());
         }
     }
@@ -179,14 +191,12 @@ public:
         AddRectangle(path, 0.f, 0.f, 8.f, 8.f);
         CoverageMesh mesh;
         path.Flatten(mesh);
-        // TessellateGeometry currently reports only success; a failing reserve must
-        // still leave the output untouched instead of appending partial geometry.
+        // 预留失败时不得追加任何几何，且返回值应反映失败
         mesh.reserveIndexResult = E_ACCESSDENIED;
-        Assert::AreEqual((int)TessellationResult::Ok, (int)TessellateGeometry(&mesh));
+        Assert::IsTrue(FAILED(TessellateGeometry(&mesh)));
         Assert::IsTrue(mesh.vertices.empty() && mesh.triangles.empty());
         mesh.reserveIndexResult = S_OK;
-        Assert::AreEqual((int)TessellationResult::Ok,
-            (int)TessellateGeometry(&mesh, TessellationMode::MilRawExtrusion));
+        Assert::IsTrue(SUCCEEDED(TessellateGeometry(&mesh, TessellationMode::MilRawExtrusion)));
     }
 
     TEST_METHOD(TestSetFillMode)
