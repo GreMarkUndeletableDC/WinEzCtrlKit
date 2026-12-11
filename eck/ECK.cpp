@@ -2313,3 +2313,31 @@ void Assert(PCWSTR pszMsg, PCWSTR pszFile, PCWSTR pszLine) noexcept
 #endif // _DEBUG
 #pragma endregion Dbg
 ECK_NAMESPACE_END
+
+#if ECK_INCLUDE_KW_TESS
+#include "..\ThirdPartyLibrary\MilTessellator\GeometryTessellator.h"
+#include "..\ThirdPartyLibrary\SkiaTessellator\GrAATriangulator.h"
+
+ECK_NAMESPACE_BEGIN
+KW2D_NAMESPACE_BEGIN
+HRESULT TessellateGeometry(
+    _In_ ITessellationHost* pHost,
+    TessellationMode eMode) noexcept
+{
+    if (eMode == TessellationMode::SkiaAliased ||
+        eMode == TessellationMode::SkiaAntiAlias)
+    {
+        if (eMode == TessellationMode::SkiaAntiAlias)
+            (void)Detail::SkiaTessellator::GrAATriangulator::PathToAATriangles(pHost);
+        else
+        {
+            bool bLinear{};
+            (void)Detail::SkiaTessellator::GrTriangulator::PathToTriangles(pHost, &bLinear);
+        }
+        return S_OK;
+    }
+    return Detail::MilTessellator::TessellateGeometry(pHost, eMode);
+}
+KW2D_NAMESPACE_END
+ECK_NAMESPACE_END
+#endif // ECK_INCLUDE_KW_TESS

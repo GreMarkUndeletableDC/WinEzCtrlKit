@@ -1,0 +1,809 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Detours">
+      <UniqueIdentifier>{a1000000-0000-4000-8000-000000000001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="FastFloat">
+      <UniqueIdentifier>{a1000000-0000-4000-8000-000000000002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="LICENSE">
+      <UniqueIdentifier>{a1000000-0000-4000-8000-000000000003}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="MilTessellator">
+      <UniqueIdentifier>{a1000000-0000-4000-8000-000000000004}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="PhNt">
+      <UniqueIdentifier>{a1000000-0000-4000-8000-000000000005}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="PugiXml">
+      <UniqueIdentifier>{a1000000-0000-4000-8000-000000000006}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="SkiaTessellator">
+      <UniqueIdentifier>{a1000000-0000-4000-8000-000000000007}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UCharDet">
+      <UniqueIdentifier>{a1000000-0000-4000-8000-000000000008}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UCharDet\LangModels">
+      <UniqueIdentifier>{a1000000-0000-4000-8000-000000000009}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="YyJson">
+      <UniqueIdentifier>{a1000000-0000-4000-8000-00000000000a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ZLib">
+      <UniqueIdentifier>{a1000000-0000-4000-8000-00000000000b}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Detours\detours.h">
+      <Filter>Detours</Filter>
+    </ClInclude>
+    <ClInclude Include="Detours\detver.h">
+      <Filter>Detours</Filter>
+    </ClInclude>
+    <ClCompile Include="Detours\creatwth.cpp">
+      <Filter>Detours</Filter>
+    </ClCompile>
+    <ClCompile Include="Detours\detours.cpp">
+      <Filter>Detours</Filter>
+    </ClCompile>
+    <ClCompile Include="Detours\disasm.cpp">
+      <Filter>Detours</Filter>
+    </ClCompile>
+    <ClCompile Include="Detours\disolarm.cpp">
+      <Filter>Detours</Filter>
+    </ClCompile>
+    <ClCompile Include="Detours\disolarm64.cpp">
+      <Filter>Detours</Filter>
+    </ClCompile>
+    <ClCompile Include="Detours\disolia64.cpp">
+      <Filter>Detours</Filter>
+    </ClCompile>
+    <ClCompile Include="Detours\disolx64.cpp">
+      <Filter>Detours</Filter>
+    </ClCompile>
+    <ClCompile Include="Detours\disolx86.cpp">
+      <Filter>Detours</Filter>
+    </ClCompile>
+    <ClCompile Include="Detours\image.cpp">
+      <Filter>Detours</Filter>
+    </ClCompile>
+    <ClCompile Include="Detours\modules.cpp">
+      <Filter>Detours</Filter>
+    </ClCompile>
+    <ClCompile Include="Detours\uimports.cpp">
+      <Filter>Detours</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="FastFloat\ascii_number.h">
+      <Filter>FastFloat</Filter>
+    </ClInclude>
+    <ClInclude Include="FastFloat\bigint.h">
+      <Filter>FastFloat</Filter>
+    </ClInclude>
+    <ClInclude Include="FastFloat\constexpr_feature_detect.h">
+      <Filter>FastFloat</Filter>
+    </ClInclude>
+    <ClInclude Include="FastFloat\decimal_to_binary.h">
+      <Filter>FastFloat</Filter>
+    </ClInclude>
+    <ClInclude Include="FastFloat\digit_comparison.h">
+      <Filter>FastFloat</Filter>
+    </ClInclude>
+    <ClInclude Include="FastFloat\fast_float.h">
+      <Filter>FastFloat</Filter>
+    </ClInclude>
+    <ClInclude Include="FastFloat\fast_table.h">
+      <Filter>FastFloat</Filter>
+    </ClInclude>
+    <ClInclude Include="FastFloat\float_common.h">
+      <Filter>FastFloat</Filter>
+    </ClInclude>
+    <ClInclude Include="FastFloat\parse_number.h">
+      <Filter>FastFloat</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="MilTessellator\BaseTypes.h">
+      <Filter>MilTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="MilTessellator\ExactArithmetic.h">
+      <Filter>MilTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="MilTessellator\GeometryTessellator.h">
+      <Filter>MilTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="MilTessellator\Heap.h">
+      <Filter>MilTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="MilTessellator\IntervalArithmetic.h">
+      <Filter>MilTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="MilTessellator\LineSegmentIntersection.h">
+      <Filter>MilTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="MilTessellator\Scanner.h">
+      <Filter>MilTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="MilTessellator\Tessellate.h">
+      <Filter>MilTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="MilTessellator\WpfCompat.h">
+      <Filter>MilTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="MilTessellator\WpfTessellator.h">
+      <Filter>MilTessellator</Filter>
+    </ClInclude>
+    <ClCompile Include="MilTessellator\ExactArithmetic.cpp">
+      <Filter>MilTessellator</Filter>
+    </ClCompile>
+    <ClCompile Include="MilTessellator\GeometryTessellator.cpp">
+      <Filter>MilTessellator</Filter>
+    </ClCompile>
+    <ClCompile Include="MilTessellator\LineSegmentIntersection.cpp">
+      <Filter>MilTessellator</Filter>
+    </ClCompile>
+    <ClCompile Include="MilTessellator\Scanner.cpp">
+      <Filter>MilTessellator</Filter>
+    </ClCompile>
+    <ClCompile Include="MilTessellator\Tessellate.cpp">
+      <Filter>MilTessellator</Filter>
+    </ClCompile>
+    <ClCompile Include="MilTessellator\WpfTessellator.cpp">
+      <Filter>MilTessellator</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="PhNt\ntafd.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntbcd.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntd3dkmt.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntdbg.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntexapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntgdi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntimage.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntintsafe.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntioapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntkeapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntldr.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntlpcapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntmisc.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntmmapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntnls.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntobapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntpebteb.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntpfapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntpnpapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntpoapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntpsapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntregapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntrtl.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntsam.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntseapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntsmss.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntstrsafe.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntsxs.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\nttmapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\nttp.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\nttypesafe.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntuser.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntwmi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntwow64.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntxcapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\ntzwapi.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\phnt.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\phnt_ntdef.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\phnt_windows.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\smbios.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\subprocesstag.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\usermgr.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+    <ClInclude Include="PhNt\winsta.h">
+      <Filter>PhNt</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="PugiXml\pugiconfig.hpp">
+      <Filter>PugiXml</Filter>
+    </ClInclude>
+    <ClInclude Include="PugiXml\pugixml.hpp">
+      <Filter>PugiXml</Filter>
+    </ClInclude>
+    <ClCompile Include="PugiXml\pugixml.cpp">
+      <Filter>PugiXml</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="SkiaTessellator\EckSkia.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\GrAATriangulator.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\GrTriangulator.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkArenaAlloc.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkFloatBits.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkFloatingPoint.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkMath.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkMathPriv.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkNx.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkNx_neon.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkNx_sse.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkPathTypes.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkPoint.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkPointPriv.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkRect.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkRectPriv.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkSafe_math.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkSafe32.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkScalar.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkTFitsIn.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkTo.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkTPin.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkTypes.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClInclude Include="SkiaTessellator\SkVertexWriter.h">
+      <Filter>SkiaTessellator</Filter>
+    </ClInclude>
+    <ClCompile Include="SkiaTessellator\GrAATriangulator.cpp">
+      <Filter>SkiaTessellator</Filter>
+    </ClCompile>
+    <ClCompile Include="SkiaTessellator\GrTriangulator.cpp">
+      <Filter>SkiaTessellator</Filter>
+    </ClCompile>
+    <ClCompile Include="SkiaTessellator\SkPoint.cpp">
+      <Filter>SkiaTessellator</Filter>
+    </ClCompile>
+    <ClCompile Include="SkiaTessellator\SkRect.cpp">
+      <Filter>SkiaTessellator</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="UCharDet\CharDistribution.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\JpCntx.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsBig5Prober.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsCharSetProber.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsCJKDetector.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsCodingStateMachine.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsEscCharsetProber.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsEUCJPProber.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsEUCKRProber.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsEUCTWProber.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsGB2312Prober.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsHebrewProber.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsJohabProber.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsLanguageDetector.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsLanguageDetector-generated.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsLatin1Prober.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsMBCSGroupProber.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsPkgInt.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsSBCharSetProber.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsSBCharSetProber-generated.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsSBCSGroupProber.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsSJISProber.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsUniversalDetector.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nsUTF8Prober.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\nscore.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\prmem.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClInclude Include="UCharDet\uchardet.h">
+      <Filter>UCharDet</Filter>
+    </ClInclude>
+    <ClCompile Include="UCharDet\CharDistribution.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\JpCntx.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsBig5Prober.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsCharSetProber.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsCJKDetector.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsEscCharsetProber.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsEscSM.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsEUCJPProber.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsEUCKRProber.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsEUCTWProber.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsGB2312Prober.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsHebrewProber.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsJohabProber.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsLanguageDetector.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsLatin1Prober.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsMBCSGroupProber.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsMBCSSM.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsSBCharSetProber.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsSBCSGroupProber.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsSJISProber.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsUniversalDetector.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\nsUTF8Prober.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\uchardet.cpp">
+      <Filter>UCharDet</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="UCharDet\LangModels\LangArabicModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangBelarusianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangBulgarianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangCatalanModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangCroatianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangCzechModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangDanishModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangEnglishModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangEsperantoModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangEstonianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangFinnishModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangFrenchModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangGeorgianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangGermanModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangGreekModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangHebrewModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangHindiModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangHungarianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangIrishModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangItalianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangLatvianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangLithuanianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangMacedonianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangMalteseModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangNorwegianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangPolishModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangPortugueseModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangRomanianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangRussianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangSerbianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangSlovakModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangSloveneModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangSpanishModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangSwedishModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangThaiModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangTurkishModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangUkrainianModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+    <ClCompile Include="UCharDet\LangModels\LangVietnameseModel.cpp">
+      <Filter>UCharDet\LangModels</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="YyJson\yyjson.h">
+      <Filter>YyJson</Filter>
+    </ClInclude>
+    <ClCompile Include="YyJson\yyjson.c">
+      <Filter>YyJson</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="ZLib\crc32.h">
+      <Filter>ZLib</Filter>
+    </ClInclude>
+    <ClInclude Include="ZLib\deflate.h">
+      <Filter>ZLib</Filter>
+    </ClInclude>
+    <ClInclude Include="ZLib\gzguts.h">
+      <Filter>ZLib</Filter>
+    </ClInclude>
+    <ClInclude Include="ZLib\inffast.h">
+      <Filter>ZLib</Filter>
+    </ClInclude>
+    <ClInclude Include="ZLib\inffixed.h">
+      <Filter>ZLib</Filter>
+    </ClInclude>
+    <ClInclude Include="ZLib\inflate.h">
+      <Filter>ZLib</Filter>
+    </ClInclude>
+    <ClInclude Include="ZLib\inftrees.h">
+      <Filter>ZLib</Filter>
+    </ClInclude>
+    <ClInclude Include="ZLib\trees.h">
+      <Filter>ZLib</Filter>
+    </ClInclude>
+    <ClInclude Include="ZLib\zconf.h">
+      <Filter>ZLib</Filter>
+    </ClInclude>
+    <ClInclude Include="ZLib\zlib.h">
+      <Filter>ZLib</Filter>
+    </ClInclude>
+    <ClInclude Include="ZLib\zutil.h">
+      <Filter>ZLib</Filter>
+    </ClInclude>
+    <ClCompile Include="ZLib\adler32.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\compress.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\crc32.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\deflate.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\gzclose.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\gzlib.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\gzread.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\gzwrite.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\infback.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\inffast.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\inflate.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\inftrees.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\trees.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\uncompr.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+    <ClCompile Include="ZLib\zutil.c">
+      <Filter>ZLib</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Detours\LICENSE.txt">
+      <Filter>Detours</Filter>
+    </None>
+    <None Include="Detours\README.txt">
+      <Filter>Detours</Filter>
+    </None>
+    <None Include="FastFloat\LICENSE.txt">
+      <Filter>FastFloat</Filter>
+    </None>
+    <None Include="FastFloat\README.txt">
+      <Filter>FastFloat</Filter>
+    </None>
+    <None Include="LICENSE\LICENSE_win32-custom-menubar-aero-theme.txt">
+      <Filter>LICENSE</Filter>
+    </None>
+    <None Include="MilTessellator\LICENSE.txt">
+      <Filter>MilTessellator</Filter>
+    </None>
+    <None Include="PhNt\LICENSE">
+      <Filter>PhNt</Filter>
+    </None>
+    <None Include="PugiXml\LICENSE.txt">
+      <Filter>PugiXml</Filter>
+    </None>
+    <None Include="PugiXml\README.txt">
+      <Filter>PugiXml</Filter>
+    </None>
+    <None Include="SkiaTessellator\LICENSE.txt">
+      <Filter>SkiaTessellator</Filter>
+    </None>
+    <None Include="ThirdParty.props" />
+    <None Include="ThirdParty_UCharDet.props" />
+    <None Include="UCharDet\EUCKRFreq.tab">
+      <Filter>UCharDet</Filter>
+    </None>
+    <None Include="UCharDet\EUCTWFreq.tab">
+      <Filter>UCharDet</Filter>
+    </None>
+    <None Include="UCharDet\GB2312Freq.tab">
+      <Filter>UCharDet</Filter>
+    </None>
+    <None Include="UCharDet\JISFreq.tab">
+      <Filter>UCharDet</Filter>
+    </None>
+    <None Include="UCharDet\JohabFreq.tab">
+      <Filter>UCharDet</Filter>
+    </None>
+    <None Include="UCharDet\LICENSE.txt">
+      <Filter>UCharDet</Filter>
+    </None>
+    <None Include="UCharDet\README.txt">
+      <Filter>UCharDet</Filter>
+    </None>
+    <None Include="YyJson\LICENSE.txt">
+      <Filter>YyJson</Filter>
+    </None>
+    <None Include="YyJson\README.txt">
+      <Filter>YyJson</Filter>
+    </None>
+    <None Include="ZLib\LICENSE.txt">
+      <Filter>ZLib</Filter>
+    </None>
+    <None Include="ZLib\README.txt">
+      <Filter>ZLib</Filter>
+    </None>
+  </ItemGroup>
+</Project>

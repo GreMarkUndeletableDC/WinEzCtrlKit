@@ -213,6 +213,11 @@
   <ItemGroup>
     <ClInclude Include="pch.h" />
   </ItemGroup>
+  <ItemDefinitionGroup>
+    <Manifest>
+      <AdditionalManifestFiles>$(ECK_INCLUDE)\eck\Others\CommonManifest.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
+    </Manifest>
+  </ItemDefinitionGroup>
   <Import Project="$(ECK_INCLUDE)\ThirdPartyLibrary\ThirdParty.props" />
   <Import Project="$(ECK_INCLUDE)\ThirdPartyLibrary\ThirdParty_UCharDet.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

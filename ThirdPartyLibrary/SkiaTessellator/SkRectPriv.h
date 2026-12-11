@@ -10,18 +10,18 @@
 #include "SkRect.h"
 #include "SkMathPriv.h"
 
-namespace pk {
+ECK_SKIA_TESS_NAMESPACE_BEGIN
 class SkRectPriv {
 public:
 
 
     // Returns r.width()/2 but divides first to avoid width() overflowing.
     static SkScalar HalfWidth(const SkRect& r) {
-        return PkScalarHalf(r.fRight) - PkScalarHalf(r.fLeft);
+        return SkScalarHalf(r.fRight) - SkScalarHalf(r.fLeft);
     }
     // Returns r.height()/2 but divides first to avoid height() overflowing.
     static SkScalar HalfHeight(const SkRect& r) {
-        return PkScalarHalf(r.fBottom) - PkScalarHalf(r.fTop);
+        return SkScalarHalf(r.fBottom) - SkScalarHalf(r.fTop);
     }
 };
-}  // namespace pk
+ECK_SKIA_TESS_NAMESPACE_END

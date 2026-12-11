@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-namespace pk {
+ECK_SKIA_TESS_NAMESPACE_BEGIN
 /** @return x pinned (clamped) between lo and hi, inclusively.
 
     Unlike std::clamp(), SkTPin() always returns a value between lo and hi.
@@ -19,4 +19,4 @@ template <typename T>
 static constexpr const T& SkTPin(const T& x, const T& lo, const T& hi) {
     return std::max(lo, std::min(x, hi));
 }
-}  // namespace pk
+ECK_SKIA_TESS_NAMESPACE_END

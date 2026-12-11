@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2006 The Android Open Source Project
  *
  * Use of this source code is governed by a BSD-style license that can be
@@ -6,11 +6,11 @@
  */
 
 #include "SkRect.h"
-//#include "SkMalloc.h"
+ //#include "SkMalloc.h"
 #include "SkNx.h"
 #include "SkRectPriv.h"
 
-namespace pk {
+ECK_SKIA_TESS_NAMESPACE_BEGIN
 void SkRect::toQuad(SkPoint quad[4]) const {
     quad[0].set(fLeft, fTop);
     quad[1].set(fRight, fTop);
@@ -29,7 +29,8 @@ bool SkRect::setBoundsCheck(const SkPoint pts[], int count) {
         min = max = Sk4s(pts->fX, pts->fY, pts->fX, pts->fY);
         pts += 1;
         count -= 1;
-    } else {
+    }
+    else {
         min = max = Sk4s::Load(pts);
         pts += 2;
         count -= 2;
@@ -48,10 +49,11 @@ bool SkRect::setBoundsCheck(const SkPoint pts[], int count) {
     bool all_finite = (accum * 0 == 0).allTrue();
     if (all_finite) {
         this->setLTRB(std::min(min[0], min[2]),
-                      std::min(min[1], min[3]),
-                      std::max(max[0], max[2]),
-                      std::max(max[1], max[3]));
-    } else {
+            std::min(min[1], min[3]),
+            std::max(max[0], max[2]),
+            std::max(max[1], max[3]));
+    }
+    else {
         this->setEmpty();
     }
     return all_finite;
@@ -59,7 +61,7 @@ bool SkRect::setBoundsCheck(const SkPoint pts[], int count) {
 
 void SkRect::setBoundsNoCheck(const SkPoint pts[], int count) {
     if (!this->setBoundsCheck(pts, count)) {
-        this->setLTRB(PK_ScalarNaN, PK_ScalarNaN, PK_ScalarNaN, PK_ScalarNaN);
+        this->setLTRB(SK_ScalarNaN, SK_ScalarNaN, SK_ScalarNaN, SK_ScalarNaN);
     }
 }
 
@@ -92,11 +94,12 @@ void SkRect::join(const SkRect& r) {
 
     if (this->isEmpty()) {
         *this = r;
-    } else {
+    }
+    else {
         fLeft = std::min(fLeft, r.fLeft);
         fTop = std::min(fTop, r.fTop);
         fRight = std::max(fRight, r.fRight);
         fBottom = std::max(fBottom, r.fBottom);
     }
 }
-}  // namespace pk
+ECK_SKIA_TESS_NAMESPACE_END

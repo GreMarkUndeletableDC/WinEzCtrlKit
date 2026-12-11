@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright 2006 The Android Open Source Project
  *
  * Use of this source code is governed by a BSD-style license that can be
@@ -14,7 +14,7 @@
 #include "SkSafe32.h"
 #include "SkTFitsIn.h"
 
-namespace pk {
+ECK_SKIA_TESS_NAMESPACE_BEGIN
 /** \struct SkRect
     SkRect holds four SkScalar coordinates describing the upper and
     lower bounds of a rectangle. SkRect may be created from outer bounds or
@@ -22,7 +22,7 @@ namespace pk {
     is less than or equal to its left, or if its bottom is less than or equal to
     its top, it is considered empty.
 */
-struct PK_API SkRect {
+struct SK_API SkRect {
     SkScalar fLeft;   //!< smaller x-axis bounds
     SkScalar fTop;    //!< smaller y-axis bounds
     SkScalar fRight;  //!< larger x-axis bounds
@@ -35,8 +35,8 @@ struct PK_API SkRect {
 
         @return  bounds (0, 0, 0, 0)
     */
-    static constexpr SkRect PK_WARN_UNUSED_RESULT MakeEmpty() {
-        return SkRect{0, 0, 0, 0};
+    static constexpr SkRect SK_WARN_UNUSED_RESULT MakeEmpty() {
+        return SkRect{ 0, 0, 0, 0 };
     }
 
     /** Returns constructed SkRect set to SkScalar values (0, 0, w, h). Does not
@@ -49,8 +49,8 @@ struct PK_API SkRect {
         @param h  SkScalar height of constructed SkRect
         @return   bounds (0, 0, w, h)
     */
-    static constexpr SkRect PK_WARN_UNUSED_RESULT MakeWH(SkScalar w, SkScalar h) {
-        return SkRect{0, 0, w, h};
+    static constexpr SkRect SK_WARN_UNUSED_RESULT MakeWH(SkScalar w, SkScalar h) {
+        return SkRect{ 0, 0, w, h };
     }
 
     /** Returns constructed SkRect set to integer values (0, 0, w, h). Does not validate
@@ -63,8 +63,8 @@ struct PK_API SkRect {
         @param h  integer height of constructed SkRect
         @return   bounds (0, 0, w, h)
     */
-    static SkRect PK_WARN_UNUSED_RESULT MakeIWH(int w, int h) {
-        return {0, 0, PkIntToScalar(w), PkIntToScalar(h)};
+    static SkRect SK_WARN_UNUSED_RESULT MakeIWH(int w, int h) {
+        return { 0, 0, SkIntToScalar(w), SkIntToScalar(h) };
     }
 
     /** Returns constructed SkRect set to (l, t, r, b). Does not sort input; SkRect may
@@ -76,9 +76,9 @@ struct PK_API SkRect {
         @param b  SkScalar stored in fBottom
         @return   bounds (l, t, r, b)
     */
-    static constexpr SkRect PK_WARN_UNUSED_RESULT MakeLTRB(SkScalar l, SkScalar t, SkScalar r,
-                                                           SkScalar b) {
-        return SkRect {l, t, r, b};
+    static constexpr SkRect SK_WARN_UNUSED_RESULT MakeLTRB(SkScalar l, SkScalar t, SkScalar r,
+        SkScalar b) {
+        return SkRect{ l, t, r, b };
     }
 
     /** Returns constructed SkRect set to (x, y, x + w, y + h).
@@ -90,9 +90,9 @@ struct PK_API SkRect {
         @param h  added to y and stored in fBottom
         @return   bounds at (x, y) with width w and height h
     */
-    static constexpr SkRect PK_WARN_UNUSED_RESULT MakeXYWH(SkScalar x, SkScalar y, SkScalar w,
-                                                           SkScalar h) {
-        return SkRect {x, y, x + w, y + h};
+    static constexpr SkRect SK_WARN_UNUSED_RESULT MakeXYWH(SkScalar x, SkScalar y, SkScalar w,
+        SkScalar h) {
+        return SkRect{ x, y, x + w, y + h };
     }
 
     /** Returns true if fLeft is equal to or greater than fRight, or if fTop is equal
@@ -115,8 +115,8 @@ struct PK_API SkRect {
     */
     bool isSorted() const { return fLeft <= fRight && fTop <= fBottom; }
 
-    /** Returns true if all values in the rectangle are finite: PK_ScalarMin or larger,
-        and PK_ScalarMax or smaller.
+    /** Returns true if all values in the rectangle are finite: SK_ScalarMin or larger,
+        and SK_ScalarMax or smaller.
 
         @return  true if no member is infinite or NaN
     */
@@ -194,7 +194,7 @@ struct PK_API SkRect {
     */
     SkScalar centerX() const {
         // don't use SkScalarHalf(fLeft + fBottom) as that might overflow before the 0.5
-        return PkScalarHalf(fLeft) + PkScalarHalf(fRight);
+        return SkScalarHalf(fLeft) + SkScalarHalf(fRight);
     }
 
     /** Returns average of top edge and bottom edge. Result does not change if SkRect
@@ -204,7 +204,7 @@ struct PK_API SkRect {
     */
     SkScalar centerY() const {
         // don't use SkScalarHalf(fTop + fBottom) as that might overflow before the 0.5
-        return PkScalarHalf(fTop) + PkScalarHalf(fBottom);
+        return SkScalarHalf(fTop) + SkScalarHalf(fBottom);
     }
 
     /** Returns true if all members in a: fLeft, fTop, fRight, and fBottom; are
@@ -264,9 +264,9 @@ struct PK_API SkRect {
         @param bottom  stored in fBottom
     */
     void setLTRB(SkScalar left, SkScalar top, SkScalar right, SkScalar bottom) {
-        fLeft   = left;
-        fTop    = top;
-        fRight  = right;
+        fLeft = left;
+        fTop = top;
+        fRight = right;
         fBottom = bottom;
     }
 
@@ -315,9 +315,9 @@ struct PK_API SkRect {
         @param p1  corner to include
     */
     void set(const SkPoint& p0, const SkPoint& p1) {
-        fLeft =   std::min(p0.fX, p1.fX);
-        fRight =  std::max(p0.fX, p1.fX);
-        fTop =    std::min(p0.fY, p1.fY);
+        fLeft = std::min(p0.fX, p1.fX);
+        fRight = std::max(p0.fX, p1.fX);
+        fTop = std::min(p0.fY, p1.fY);
         fBottom = std::max(p0.fY, p1.fY);
     }
 
@@ -349,7 +349,7 @@ struct PK_API SkRect {
         fBottom = height;
     }
     void setIWH(int32_t width, int32_t height) {
-        this->setWH(PkIntToScalar(width), PkIntToScalar(height));
+        this->setWH(SkIntToScalar(width), SkIntToScalar(height));
     }
 
     /** Returns SkRect offset by (dx, dy).
@@ -415,9 +415,9 @@ struct PK_API SkRect {
         @param dy  offset added to fTop and fBottom
     */
     void offset(SkScalar dx, SkScalar dy) {
-        fLeft   += dx;
-        fTop    += dy;
-        fRight  += dx;
+        fLeft += dx;
+        fTop += dy;
+        fRight += dx;
         fBottom += dy;
     }
 
@@ -458,10 +458,10 @@ struct PK_API SkRect {
         @param dx  added to fLeft and subtracted from fRight
         @param dy  added to fTop and subtracted from fBottom
     */
-    void inset(SkScalar dx, SkScalar dy)  {
-        fLeft   += dx;
-        fTop    += dy;
-        fRight  -= dx;
+    void inset(SkScalar dx, SkScalar dy) {
+        fLeft += dx;
+        fTop += dy;
+        fRight -= dx;
         fBottom -= dy;
     }
 
@@ -475,7 +475,7 @@ struct PK_API SkRect {
         @param dx  subtracted to fLeft and added from fRight
         @param dy  subtracted to fTop and added from fBottom
     */
-    void outset(SkScalar dx, SkScalar dy)  { this->inset(-dx, -dy); }
+    void outset(SkScalar dx, SkScalar dy) { this->inset(-dx, -dy); }
 
     /** Returns true if SkRect intersects r, and sets SkRect to intersection.
         Returns false if SkRect does not intersect r, and leaves SkRect unchanged.
@@ -498,12 +498,12 @@ struct PK_API SkRect {
         @param b  SkRect to intersect
         @return   true if a and b have area in common
     */
-    bool PK_WARN_UNUSED_RESULT intersect(const SkRect& a, const SkRect& b);
+    bool SK_WARN_UNUSED_RESULT intersect(const SkRect& a, const SkRect& b);
 
 
 private:
     static bool Intersects(SkScalar al, SkScalar at, SkScalar ar, SkScalar ab,
-                           SkScalar bl, SkScalar bt, SkScalar br, SkScalar bb) {
+        SkScalar bl, SkScalar bt, SkScalar br, SkScalar bb) {
         SkScalar L = std::max(al, bl);
         SkScalar R = std::min(ar, br);
         SkScalar T = std::max(at, bt);
@@ -521,7 +521,7 @@ public:
      */
     bool intersects(const SkRect& r) const {
         return Intersects(fLeft, fTop, fRight, fBottom,
-                          r.fLeft, r.fTop, r.fRight, r.fBottom);
+            r.fLeft, r.fTop, r.fRight, r.fBottom);
     }
 
     /** Returns true if a intersects b.
@@ -533,7 +533,7 @@ public:
     */
     static bool Intersects(const SkRect& a, const SkRect& b) {
         return Intersects(a.fLeft, a.fTop, a.fRight, a.fBottom,
-                          b.fLeft, b.fTop, b.fRight, b.fBottom);
+            b.fLeft, b.fTop, b.fRight, b.fBottom);
     }
 
     /** Sets SkRect to the union of itself and r.
@@ -549,7 +549,7 @@ public:
 
     /** Sets SkRect to the union of itself and r.
 
-        Asserts if r is empty and PK_DEBUG is defined.
+        Asserts if r is empty and SK_DEBUG is defined.
         If SkRect is empty, sets SkRect to r.
 
         May produce incorrect results if r is empty.
@@ -560,7 +560,8 @@ public:
         // if we are empty, just assign
         if (fLeft >= fRight || fTop >= fBottom) {
             *this = r;
-        } else {
+        }
+        else {
             this->joinPossiblyEmptyRect(r);
         }
     }
@@ -572,9 +573,9 @@ public:
         @param r  expansion SkRect
     */
     void joinPossiblyEmptyRect(const SkRect& r) {
-        fLeft   = std::min(fLeft, r.left());
-        fTop    = std::min(fTop, r.top());
-        fRight  = std::max(fRight, r.right());
+        fLeft = std::min(fLeft, r.left());
+        fTop = std::min(fTop, r.top());
+        fRight = std::max(fRight, r.right());
         fBottom = std::max(fBottom, r.bottom());
     }
 
@@ -600,8 +601,8 @@ public:
     bool contains(const SkRect& r) const {
         // todo: can we eliminate the this->isEmpty check?
         return  !r.isEmpty() && !this->isEmpty() &&
-                fLeft <= r.fLeft && fTop <= r.fTop &&
-                fRight >= r.fRight && fBottom >= r.fBottom;
+            fLeft <= r.fLeft && fTop <= r.fTop &&
+            fRight >= r.fRight && fBottom >= r.fBottom;
     }
 
     /** Sets SkRect by discarding the fractional portion of fLeft and fTop; and rounding
@@ -612,8 +613,8 @@ public:
         @param dst  storage for SkRect
     */
     void roundOut(SkRect* dst) const {
-        dst->setLTRB(PkScalarFloorToScalar(fLeft), PkScalarFloorToScalar(fTop),
-                     PkScalarCeilToScalar(fRight), PkScalarCeilToScalar(fBottom));
+        dst->setLTRB(SkScalarFloorToScalar(fLeft), SkScalarFloorToScalar(fTop),
+            SkScalarCeilToScalar(fRight), SkScalarCeilToScalar(fBottom));
     }
 
     /** Swaps fLeft and fRight if fLeft is greater than fRight; and swaps
@@ -639,9 +640,9 @@ public:
     */
     SkRect makeSorted() const {
         return MakeLTRB(std::min(fLeft, fRight), std::min(fTop, fBottom),
-                        std::max(fLeft, fRight), std::max(fTop, fBottom));
+            std::max(fLeft, fRight), std::max(fTop, fBottom));
     }
 
 };
 
-}  // namespace pk
+ECK_SKIA_TESS_NAMESPACE_END
