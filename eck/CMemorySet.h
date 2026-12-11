@@ -6,9 +6,11 @@ ECK_NAMESPACE_BEGIN
 enum : UINT
 {
     MEMSF_INC_BLOCK_SIZE = 1u << 0,
-    MEMSF_ZERO_INIT = 1u << 1,
-    MEMSF_ONLY_TOP_BLOCK = 1u << 2,
+    MEMSF_ONLY_TOP_BLOCK = 1u << 1,
 };
+
+template<class T>
+concept CcpNonTypedMemorySetType = std::is_trivially_destructible_v<T>;
 
 class CMemorySet
 {
@@ -26,21 +28,20 @@ protected:
     size_t m_cbBlockBase{ 4096 };
     size_t m_cbBlock{ 4096 };
     size_t m_cbMin{ sizeof(void*) };
-    UINT m_uFlags{ MEMSF_INC_BLOCK_SIZE };
+    UINT m_uFlags{ MEMSF_INC_BLOCK_SIZE | MEMSF_ONLY_TOP_BLOCK };
 public:
-    CMemorySet() = default;
-    ECK_DISABLE_COPY_MOVE(CMemorySet);
+    ECK_DISABLE_COPY_MOVE_DEF_CONS(CMemorySet);
 public:
-    ~CMemorySet() noexcept
+    virtual ~CMemorySet() noexcept
     {
-        Free();
+        Clear();
     }
 
     [[nodiscard]] void* Allocate(
         size_t cbSize,
         size_t cbAlign = sizeof(void*)) noexcept
     {
-        if (cbSize == 0)
+        if (!cbSize)
             return nullptr;
         cbSize = AlignedSize(cbSize, cbAlign);
 
@@ -53,8 +54,6 @@ public:
                 if (pNew + cbSize <= pEnd)
                 {
                     p->pFreeBegin = pNew + cbSize;
-                    if (m_uFlags & MEMSF_ZERO_INIT)
-                        RtlZeroMemory(pNew, cbSize);
                     return pNew;
                 }
                 m_pFreeHead = p->pNextFree;
@@ -62,7 +61,7 @@ public:
         }
         else
         {
-            BLOCK* p{ m_pFreeHead }, *pPrev{};
+            BLOCK* p{ m_pFreeHead }, * pPrev{};
             while (p)
             {
                 const auto pEnd = (BYTE*)p + p->cbBlock;
@@ -70,8 +69,6 @@ public:
                 if (pNew + cbSize <= pEnd)
                 {
                     p->pFreeBegin = pNew + cbSize;
-                    if (m_uFlags & MEMSF_ZERO_INIT)
-                        RtlZeroMemory(pNew, cbSize);
                     return pNew;
                 }
                 else if (size_t(pEnd - p->pFreeBegin) <= m_cbMin)
@@ -101,20 +98,18 @@ public:
         pBlock->pFreeBegin = pNew + cbSize;
         pBlock->cbBlock = cbBlock;
         m_pBlockHead = m_pFreeHead = pBlock;
-        if (m_uFlags & MEMSF_ZERO_INIT)
-            RtlZeroMemory(pNew, cbSize);
         return pNew;
     }
 
-    template<class T>
-        requires std::is_trivially_destructible_v<T>
-    EckInlineNd T* AllocateType()
+    template<CcpNonTypedMemorySetType T, class... Ts>
+    EckInlineNd T* AllocateType(Ts&&... Args) noexcept
     {
+        static_assert(std::is_nothrow_constructible_v<T, Ts...>);
         const auto p = Allocate(sizeof(T), alignof(T));
-        return p ? ::new(p) T : nullptr;
+        return p ? std::construct_at((T*)p, std::forward<Ts>(Args)...) : nullptr;
     }
 
-    void Free() noexcept
+    void Clear() noexcept
     {
         auto p{ m_pBlockHead };
         while (p)
@@ -217,135 +212,116 @@ class CFreeableMemorySet : public CMemorySet
 {
 public:
     static constexpr size_t MaximumSizeClass = 8;
-
+private:
     struct FREE_OBJECT
     {
         FREE_OBJECT* pNext;
-        size_t cb;
     };
-private:
-    FREE_OBJECT m_SizeClass[MaximumSizeClass]{};
+    struct FREE_BUCKET
+    {
+        FREE_OBJECT* pFirst;
+        size_t cb;
+        size_t cbAlign;
+    };
+
+    FREE_BUCKET m_SizeClass[MaximumSizeClass]{};
     size_t m_cSizeClass{};
 private:
-    static size_t NormalizeAlign(size_t cbAlign) noexcept
+    static constexpr void NormalizeSizeAlignment(size_t& cbSize, size_t& cbAlign) noexcept
     {
-        return cbAlign > alignof(FREE_OBJECT) ? cbAlign : alignof(FREE_OBJECT);
+        cbAlign = std::max(cbAlign, alignof(FREE_OBJECT));
+        cbSize = AlignedSize(std::max(cbSize, sizeof(FREE_OBJECT)), cbAlign);
     }
 
-    static size_t NormalizeSize(size_t cbSize, size_t cbAlign) noexcept
-    {
-        const auto cb = AlignedSize(cbSize, NormalizeAlign(cbAlign));
-        return cb > sizeof(FREE_OBJECT) ? cb : sizeof(FREE_OBJECT);
-    }
-
-    [[nodiscard]] FREE_OBJECT* FindSizeClass(size_t cb) noexcept
+    FREE_BUCKET* LookupSizeClass(size_t cb, size_t cbAlign) noexcept
     {
         for (auto p = m_SizeClass; p != m_SizeClass + m_cSizeClass; ++p)
         {
-            if (p->cb == cb)
+            if (p->cb == cb && p->cbAlign == cbAlign)
                 return p;
         }
+        return nullptr;
+    }
+
+    FREE_BUCKET* FindSizeClass(size_t cb, size_t cbAlign) noexcept
+    {
+        if (const auto p = LookupSizeClass(cb, cbAlign))
+            return p;
         if (m_cSizeClass == MaximumSizeClass)
             return nullptr;
         const auto p = &m_SizeClass[m_cSizeClass++];
         p->cb = cb;
+        p->cbAlign = cbAlign;
+        p->pFirst = nullptr;
         return p;
     }
-
-    void ClearFreeList() noexcept
-    {
-        for (size_t i = 0; i < m_cSizeClass; ++i)
-            m_SizeClass[i].pNext = nullptr;
-        m_cSizeClass = 0;
-    }
-
 public:
-    [[nodiscard]] void* Allocate(
+    [[nodiscard]] void* AllocateFreeable(
         size_t cbSize,
         size_t cbAlign = sizeof(void*)) noexcept
     {
         if (!cbSize)
             return nullptr;
-        const auto cb = NormalizeSize(cbSize, cbAlign);
-        if (const auto pClass = FindSizeClass(cb))
-        {
-            if (const auto p = pClass->pNext)
+        NormalizeSizeAlignment(cbSize, cbAlign);
+        if (const auto pClass = FindSizeClass(cbSize, cbAlign))
+            if (const auto p = pClass->pFirst)
             {
-                pClass->pNext = p->pNext;
-                if (GetFlags() & MEMSF_ZERO_INIT)
-                    RtlZeroMemory(p, cb);
+                pClass->pFirst = p->pNext;
                 return p;
             }
-        }
-        return CMemorySet::Allocate(cb, NormalizeAlign(cbAlign));
+        return Allocate(cbSize, std::max(cbAlign, alignof(FREE_OBJECT)));
     }
 
-    bool Deallocate(
+    bool Free(
         void* p,
         size_t cbSize,
         size_t cbAlign = sizeof(void*)) noexcept
     {
         if (!p)
             return true;
-        const auto cb = NormalizeSize(cbSize, cbAlign);
-        const auto pClass = FindSizeClass(cb);
+        NormalizeSizeAlignment(cbSize, cbAlign);
+        const auto pClass = LookupSizeClass(cbSize, cbAlign);
         if (!pClass)
             return false;
         const auto pObj = (FREE_OBJECT*)p;
-        pObj->pNext = pClass->pNext;
-        pClass->pNext = pObj;
+        pObj->pNext = pClass->pFirst;
+        pClass->pFirst = pObj;
         return true;
     }
 
-    template<class T>
-        requires std::is_trivially_destructible_v<T>
-    EckInlineNd T* AllocateType()
+    template<CcpNonTypedMemorySetType T, class... Ts>
+    EckInlineNd T* AllocateFreeableType(Ts&&... Args) noexcept
     {
-        const auto p = Allocate(sizeof(T), alignof(T));
-        return p ? ::new(p) T : nullptr;
+        static_assert(std::is_nothrow_constructible_v<T, Ts...>);
+        const auto p = AllocateFreeable(sizeof(T), alignof(T));
+        return p ? std::construct_at((T*)p, std::forward<Ts>(Args)...) : nullptr;
     }
 
-    template<class T>
-        requires std::is_trivially_destructible_v<T>
-    EckInlineNd void DeallocateType(T* p) noexcept
+    template<CcpNonTypedMemorySetType T>
+    EckInlineNd void FreeType(T* p) noexcept
     {
-        Deallocate(p, sizeof(T), alignof(T));
+        Free(p, sizeof(T), alignof(T));
     }
 
-    void Free() noexcept
+    void Clear() noexcept
     {
-        ClearFreeList();
-        CMemorySet::Free();
+        m_cSizeClass = 0;
+        CMemorySet::Clear();
     }
 
     void ClearRecord() noexcept
     {
-        ClearFreeList();
+        m_cSizeClass = 0;
         CMemorySet::ClearRecord();
     }
 };
 
+// WARNING 禁止调用已被覆盖的基类函数
 template<class T_>
-class CTypedMemorySet : private CMemorySet
+class CTypedMemorySet : public CMemorySet
 {
 public:
     using T = T_;
-    using TPointer = T*;
-
-    using CMemorySet::SetBlockSize;
-    using CMemorySet::GetBlockSize;
-    using CMemorySet::SetMinimumObjectSize;
-    using CMemorySet::GetMinimumObjectSize;
-    using CMemorySet::SetFlags;
-    using CMemorySet::GetFlags;
-    using STATS = CMemorySet::STATS;
-    using CMemorySet::QueryStatistics;
-
-    CTypedMemorySet() noexcept
-    {
-        SetMinimumObjectSize(sizeof(T) - 1);
-    }
-
 private:
     void Destroy() noexcept
     {
@@ -360,43 +336,33 @@ private:
             {
                 const auto cObject = size_t(pBlock->pFreeBegin - pFirst) / sizeof(T);
                 for (auto i = cObject; i > 0; --i)
-                    std::destroy_at((TPointer)pFirst + (i - 1));
+                    std::destroy_at((T*)pFirst + (i - 1));
             }
             pBlock = pBlock->pNext;
         }
     }
 public:
+    CTypedMemorySet() noexcept
+    {
+        SetMinimumObjectSize(sizeof(T) - 1);
+    }
     ~CTypedMemorySet() noexcept
     {
         Destroy();
     }
 
-    template<class... TParam>
-    EckInline TPointer Allocate(TParam&&... Args)
+    template<class... Ts>
+    EckInline T* Allocate(Ts&&... Args) noexcept
     {
+        static_assert(std::is_nothrow_constructible_v<T, Ts...>);
         const auto p = CMemorySet::Allocate(sizeof(T), alignof(T));
-        if (!p)
-            return nullptr;
-        return std::construct_at((T*)p, std::forward<TParam>(Args)...);
+        return p ? std::construct_at((T*)p, std::forward<Ts>(Args)...) : nullptr;
     }
 
-    template<class... TParam>
-    EckInline TPointer AllocateArray(size_t cBlock, TParam&&... Args)
-    {
-        if (!cBlock)
-            return nullptr;
-        const auto p = CMemorySet::Allocate(cBlock * sizeof(T), alignof(T));
-        if (!p)
-            return nullptr;
-        for (auto p0 = (TPointer)p; p0 < (TPointer)p + cBlock; ++p0)
-            std::construct_at(p0, Args...);
-        return (TPointer)p;
-    }
-
-    void Free() noexcept
+    void Clear() noexcept
     {
         Destroy();
-        CMemorySet::Free();
+        CMemorySet::Clear();
     }
 
     void ClearRecord() noexcept
