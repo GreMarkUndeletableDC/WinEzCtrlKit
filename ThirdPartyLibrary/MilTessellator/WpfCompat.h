@@ -22,6 +22,7 @@
 #include <limits>
 #include <numeric>
 #include <utility>
+#include <vector>
 
 
 #define ECK_MIL_TESS_NAMESPACE_BEGIN    namespace eck::Detail::MilTessellator {
@@ -38,23 +39,26 @@ ECK_MIL_TESS_NAMESPACE_BEGIN
 #define Mil_Out_buffer_
 
 static_assert(
-    std::numeric_limits<double>::is_iec559&&
-    std::numeric_limits<double>::digits == 53);
+    std::numeric_limits<double>::digits == 53 &&
+    std::numeric_limits<double>::is_iec559);
 
 inline namespace HResult
 {
     inline constexpr USHORT WGX_FACILITY = 1;
 
 #undef ECK_TEMP
-#define ECK_TEMP(Code) MAKE_HRESULT(0, WGX_FACILITY, Code) | (1 << 29);
+#define ECK_TEMP(Code) MAKE_HRESULT(1, WGX_FACILITY, Code) | (1 << 29);
 
     inline constexpr HRESULT WGXERR_SCANNER_FAILED = ECK_TEMP(1);
     inline constexpr HRESULT WGXERR_BADNUMBER = ECK_TEMP(2);
-    inline constexpr HRESULT WGXERR_INPUT_INVALID = ECK_TEMP(3);
-    inline constexpr HRESULT WGXERR_INPUT_EMPTY = ECK_TEMP(4);
-    inline constexpr HRESULT WGXERR_INPUT_NO_LINES = ECK_TEMP(5);
-    inline constexpr HRESULT WGXERR_INPUT_POINTER = ECK_TEMP(6);
-    inline constexpr HRESULT WGXERR_BUILD_FAILED = ECK_TEMP(7);
+    // 输入路径中含有曲线
+    inline constexpr HRESULT WGXERR_INPUT_NOT_LINE = ECK_TEMP(3);
+    // Host返回指针为空
+    inline constexpr HRESULT WGXERR_INPUT_POINTER = ECK_TEMP(4);
+    // 输入路径的坐标过大
+    inline constexpr HRESULT WGXERR_INPUT_LARGE_COORD = ECK_TEMP(5);
+    // 后处理构建失败
+    inline constexpr HRESULT WGXERR_BUILD_FAILED = ECK_TEMP(6);
 
 #undef ECK_TEMP
 }
@@ -94,6 +98,10 @@ struct GpPointR
     {
         return { X / k, Y / k };
     }
+    MIL_FORCEINLINE constexpr GpPointR operator-() const noexcept
+    {
+        return { -X, -Y };
+    }
 };
 MIL_FORCEINLINE constexpr double Determinant(const GpPointR& a, const GpPointR& b) noexcept
 {
@@ -112,10 +120,10 @@ MIL_FORCEINLINE constexpr double Dot(const GpPointR& a, const GpPointR& b) noexc
 {
     return a.X * b.X + a.Y * b.Y;
 }
-MIL_FORCEINLINE constexpr GpPointR Unit(GpPointR a) noexcept
+MIL_FORCEINLINE GpPointR Normalize(GpPointR a) noexcept
 {
-    const auto length = std::hypot(a.X, a.Y);
-    return length == 0 ? GpPointR{} : (a / length);
+    const auto r = std::hypot(a.X, a.Y);
+    return r < 1e-4 ? GpPointR{} : (a / r);
 }
 
 template<class T>

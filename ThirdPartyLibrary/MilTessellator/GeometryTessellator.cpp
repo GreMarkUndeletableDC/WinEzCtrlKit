@@ -1,25 +1,29 @@
 ﻿#include "GeometryTessellator.h"
 #include "WpfTessellator.h"
 
-namespace Kw = eck::Kw;
-using TVertex = Kw::RawExtrusionVertex;
-
 ECK_MIL_TESS_NAMESPACE_BEGIN
 namespace
 {
-    struct Output
-    {
-        std::vector<TVertex> vVertex;
-        std::vector<VertexId> vIndex;
-    };
-    struct Delta
+    struct PxcDelta
     {
         int y, x;
         double Value;
     };
-}
+    struct PxcPatch
+    {
+        int left, right;
+        size_t top, bottom;
+        BYTE tl, tr, bl, br;
+        bool extended = false;
+    };
+    struct PxcKnot
+    {
+        int x;
+        BYTE alpha;
+        bool operator==(const PxcKnot&) const = default;
+    };
 
-static constexpr size_t kMaxCoverageDeltas = 2 * 1024 * 1024;
+}
 
 MIL_FORCEINLINE static Kw::Vector2 ToKwVector(GpPointR a) noexcept
 {
@@ -31,8 +35,8 @@ MIL_FORCEINLINE static GpPointR ToGpPointR(Kw::Vector2 a) noexcept
 }
 
 // 遍历输入路径
-//   1. 转为GpPointR
-//   2. 检索每个实心子图形的终点索引
+//  1. 转为GpPointR
+//  2. 检索每个实心子图形的终点索引
 static HRESULT ReadPath(
     _In_ Kw::ITessellationHost* pHost,
     Mil_Out_buffer_ std::vector<GpPointR>& vPoint,
@@ -52,7 +56,7 @@ static HRESULT ReadPath(
 
     bool bFill{};
     size_t idxBegin{};
-    const auto FigureEnd = [&]() noexcept
+    const auto EndFigure = [&]() noexcept
         {
             if (vPoint.size() > idxBegin + 1 &&
                 vPoint.back().X == vPoint[idxBegin].X &&
@@ -70,13 +74,13 @@ static HRESULT ReadPath(
     {
         if ((pInputType[i] & Kw::PathType::FgBegin) != Kw::PathType::None)
         {
-            FigureEnd();
+            EndFigure();
             bFill = (pInputType[i] & Kw::PathType::FgFill) != Kw::PathType::None;
         }
         else if (!bFill)
             continue;
         else if ((pInputType[i] & Kw::PathType::GmMask) != Kw::PathType::GmLine)
-            return WGXERR_INPUT_NO_LINES;
+            return WGXERR_INPUT_NOT_LINE;
 
         if (bFill)
         {
@@ -87,7 +91,7 @@ static HRESULT ReadPath(
                 vPoint.push_back(pt);
         }
     }
-    FigureEnd();
+    EndFigure();
     return S_OK;
 }
 
@@ -95,67 +99,131 @@ static HRESULT ReadPath(
 // (a_{k+1} + n_out) with coverage 0; triangles (A_k,B_k,A_{k+1}) and
 // (A_{k+1},B_k,C_k); at a convex corner add (C_{k-1},B_k,A_k). Reflex corners keep
 // their two per-edge outer points without a wedge. No extra post-processing.
-static bool BuildAA(const Mesh& mesh, Output& output) noexcept
+static HRESULT PostProcessAntiAlias(
+    _In_ Kw::ITessellationHost* pHost,
+    const Mesh& Mesh,
+    bool bRawExtrusion) noexcept
 {
-    size_t boundaryPoints = 0;
-    for (const auto& loop : mesh.vContour)
-        boundaryPoints += loop.size();
-    if (uint64_t(mesh.vVertex.size()) + 2ull * boundaryPoints > UINT_MAX ||
-        uint64_t(mesh.vIndex.size()) + 8ull * boundaryPoints > UINT_MAX)
-        return false;
-    output.vVertex.clear();
-    output.vIndex.clear();
-    output.vVertex.reserve(mesh.vVertex.size() + 2 * boundaryPoints);
-    output.vIndex = mesh.vIndex;
-    output.vIndex.reserve(mesh.vIndex.size() + 8 * boundaryPoints);
-    for (const auto p : mesh.vVertex)
-        output.vVertex.push_back({ ToKwVector(p), {}, 1.f });
-    struct Join { VertexId in, out; };
-    std::vector<Join> joins;
-    const auto makeOuter = [&](GpPointR p, GpPointR direction)
-        {
-            const auto i = (VertexId)output.vVertex.size();
-            output.vVertex.push_back({ ToKwVector(p), ToKwVector(direction), 0.f });
-            return i;
-        };
-    for (const auto& loop : mesh.vContour)
+    HRESULT hr;
+    const auto cVertex = Mesh.vVertex.size();
+    size_t cBoundaryPoint{};
+    for (const auto& e : Mesh.vContour)
+        cBoundaryPoint += e.size();
+
+    hr = pHost->TslReserveVertex(UINT(cVertex + 2 * cBoundaryPoint));
+    if (FAILED(hr))
+        return hr;
+    hr = pHost->TslReserveIndex(UINT(Mesh.vIndex.size() + 3 * cBoundaryPoint));
+    if (FAILED(hr))
+        return hr;
+
+    const auto idxBase = pHost->TslGetVertexCount();
+    const auto fRadius = pHost->TslGetAntiAliasBandWidth() * 0.5f;
+    Kw::RawExtrusionVertex RawVertex{};
+
+    // 计算每个顶点的外扩方向，填充顶点与边缘环共用
+    std::vector<GpPointR> vExtrusion(cVertex);
+    for (const auto& e : Mesh.vContour)
     {
-        const auto n = loop.size();
+        const auto n = e.size();
         if (n < 3)
-            continue; // D2D's degenerate branch keeps the fill and skips only the ring.
-        joins.clear();
+            continue;
         for (size_t i = 0; i < n; ++i)
         {
-            const auto id = loop[i];
-            // D2D keeps one output vertex per scanner vertex even when two contour
-            // sectors meet there; the last extrusion wins and both rings share it.
-            const auto p = mesh.vVertex[id];
-            const auto a = Unit(p - mesh.vVertex[loop[(i + n - 1) % n]]);
-            const auto b = Unit(mesh.vVertex[loop[(i + 1) % n]] - p);
+            const auto idx = e[i];
+            const GpPointR pt = Mesh.vVertex[idx];
+            const GpPointR a = Normalize(pt - Mesh.vVertex[e[(i + n - 1) % n]]);
+            const GpPointR b = Normalize(Mesh.vVertex[e[(i + 1) % n]] - pt);
             const GpPointR na{ a.Y, -a.X }, nb{ b.Y, -b.X };
-            const auto bisector = na + nb;
-            const auto length = Dot(bisector, bisector);
-            output.vVertex[id].vExtrusion =
-                length < 1e-8 ? Kw::Vector2{} : ToKwVector(Unit(bisector) * -1);
-            const auto in = makeOuter(p, na), out = makeOuter(p, nb);
-            joins.push_back({ in,out });
-            if (Cross(a, b) >= 0)
-                output.vIndex.insert(output.vIndex.end(), { in,out,id });
-        }
-        for (size_t i = 0; i < n; ++i)
-        {
-            const size_t j = (i + 1) % n;
-            const auto a = loop[i], b = joins[i].out, c = joins[j].in, d = loop[j];
-            output.vIndex.insert(output.vIndex.end(), { a,b,d,d,b,c });
+            vExtrusion[idx] = -Normalize(na + nb);
         }
     }
-    return true;
+
+    // -- 填充顶点与三角形
+
+    for (size_t i = 0; i < cVertex; ++i)
+    {
+        if (bRawExtrusion)
+        {
+            RawVertex.pt = ToKwVector(Mesh.vVertex[i]);
+            RawVertex.veExtrusion = ToKwVector(vExtrusion[i]);
+            RawVertex.kCoverage = 1.f;
+            pHost->TslAppendRawExtrusionVertex(RawVertex);
+        }
+        else
+        {
+            const GpPointR t = Mesh.vVertex[i] + vExtrusion[i] * fRadius;
+            pHost->TslAppendVertex((float)t.X, (float)t.Y, 1.f);
+        }
+    }
+    for (size_t i = 0; i < Mesh.vIndex.size(); i += 3)
+        pHost->TslAppendTriangle(
+            idxBase + Mesh.vIndex[i],
+            idxBase + Mesh.vIndex[i + 1],
+            idxBase + Mesh.vIndex[i + 2]);
+
+    // -- 边缘带
+
+    struct Join
+    {
+        VertexId In;
+        VertexId Out;
+    };
+    std::vector<Join> vJoin{};
+
+    auto idxVertex = idxBase + (VertexId)cVertex;
+    for (const auto& e : Mesh.vContour)
+    {
+        const auto n = e.size();
+        if (n < 3)
+            continue;
+        vJoin.clear();
+        for (size_t i = 0; i < n; ++i)
+        {
+            const auto idx = e[i];
+            const GpPointR pt = Mesh.vVertex[idx];
+            const GpPointR a = Normalize(pt - Mesh.vVertex[e[(i + n - 1) % n]]);
+            const GpPointR b = Normalize(Mesh.vVertex[e[(i + 1) % n]] - pt);
+            const GpPointR na{ a.Y, -a.X }, nb{ b.Y, -b.X };
+            if (bRawExtrusion)
+            {
+                RawVertex.pt = ToKwVector(pt);
+                RawVertex.kCoverage = 0.f;
+                RawVertex.veExtrusion = ToKwVector(na);
+                pHost->TslAppendRawExtrusionVertex(RawVertex);
+                RawVertex.veExtrusion = ToKwVector(nb);
+                pHost->TslAppendRawExtrusionVertex(RawVertex);
+            }
+            else
+            {
+                GpPointR t = pt + na * fRadius;
+                pHost->TslAppendVertex((float)t.X, (float)t.Y, 0.f);
+                t = pt + nb * fRadius;
+                pHost->TslAppendVertex((float)t.X, (float)t.Y, 0.f);
+            }
+            idxVertex += 2;
+            vJoin.emplace_back(idxVertex - 2, idxVertex - 1);
+            if (Cross(a, b) >= 0)// 如果必要，增加凸角Bevel；多边形为CCW，则左转为凸角
+                pHost->TslAppendTriangle(idxVertex - 2, idxVertex - 1, idxBase + idx);
+        }
+        for (size_t i = 0; i < n; ++i)
+        {
+            const auto j = (i + 1) % n;
+            const auto a = idxBase + e[i];
+            const auto b = vJoin[i].Out;
+            const auto c = vJoin[j].In;
+            const auto d = idxBase + e[j];
+            pHost->TslAppendTriangle(a, b, d);
+            pHost->TslAppendTriangle(d, b, c);
+        }
+    }
+    return S_OK;
 }
 
 // Sparse scanline integration of the already-resolved, oriented fill boundary. For each
 // edge piece in one cell, add a trapezoid in that cell and its signed height to the right.
 // A difference at the next cell makes processing independent of long constant spans.
-static bool AccumulateEdge(GpPointR a, GpPointR b, auto&& addDeltas) noexcept
+static bool PxcAccumulateEdge(GpPointR a, GpPointR b, auto&& addDeltas) noexcept
 {
     if (a.Y == b.Y)
         return true;
@@ -164,12 +232,12 @@ static bool AccumulateEdge(GpPointR a, GpPointR b, auto&& addDeltas) noexcept
         std::swap(a, b);
     const auto slope = (b.X - a.X) / (b.Y - a.Y);
     double ya = a.Y, xa = a.X;
-    for (int y = (int)std::floor(a.Y); ya < b.Y; ++y)
+    for (int y = (int)floor(a.Y); ya < b.Y; ++y)
     {
         const auto yb = std::min(b.Y, double(y + 1));
         const auto xb = yb == b.Y ? b.X : a.X + (yb - a.Y) * slope;
         double lo = std::min(xa, xb), hi = std::max(xa, xb);
-        int x = (int)std::floor(lo);
+        int x = (int)floor(lo);
         const auto add = [&](double end, double height)
             {
                 const auto part = height * (x + 1 - (lo + end) * 0.5);
@@ -199,115 +267,13 @@ static bool AccumulateEdge(GpPointR a, GpPointR b, auto&& addDeltas) noexcept
     return true;
 }
 
-static bool BuildPixelCoverage(const Mesh& mesh, Output& output) noexcept
+// Place samples on pixel centers so there is no alpha step at row edges. Constant
+// runs (including wholly transparent gaps between disconnected figures) cost O(1).
+static bool PxcBuildPatch(
+    const std::vector<std::vector<PxcKnot>>& rows,
+    Mil_Out_buffer_ std::vector<PxcPatch>& patches) noexcept
 {
-    constexpr double kMaxCoord = 1 << 22; // x+0.5 must fit exactly in a float.
-    double xmin = kMaxCoord, xmax = -kMaxCoord, ymin = kMaxCoord, ymax = -kMaxCoord;
-    for (const auto p : mesh.vVertex)
-    {
-        if (!(std::abs(p.X) < kMaxCoord && std::abs(p.Y) < kMaxCoord))
-            return false;
-        xmin = std::min(xmin, p.X);
-        xmax = std::max(xmax, p.X);
-        ymin = std::min(ymin, p.Y);
-        ymax = std::max(ymax, p.Y);
-    }
-    const int top = (int)std::floor(ymin) - 1, bottom = (int)std::ceil(ymax);
-    const int left = (int)std::floor(xmin) - 1, right = (int)std::ceil(xmax);
-    const int width = right - left + 1, height = bottom - top + 1;
-    if (height > 16384)
-        return false;
-    size_t pieces = 0;
-    const auto accumulate = [&](const auto& add) noexcept
-        {
-            for (const auto& loop : mesh.vContour)
-                for (size_t i = 0; i < loop.size(); ++i)
-                    if (!AccumulateEdge(mesh.vVertex[loop[i]], mesh.vVertex[loop[(i + 1) % loop.size()]],
-                        [&](int y, int x, double a, double b)
-                        {
-                            if (++pieces > kMaxCoverageDeltas / 2)
-                                return false;
-                            if (x < right)
-                                add(y, x, a, b);
-                            return true;
-                        }))
-                        return false;
-            return true;
-        };
-    struct Knot { int x; BYTE alpha; bool operator==(const Knot&) const = default; };
-    std::vector<std::vector<Knot>> rows(height);
-    const auto sample = [](std::vector<Knot>& row, int x, BYTE& prevAlpha, double coverage) noexcept
-        {
-            const auto alpha = (BYTE)(std::clamp(coverage, 0., 1.) * 255 + 0.5);
-            if (alpha != prevAlpha)
-            {
-                if (row.empty() || row.back().x < x - 1)
-                    row.push_back({ x - 1,prevAlpha });
-                row.push_back({ x,alpha });
-                prevAlpha = alpha;
-            }
-        };
-    const auto count = uint64_t(width) * height;
-    if (count <= 256 * 1024)
-    {
-        std::vector<double> deltas((size_t)count);
-        if (!accumulate([&](int y, int x, double a, double b)
-            {
-                const size_t i = size_t(y - top) * width + size_t(x - left);
-                deltas[i] += a;
-                deltas[i + 1] += b;
-            }))
-            return false;
-        for (int y = 0; y < height; ++y)
-        {
-            double coverage = 0;
-            BYTE prevAlpha = 0;
-            for (int x = 1; x + 1 < width; ++x)
-            {
-                coverage += deltas[size_t(y) * width + x];
-                sample(rows[y], left + x, prevAlpha, coverage);
-            }
-            sample(rows[y], right, prevAlpha, 0);
-        }
-    }
-    else
-    {
-        std::vector<Delta> deltas;
-        if (!accumulate([&](int y, int x, double a, double b)
-            {
-                deltas.push_back({ y,x,a });
-                if (b != 0 && x + 1 < right)
-                    deltas.push_back({ y,x + 1,b });
-            }))
-            return false;
-        std::ranges::sort(deltas, [](const Delta& a, const Delta& b)
-            { return a.y == b.y ? a.x < b.x : a.y < b.y; });
-        for (size_t i = 0; i < deltas.size();)
-        {
-            const int y = deltas[i].y;
-            auto& row = rows[size_t(y - top)];
-            double coverage = 0;
-            BYTE prevAlpha = 0;
-            while (i < deltas.size() && y == deltas[i].y)
-            {
-                const int x = deltas[i].x;
-                do { coverage += deltas[i++].Value; } while (i < deltas.size() && y == deltas[i].y && x == deltas[i].x);
-                sample(row, x, prevAlpha, coverage);
-            }
-            sample(row, right, prevAlpha, 0);
-        }
-    }
-    // Place samples on pixel centers so there is no alpha step at row edges. Constant
-    // runs (including wholly transparent gaps between disconnected figures) cost O(1).
     constexpr size_t kMaxPatches = 256 * 1024;
-    struct Patch
-    {
-        int left, right;
-        size_t top, bottom;
-        BYTE tl, tr, bl, br;
-        bool extended = false;
-    };
-    std::vector<Patch> patches;
     std::vector<size_t> previousFlat, flat;
     for (size_t y = 0; y + 1 < rows.size();)
     {
@@ -361,14 +327,139 @@ static bool BuildPixelCoverage(const Mesh& mesh, Output& output) noexcept
         flat.clear();
         y = next;
     }
+    return true;
+}
+
+static HRESULT PostProcessPixelCoverage(
+    _In_ Kw::ITessellationHost* pHost,
+    const Mesh& Mesh) noexcept
+{
+    constexpr size_t kMaxCoverageDeltas = 2 * 1024 * 1024;
+    constexpr GpReal MaxCoord = 1 << 22; // x+0.5 must fit exactly in a float.
+    HRESULT hr;
+
+    GpReal xMin = MaxCoord, xMax = -MaxCoord, yMin = MaxCoord, yMax = -MaxCoord;
+    for (const auto& e : Mesh.vVertex)
+    {
+        if (e.X > MaxCoord || e.X < -MaxCoord ||
+            e.Y > MaxCoord || e.Y < -MaxCoord)
+            return WGXERR_INPUT_LARGE_COORD;
+        xMin = std::min(xMin, e.X);
+        xMax = std::max(xMax, e.X);
+        yMin = std::min(yMin, e.Y);
+        yMax = std::max(yMax, e.Y);
+    }
+    const int top = (int)floor(yMin) - 1, bottom = (int)ceil(yMax);
+    const int left = (int)floor(xMin) - 1, right = (int)ceil(xMax);
+    const int width = right - left + 1, height = bottom - top + 1;
+    if (height > 16384)
+        return WGXERR_INPUT_LARGE_COORD;
+
+    size_t pieces = 0;
+    const auto accumulate = [&](const auto& add) noexcept
+        {
+            for (const auto& loop : Mesh.vContour)
+                for (size_t i = 0; i < loop.size(); ++i)
+                    if (!PxcAccumulateEdge(
+                        Mesh.vVertex[loop[i]],
+                        Mesh.vVertex[loop[(i + 1) % loop.size()]],
+                        [&](int y, int x, double a, double b)
+                        {
+                            if (++pieces > kMaxCoverageDeltas / 2)
+                                return false;
+                            if (x < right)
+                                add(y, x, a, b);
+                            return true;
+                        }))
+                        return false;
+            return true;
+        };
+    std::vector<std::vector<PxcKnot>> rows(height);
+    const auto sample = [](std::vector<PxcKnot>& row, int x, BYTE& prevAlpha, double coverage) noexcept
+        {
+            const auto alpha = BYTE(std::clamp(coverage, 0., 1.) * 255 + 0.5);
+            if (alpha != prevAlpha)
+            {
+                if (row.empty() || row.back().x < x - 1)
+                    row.push_back({ x - 1, prevAlpha });
+                row.push_back({ x, alpha });
+                prevAlpha = alpha;
+            }
+        };
+    const auto count = uint64_t(width) * height;
+    if (count <= 256 * 1024)
+    {
+        std::vector<double> deltas((size_t)count);
+        if (!accumulate([&](int y, int x, double a, double b)
+            {
+                const size_t i = size_t(y - top) * width + size_t(x - left);
+                deltas[i] += a;
+                deltas[i + 1] += b;
+            }))
+            return WGXERR_BUILD_FAILED;
+        for (int y = 0; y < height; ++y)
+        {
+            double coverage = 0;
+            BYTE prevAlpha = 0;
+            for (int x = 1; x + 1 < width; ++x)
+            {
+                coverage += deltas[size_t(y) * width + x];
+                sample(rows[y], left + x, prevAlpha, coverage);
+            }
+            sample(rows[y], right, prevAlpha, 0);
+        }
+    }
+    else
+    {
+        std::vector<PxcDelta> deltas;
+        if (!accumulate([&](int y, int x, double a, double b)
+            {
+                deltas.push_back({ y,x,a });
+                if (b != 0 && x + 1 < right)
+                    deltas.push_back({ y,x + 1,b });
+            }))
+            return WGXERR_BUILD_FAILED;
+        std::ranges::sort(deltas, [](const PxcDelta& a, const PxcDelta& b)
+            { return a.y == b.y ? a.x < b.x : a.y < b.y; });
+        for (size_t i = 0; i < deltas.size();)
+        {
+            const int y = deltas[i].y;
+            auto& row = rows[size_t(y - top)];
+            double coverage = 0;
+            BYTE prevAlpha = 0;
+            while (i < deltas.size() && y == deltas[i].y)
+            {
+                const int x = deltas[i].x;
+                do { coverage += deltas[i++].Value; } while (i < deltas.size() && y == deltas[i].y && x == deltas[i].x);
+                sample(row, x, prevAlpha, coverage);
+            }
+            sample(row, right, prevAlpha, 0);
+        }
+    }
+
+    std::vector<PxcPatch> patches;
+    if (!PxcBuildPatch(rows, patches))
+        return WGXERR_BUILD_FAILED;
+
+    hr = pHost->TslReserveVertex((UINT)Mesh.vVertex.size());
+    if (FAILED(hr))
+        return hr;
+    hr = pHost->TslReserveIndex(UINT(patches.size() * 6));
+    if (FAILED(hr))
+        return hr;
+
+    const auto idxBase = pHost->TslGetVertexCount();
+    auto idxVertex = idxBase;
 
     const auto vertex = [&](int x, size_t y, BYTE alpha) noexcept
         {
-            const auto id = (VertexId)output.vVertex.size();
-            output.vVertex.push_back({ {float(x) + 0.5f,float(top + (int)y) + 0.5f},{},alpha / 255.f });
-            return id;
+            pHost->TslAppendVertex(
+                float(x) + 0.5f,
+                float(top + (int)y) + 0.5f,
+                alpha / 255.f);
+            return idxVertex++;
         };
-    output.vIndex.reserve(patches.size() * 6);
+
     using Entry = std::pair<int, VertexId>;
     std::vector<Entry> oldBottom, newBottom;
     size_t y0 = size_t(-1), y1 = size_t(-1), cursor = 0;
@@ -419,39 +510,10 @@ static bool BuildPixelCoverage(const Mesh& mesh, Output& output) noexcept
             br = lower(p.right, p.br);
         }
         if (p.tl || p.tr || p.bl)
-            output.vIndex.insert(output.vIndex.end(), { tl,tr,bl });
+            pHost->TslAppendTriangle(tl, tr, bl);
         if (p.tr || p.bl || p.br)
-            output.vIndex.insert(output.vIndex.end(), { tr,br,bl });
+            pHost->TslAppendTriangle(tr, br, bl);
     }
-    return true;
-}
-
-static HRESULT Emit(Kw::ITessellationHost& host, const Output& output, bool rawExtrusion) noexcept
-{
-    if (output.vIndex.empty())
-        return S_OK;
-    const auto base = host.TslGetVertexCount();
-    if (output.vVertex.size() > UINT_MAX - base || output.vIndex.size() > UINT_MAX)
-        return HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW);
-    auto hr = host.TslReserveVertex((UINT)output.vVertex.size());
-    if (FAILED(hr))
-        return hr;
-    hr = host.TslReserveIndex((UINT)output.vIndex.size());
-    if (FAILED(hr))
-        return hr;
-    const auto radius = host.TslGetAaBandWidth() * 0.5f;
-    for (const auto& v : output.vVertex)
-    {
-        if (rawExtrusion)
-            host.TslAppendRawExtrusionVertex(v);
-        else
-        {
-            const auto pt = v.ptAnchor + v.vExtrusion * radius;
-            host.TslAppendVertex(pt.x, pt.y, v.kCoverage);
-        }
-    }
-    for (size_t i = 0; i < output.vIndex.size(); i += 3)
-        host.TslAppendTriangle(base + output.vIndex[i], base + output.vIndex[i + 1], base + output.vIndex[i + 2]);
     return S_OK;
 }
 
@@ -463,8 +525,8 @@ HRESULT TessellateGeometry(
     if (!pHost)
         return E_POINTER;
     if (eMode == Kw::TessellationMode::SkiaAliased ||
-        eMode == Kw::TessellationMode::SkiaAntiAliased)
-        return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
+        eMode == Kw::TessellationMode::SkiaAntiAlias)
+        return E_INVALIDARG;
     if (pHost->PaIsEmpty())
         return S_FALSE;
 
@@ -485,35 +547,38 @@ HRESULT TessellateGeometry(
         pHost->PaGetFillType() == Kw::FillType::Alternate);
     if (FAILED(hr))
         return hr;
-    if (Mesh.vVertex.empty())
+    if (Mesh.vVertex.empty() || Mesh.vIndex.empty())
         return S_FALSE;
 
-    // -- 后处理，增加抗锯齿并录制到ITessellationHost
+    // -- 后处理
 
-    Output output;
     switch (eMode)
     {
     case Kw::TessellationMode::MilAliased:
-        output.vVertex.reserve(Mesh.vVertex.size());
-        for (const auto p : Mesh.vVertex)
-            output.vVertex.push_back({ ToKwVector(p), {}, 1.f });
-        output.vIndex = std::move(Mesh.vIndex);
-        break;
-    case Kw::TessellationMode::MilRawExtrusion:
-        if (!BuildAA(Mesh, output))
-            return WGXERR_BUILD_FAILED;
-        return Emit(*pHost, output, true);
-    case Kw::TessellationMode::MilAntiAliased:
-        if (!BuildAA(Mesh, output))
-            return WGXERR_BUILD_FAILED;
-        break;
-    case Kw::TessellationMode::MilPixelCoverage:
-        if (!BuildPixelCoverage(Mesh, output))
-            return WGXERR_BUILD_FAILED;
-        break;
-    default:
-        return E_INVALIDARG;
+    {
+        hr = pHost->TslReserveVertex((UINT)Mesh.vVertex.size());
+        if (FAILED(hr))
+            return hr;
+        hr = pHost->TslReserveIndex((UINT)Mesh.vIndex.size());
+        if (FAILED(hr))
+            return hr;
+        const auto idxBase = pHost->TslGetVertexCount();
+        for (const auto& e : Mesh.vVertex)
+            pHost->TslAppendVertex((float)e.X, (float)e.Y, 1.f);
+        for (size_t i = 0; i < Mesh.vIndex.size(); i += 3)
+            pHost->TslAppendTriangle(
+                idxBase + Mesh.vIndex[i],
+                idxBase + Mesh.vIndex[i + 1],
+                idxBase + Mesh.vIndex[i + 2]);
     }
-    return Emit(*pHost, output, false);
+    return S_OK;
+    case Kw::TessellationMode::MilRawExtrusion:
+        return PostProcessAntiAlias(pHost, Mesh, true);
+    case Kw::TessellationMode::MilAntiAlias:
+        return PostProcessAntiAlias(pHost, Mesh, false);
+    case Kw::TessellationMode::MilPixelCoverage:
+        return PostProcessPixelCoverage(pHost, Mesh);
+    }
+    return E_INVALIDARG;
 }
 ECK_MIL_TESS_NAMESPACE_END

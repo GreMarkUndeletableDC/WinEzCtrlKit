@@ -2325,9 +2325,9 @@ TessellationResult TessellateGeometry(
     TessellationMode eMode) noexcept
 {
     if (eMode == TessellationMode::SkiaAliased ||
-        eMode == TessellationMode::SkiaAntiAliased)
+        eMode == TessellationMode::SkiaAntiAlias)
     {
-        if (eMode == TessellationMode::SkiaAntiAliased)
+        if (eMode == TessellationMode::SkiaAntiAlias)
             (void)Detail::SkiaTessellator::GrAATriangulator::PathToAATriangles(pHost);
         else
         {

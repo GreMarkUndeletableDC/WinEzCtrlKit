@@ -55,12 +55,12 @@ enum class FillType : BYTE
 enum class TessellationMode : BYTE
 {
     MilAliased,
-    MilAntiAliased,
-    MilPixelCoverage,
+    MilAntiAlias,
     MilRawExtrusion,
+    MilPixelCoverage,
 
     SkiaAliased,
-    SkiaAntiAliased,
+    SkiaAntiAlias,
 };
 
 enum class TessellationResult
@@ -71,8 +71,8 @@ enum class TessellationResult
 
 struct RawExtrusionVertex
 {
-    Kw::Vector2 ptAnchor;
-    Kw::Vector2 vExtrusion;
+    Kw::Vector2 pt;
+    Kw::Vector2 veExtrusion;
     float kCoverage;
 };
 
@@ -100,11 +100,11 @@ struct ITessellationHost
 
     virtual void TslAppendRawExtrusionVertex(const RawExtrusionVertex& v) noexcept {}
 
-    virtual float TslGetAaBandWidth() noexcept { return 1.f; }
+    virtual float TslGetAntiAliasBandWidth() noexcept { return 1.f; }
 };
 
 TessellationResult TessellateGeometry(
     _In_ ITessellationHost* pHost,
-    TessellationMode eMode = TessellationMode::MilAntiAliased) noexcept;
+    TessellationMode eMode = TessellationMode::MilAntiAlias) noexcept;
 KW2D_NAMESPACE_END
 ECK_NAMESPACE_END

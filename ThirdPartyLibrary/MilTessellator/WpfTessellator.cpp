@@ -56,8 +56,8 @@ static HRESULT ExtractContours(Mesh& Mesh) noexcept
     for (size_t i = 0; i < vIndex.size(); ++i)
     {
         const auto a = vIndex[i], b = vIndex[NextCorner(i)];
-        const auto [it, b] = hmEdge.try_emplace(UndirectedEdge(a, b), i);
-        if (!b)
+        const auto [it, bInsert] = hmEdge.try_emplace(UndirectedEdge(a, b), i);
+        if (!bInsert)
         {
             const auto j = it->second;
             if (vOpposite[j] != SIZE_MAX || vIndex[j] != b)
@@ -184,7 +184,7 @@ HRESULT Tessellate(
 
     Tessellator.SetFillMode(bAlternateFill ?
         MilFillMode::Alternate : MilFillMode::Winding);
-    
+
     size_t idxBegin{};
     for (const auto idxEnd : spEndIndex)
     {

@@ -80,8 +80,8 @@ private:
         void TslAppendRawExtrusionVertex(const RawExtrusionVertex& v) noexcept override
         {
             realization.push_back(v);
-            TslAppendVertex(v.ptAnchor.x + .5f * v.vExtrusion.x,
-                v.ptAnchor.y + .5f * v.vExtrusion.y, v.kCoverage);
+            TslAppendVertex(v.pt.x + .5f * v.veExtrusion.x,
+                v.pt.y + .5f * v.veExtrusion.y, v.kCoverage);
         }
         void TslAppendVertex(float x, float y, float alpha) noexcept override
         { vertices.push_back({ x, y, alpha }); }
@@ -148,7 +148,7 @@ public:
     {
         CGeometryPath path;
         AddRectangle(path, 0.f, 0.f, 8.f, 8.f);
-        for (const auto mode : { TessellationMode::SkiaAliased, TessellationMode::SkiaAntiAliased })
+        for (const auto mode : { TessellationMode::SkiaAliased, TessellationMode::SkiaAntiAlias })
         {
             CoverageMesh mesh;
             mesh.Build(path, mode);
@@ -165,7 +165,7 @@ public:
         AddRectangle(path, 0.f, 0.f, 10.f, 8.f);
         AddRectangle(path, 0.f, 0.f, 10.f, 8.f, D2D1_FIGURE_BEGIN_FILLED, true);
         CoverageMesh mesh;
-        for (const auto mode : { TessellationMode::MilAliased, TessellationMode::MilAntiAliased })
+        for (const auto mode : { TessellationMode::MilAliased, TessellationMode::MilAntiAlias })
         {
             path.Flatten(mesh);
             Assert::AreEqual((int)TessellationResult::Ok, (int)TessellateGeometry(&mesh, mode));
