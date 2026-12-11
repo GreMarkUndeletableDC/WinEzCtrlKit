@@ -58,8 +58,6 @@ enum class TessellationMode : BYTE
     MilAntiAlias,
     // 抗锯齿，细分器应调用TslAppendRawExtrusionVertex输出保距外推信息
     MilRawExtrusion,
-    // 抗锯齿，细分器通过计算覆盖率输出一系列互不重叠的轴对齐矩形
-    MilPixelCoverage,
 
     SkiaAliased,
     SkiaAntiAlias,

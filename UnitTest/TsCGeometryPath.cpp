@@ -120,7 +120,7 @@ private:
         { triangles.push_back({ a, b, c }); }
         UINT TslGetVertexCount() noexcept override { return (UINT)vertices.size(); }
 
-        void Build(const CGeometryPath& path, TessellationMode mode = TessellationMode::MilPixelCoverage)
+        void Build(const CGeometryPath& path, TessellationMode mode = TessellationMode::MilAntiAlias)
         {
             // Verify index bases when a mesh is appended to an already populated buffer.
             vertices.push_back({ 0.f, 0.f, 0.f });
