@@ -5,12 +5,12 @@
 #include <cstdint>
 
 ECK_MIL_TESS_NAMESPACE_BEGIN
-class MeshSink final : public GeometrySink
+class CMeshSink final : public GeometrySink
 {
 private:
     Mesh* m_pMesh;
 public:
-    constexpr MeshSink(Mesh* pMesh_) noexcept : m_pMesh{ pMesh_ } {}
+    constexpr CMeshSink(Mesh* pMesh_) noexcept : m_pMesh{ pMesh_ } {}
 
     HRESULT AddVertex(const GpPointR& pt, VertexId* id) noexcept override
     {
@@ -40,19 +40,18 @@ struct SORTED_EDGE
     size_t idx;
 };
 
+// 制边键，与方向无关
 MIL_FORCEINLINE constexpr EdgeKey UndirectedEdge(VertexId a, VertexId b) noexcept
 {
     return (EdgeKey(std::min(a, b)) << 32) | std::max(a, b);
 }
-
+// 在三角形上逆时针前进一步
 MIL_FORCEINLINE constexpr size_t NextCorner(size_t i) noexcept
 {
     return (i % 3 == 2) ? (i - 2) : (i + 1);
 }
 
-// Pair directed half-edges of the CCW fill triangles. At a pinch vertex,
-// walk through the incident filled fan instead of picking an arbitrary
-// next edge by vertex ID. Each arc is visited once over all these walks.
+// 自CCW互不重叠三角形集合中计算CCW轮廓
 static HRESULT ExtractContours(
     _In_ Kw::ITessellationHost* pHost,
     Mesh& Mesh) noexcept
@@ -82,14 +81,15 @@ static HRESULT ExtractContours(
     {
         size_t j = i + 1;
         while (j < cEdge && pSorted[j].Key == pSorted[i].Key)
-            ++j;
-        if (j - i > 2)
+            ++j;// 排序后相同的边聚组
+        if (j - i > 2)// 该边被大于2个三角形共享？
             return WGXERR_INTERNAL;
-        if (j - i == 2)
+        if (j - i == 2)// 该边被2个三角形共享，即内部边
         {
             const auto a = pSorted[i].idx, b = pSorted[i + 1].idx;
             if (vIndex[a] != vIndex[NextCorner(b)] || vIndex[b] != vIndex[NextCorner(a)])
                 return WGXERR_INTERNAL;
+            // 端点配对
             pOpposite[a] = b;
             pOpposite[b] = a;
         }
@@ -97,7 +97,7 @@ static HRESULT ExtractContours(
     }
 
     ZeroMemory(pVisited, sizeof(bool) * cEdge);
-
+    // 从每个外部边端点出发环向行走
     for (size_t i = 0; i < vIndex.size(); ++i)
     {
         if (pOpposite[i] != SIZE_MAX || pVisited[i])
@@ -105,13 +105,14 @@ static HRESULT ExtractContours(
 
         auto& e = Mesh.vContour.emplace_back();
         auto idxEdge = i;
+        // 遍历直至头尾相遇
         do
         {
             if (pVisited[idxEdge])
                 return WGXERR_INTERNAL;
             pVisited[idxEdge] = true;
             e.push_back(vIndex[idxEdge]);
-
+            // 下一个目标点
             idxEdge = NextCorner(idxEdge);
             while (pOpposite[idxEdge] != SIZE_MAX)
                 idxEdge = NextCorner(pOpposite[idxEdge]);
@@ -213,7 +214,7 @@ HRESULT Tessellate(
         Bounds.bottom = std::max(Bounds.bottom, e.Y);
     }
 
-    MeshSink Sink{ &Out };
+    CMeshSink Sink{ &Out };
     CTessellator Tessellator{ Sink };
     bool bDegenerate{};
     hr = Tessellator.SetWorkspaceTransform(Bounds, bDegenerate);

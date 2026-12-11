@@ -111,10 +111,6 @@ static HRESULT ReadPath(
     return S_OK;
 }
 
-// for edge k -> k+1 emit A_k (inner, coverage 1), B_k (a_k + n_out) and C_k
-// (a_{k+1} + n_out) with coverage 0; triangles (A_k,B_k,A_{k+1}) and
-// (A_{k+1},B_k,C_k); at a convex corner add (C_{k-1},B_k,A_k). Reflex corners keep
-// their two per-edge outer points without a wedge. No extra post-processing.
 static HRESULT PostProcessAntiAlias(
     _In_ Kw::ITessellationHost* pHost,
     const Mesh& Mesh,
@@ -144,6 +140,9 @@ static HRESULT PostProcessAntiAlias(
         sizeof(GpPointR) * cVertex + sizeof(JOIN) * cMaxJoin);
     if (!pWorkBuffer)
         return E_OUTOFMEMORY;
+
+    // -- 录制实心填充
+
     const auto pExtrusion = (GpPointR*)pWorkBuffer;
     ZeroMemory(pExtrusion, sizeof(GpPointR) * cVertex);
     for (const auto& e : Mesh.vContour)
@@ -157,8 +156,9 @@ static HRESULT PostProcessAntiAlias(
             const GpPointR pt = Mesh.vVertex[idx];
             const GpPointR a = Normalize(pt - Mesh.vVertex[e[(i + n - 1) % n]]);
             const GpPointR b = Normalize(Mesh.vVertex[e[(i + 1) % n]] - pt);
+            // 求右法线，对于CCW多边形，指向外部
             const GpPointR na{ a.Y, -a.X }, nb{ b.Y, -b.X };
-            pExtrusion[idx] = -Normalize(na + nb);
+            pExtrusion[idx] = -Normalize(na + nb);// 指向内部
         }
     }
 
@@ -183,6 +183,8 @@ static HRESULT PostProcessAntiAlias(
             idxBase + Mesh.vIndex[i + 1],
             idxBase + Mesh.vIndex[i + 2]);
 
+    // -- 录制抗锯齿带
+
     auto idxVertex = idxBase + (VertexId)cVertex;
     for (const auto& e : Mesh.vContour)
     {
@@ -194,7 +196,9 @@ static HRESULT PostProcessAntiAlias(
         {
             const auto idx = e[i];
             const GpPointR pt = Mesh.vVertex[idx];
+            // 入边外移
             const GpPointR a = Normalize(pt - Mesh.vVertex[e[(i + n - 1) % n]]);
+            // 出边外移
             const GpPointR b = Normalize(Mesh.vVertex[e[(i + 1) % n]] - pt);
             const GpPointR na{ a.Y, -a.X }, nb{ b.Y, -b.X };
             if (bRawExtrusion)
@@ -218,7 +222,7 @@ static HRESULT PostProcessAntiAlias(
             if (Cross(a, b) >= 0)// 如果必要，增加凸角Bevel；多边形为CCW，则左转为凸角
                 pHost->TslAppendTriangle(idxVertex - 2, idxVertex - 1, idxBase + idx);
         }
-        for (size_t i = 0; i < n; ++i)
+        for (size_t i = 0; i < n; ++i)// 梯形发射
         {
             const auto j = (i + 1) % n;
             const auto a = idxBase + e[i];
