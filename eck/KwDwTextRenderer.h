@@ -2,7 +2,7 @@
 #include "KwDefine.h"
 
 ECK_NAMESPACE_BEGIN
-KW2D_NAMESPACE_BEGIN
+ECK_KW2D_NAMESPACE_BEGIN
 class CDwTextRenderer : public IDWriteTextRenderer
 {
 public:
@@ -31,5 +31,5 @@ public:
     ULONG STDMETHODCALLTYPE AddRef() override { return 1; }
     ULONG STDMETHODCALLTYPE Release() override { return 1; }
 };
-KW2D_NAMESPACE_END
+ECK_KW2D_NAMESPACE_END
 ECK_NAMESPACE_END

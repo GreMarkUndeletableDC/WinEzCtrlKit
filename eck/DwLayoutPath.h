@@ -2,7 +2,7 @@
 #include "CGeometrySinkOffsetTransformer.h"
 
 ECK_NAMESPACE_BEGIN
-#if !ECK_OPT_NO_DX
+#if !ECK_OPT_NO_D3D
 // 将此类实例传入IDWriteTextLayout::Draw以提取字形轮廓
 // 1. 上下文参数必须为IUnknown指针，该接口必须可被QI为
 //    ID2D1SimplifiedGeometrySink和IGeometrySinkTransformer
@@ -224,5 +224,5 @@ inline HRESULT GetTextLayoutPathGeometry(
     return GetTextLayoutPathGeometry(1, &pLayout, &cyPadding, &x,
         y, pPathGeometry, fDpi, bPixelSnappingDisabled, pD2dFactory);
 }
-#endif // !ECK_OPT_NO_DX
+#endif // !ECK_OPT_NO_D3D
 ECK_NAMESPACE_END

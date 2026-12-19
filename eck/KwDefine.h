@@ -2,7 +2,7 @@
 #include "RectTraits.h"
 
 ECK_NAMESPACE_BEGIN
-KW2D_NAMESPACE_BEGIN
+ECK_KW2D_NAMESPACE_BEGIN
 #pragma region Vector
 struct Vector2
 {
@@ -510,7 +510,7 @@ EckInlineNdCe const D2D1_POINT_2F& MakeD2DPointF(const Kw::Vector2& pt) noexcept
 
 #pragma endregion Rect
 
-KW2D_NAMESPACE_END
+ECK_KW2D_NAMESPACE_END
 
 ECK_DEF_RECT_TRAITS(Kw::Rect);
 ECK_DEF_RECT_TRAITS(Kw::RectU);

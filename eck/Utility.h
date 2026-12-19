@@ -706,7 +706,7 @@ EckInlineNdCe bool PtInCircle(POINT pt, POINT ptCenter, int iRadius) noexcept
         iRadius * iRadius;
 }
 
-#ifdef _D2D1_H_// 与ECK_OPT_NO_DX选项兼容
+#ifdef _D2D1_H_// 与ECK_OPT_NO_D3D选项兼容
 EckInlineNdCe D2D1_ELLIPSE MakeD2DEllipse(float x, float y, float w, float h) noexcept
 {
     return D2D1_ELLIPSE{ { x + w / 2.f,y + h / 2.f },w / 2.f,h / 2.f };

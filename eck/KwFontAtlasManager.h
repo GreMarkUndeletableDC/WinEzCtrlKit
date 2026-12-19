@@ -3,7 +3,7 @@
 #include "KwMirroredAtlas.h"
 
 ECK_NAMESPACE_BEGIN
-KW2D_NAMESPACE_BEGIN
+ECK_KW2D_NAMESPACE_BEGIN
 class CFontAtlasManager
 {
 public:
@@ -466,5 +466,5 @@ public:
     EckInlineCe void SetDiscardThreshold(UINT c) noexcept { m_cDiscardThreshold = c; }
     EckInlineNdCe UINT GetDiscardThreshold() const noexcept { return m_cDiscardThreshold; }
 };
-KW2D_NAMESPACE_END
+ECK_KW2D_NAMESPACE_END
 ECK_NAMESPACE_END

@@ -170,10 +170,10 @@ public:
 
     EckInline bool SetRaw(
         Eck_In_string_size_(cchRaw) PCSTR pszRaw,
-        size_t cchRaw = MaxSizeT) const noexcept
+        size_t cchRaw = SIZE_MAX) const noexcept
     {
         return yyjson_set_raw(GetPointer(), pszRaw,
-            cchRaw == MaxSizeT ? strlen(pszRaw) : cchRaw);
+            cchRaw == SIZE_MAX ? strlen(pszRaw) : cchRaw);
     }
     EckInline bool SetNull() const noexcept { return yyjson_set_null(GetPointer()); }
     EckInline bool SetBool(bool bVal) const noexcept { return yyjson_set_bool(GetPointer(), bVal); }
@@ -231,11 +231,11 @@ public:
 
     EckInlineNd CValue AtValue(
         Eck_In_string_size_(cchPtr) PCSTR pszPtr,
-        size_t cchPtr = MaxSizeT,
+        size_t cchPtr = SIZE_MAX,
         _Out_opt_ YyPointerError* pErr = nullptr) const noexcept
     {
         return yyjson_ptr_getx(GetPointer(), pszPtr,
-            cchPtr == MaxSizeT ? strlen(pszPtr) : cchPtr, pErr);
+            cchPtr == SIZE_MAX ? strlen(pszPtr) : cchPtr, pErr);
     }
 
     EckInlineNd CValue operator[](const auto& x) const noexcept
@@ -255,14 +255,14 @@ public:
     ECK_DISABLE_COPY_DEF_CONS(CDocument);
     CDocument(
         Eck_In_string_size_(cchJson) PCSTR pszJson,
-        size_t cchJson = MaxSizeT,
+        size_t cchJson = SIZE_MAX,
         YyReadFlag uFlags = 0,
         _In_opt_ const YyAllocator* pAlc = nullptr,
         _Out_opt_ YyReadError* pErr = nullptr) noexcept
     {
         m_pDoc = yyjson_read_opts(
             (PSTR)pszJson,
-            cchJson == MaxSizeT ? strlen(pszJson) : cchJson,
+            cchJson == SIZE_MAX ? strlen(pszJson) : cchJson,
             uFlags, pAlc, pErr);
     }
 
@@ -304,7 +304,7 @@ public:
 
     CDocument(
         Eck_In_string_size_(cchJson) const char8_t* pszJson,
-        size_t cchJson = MaxSizeT,
+        size_t cchJson = SIZE_MAX,
         YyReadFlag uFlags = 0,
         _In_opt_ const YyAllocator* pAlc = nullptr,
         _Out_opt_ YyReadError* pErr = nullptr) noexcept
@@ -348,11 +348,11 @@ public:
     EckInlineNd size_t GetValueCount() const noexcept { return yyjson_doc_get_val_count(m_pDoc); }
     EckInlineNd CValue AtValue(
         Eck_In_string_size_(cchPtr) PCSTR pszPtr,
-        size_t cchPtr = MaxSizeT,
+        size_t cchPtr = SIZE_MAX,
         _Out_opt_ YyPointerError* pErr = nullptr) const noexcept
     {
         return yyjson_doc_ptr_getx(m_pDoc, pszPtr,
-            cchPtr == MaxSizeT ? strlen(pszPtr) : cchPtr, pErr);
+            cchPtr == SIZE_MAX ? strlen(pszPtr) : cchPtr, pErr);
     }
     EckInlineNd PSTR Write(
         _Out_opt_ size_t* pcchOut,
@@ -505,10 +505,10 @@ public:
 
     EckInline bool SetRaw(
         Eck_In_string_size_(cchRaw) PCSTR pszRaw,
-        size_t cchRaw = MaxSizeT) const noexcept
+        size_t cchRaw = SIZE_MAX) const noexcept
     {
         return yyjson_mut_set_raw(GetPointer(), pszRaw,
-            cchRaw == MaxSizeT ? strlen(pszRaw) : cchRaw);
+            cchRaw == SIZE_MAX ? strlen(pszRaw) : cchRaw);
     }
     EckInline bool SetNull() const noexcept { return yyjson_mut_set_null(GetPointer()); }
     EckInline bool SetBool(bool bVal) const noexcept { return yyjson_mut_set_bool(GetPointer(), bVal); }
@@ -605,12 +605,12 @@ public:
 
     EckInlineNd CMutableValue AtValue(
         Eck_In_string_size_(cchPtr) PCSTR pszPtr,
-        size_t cchPtr = MaxSizeT,
+        size_t cchPtr = SIZE_MAX,
         _Out_opt_ YyPointerContext* pCtx = nullptr,
         _Out_opt_ YyPointerError* pErr = nullptr) const noexcept
     {
         return yyjson_mut_ptr_getx(GetPointer(), pszPtr,
-            cchPtr == MaxSizeT ? strlen(pszPtr) : cchPtr, pCtx, pErr);
+            cchPtr == SIZE_MAX ? strlen(pszPtr) : cchPtr, pCtx, pErr);
     }
 
     EckInlineNd CMutableValue operator[](const auto& x) const noexcept
@@ -704,12 +704,12 @@ public:
     EckInline bool SetValuePoolSize(size_t cb) const noexcept { return yyjson_mut_doc_set_val_pool_size(m_pDoc, cb); }
     EckInlineNd CMutableValue AtValue(
         Eck_In_string_size_(cchPtr) PCSTR pszPtr,
-        size_t cchPtr = MaxSizeT,
+        size_t cchPtr = SIZE_MAX,
         _Out_opt_ YyPointerContext* pCtx = nullptr,
         _Out_opt_ YyPointerError* pErr = nullptr) const noexcept
     {
         return yyjson_mut_doc_ptr_getx(m_pDoc, pszPtr,
-            cchPtr == MaxSizeT ? strlen(pszPtr) : cchPtr, pCtx, pErr);
+            cchPtr == SIZE_MAX ? strlen(pszPtr) : cchPtr, pCtx, pErr);
     }
     EckInlineNd PSTR Write(
         _Out_opt_ size_t* pcchOut,
@@ -742,15 +742,15 @@ public:
 
     EckInlineNd CMutableValue NewRaw(
         Eck_In_string_size_(cchRaw) PCSTR pszRaw,
-        size_t cchRaw = MaxSizeT) const noexcept
+        size_t cchRaw = SIZE_MAX) const noexcept
     {
-        return yyjson_mut_rawn(m_pDoc, pszRaw, cchRaw == MaxSizeT ? strlen(pszRaw) : cchRaw);
+        return yyjson_mut_rawn(m_pDoc, pszRaw, cchRaw == SIZE_MAX ? strlen(pszRaw) : cchRaw);
     }
     EckInlineNd CMutableValue NewRawCopy(
         Eck_In_string_size_(cchRaw) PCSTR pszRaw,
-        size_t cchRaw = MaxSizeT) const noexcept
+        size_t cchRaw = SIZE_MAX) const noexcept
     {
-        return yyjson_mut_rawncpy(m_pDoc, pszRaw, cchRaw == MaxSizeT ? strlen(pszRaw) : cchRaw);
+        return yyjson_mut_rawncpy(m_pDoc, pszRaw, cchRaw == SIZE_MAX ? strlen(pszRaw) : cchRaw);
     }
     EckInlineNd CMutableValue NewNull() const noexcept { return yyjson_mut_null(m_pDoc); }
     EckInlineNd CMutableValue NewTrue() const noexcept { return yyjson_mut_true(m_pDoc); }
@@ -762,21 +762,21 @@ public:
     EckInlineNd CMutableValue NewReal(double dVal) const noexcept { return yyjson_mut_real(m_pDoc, dVal); }
     EckInlineNd CMutableValue NewString(
         Eck_In_string_size_(cchVal) PCSTR pszVal,
-        size_t cchVal = MaxSizeT) const noexcept
+        size_t cchVal = SIZE_MAX) const noexcept
     {
-        return yyjson_mut_strn(m_pDoc, pszVal, cchVal == MaxSizeT ? strlen(pszVal) : cchVal);
+        return yyjson_mut_strn(m_pDoc, pszVal, cchVal == SIZE_MAX ? strlen(pszVal) : cchVal);
     }
     EckInlineNd CMutableValue NewStringCopy(
         Eck_In_string_size_(cchVal) PCSTR pszVal,
-        size_t cchVal = MaxSizeT) const noexcept
+        size_t cchVal = SIZE_MAX) const noexcept
     {
-        return yyjson_mut_strncpy(m_pDoc, pszVal, cchVal == MaxSizeT ? strlen(pszVal) : cchVal);
+        return yyjson_mut_strncpy(m_pDoc, pszVal, cchVal == SIZE_MAX ? strlen(pszVal) : cchVal);
     }
     EckInlineNd CMutableValue NewStringCopy(
         Eck_In_string_size_(cchVal) PCWSTR pszVal,
-        size_t cchVal = MaxSizeT) const noexcept
+        size_t cchVal = SIZE_MAX) const noexcept
     {
-        if (cchVal == MaxSizeT)
+        if (cchVal == SIZE_MAX)
             cchVal = wcslen(pszVal);
         const auto u8 = EcdWideToMultiByte(pszVal, (int)cchVal, CP_UTF8);
         return NewStringCopy(u8.Data(), u8.Size());

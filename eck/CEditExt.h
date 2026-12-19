@@ -468,9 +468,9 @@ public:
     {
         switch (ePart)
         {
-        case ColorPart::Text:   m_crText = cr;   break;
-        case ColorPart::TextBk: m_crTextBk = cr; break;
-        case ColorPart::Bk:
+        case ColorPart::Text:       m_crText = cr;   break;
+        case ColorPart::TextBack:   m_crTextBk = cr; break;
+        case ColorPart::Back:
             m_crBk = cr;
             SendMessageW(WM_NCPAINT, 0, 0);
             break;
@@ -481,10 +481,10 @@ public:
     {
         switch (ePart)
         {
-        case ColorPart::Text:   return m_crText;
-        case ColorPart::TextBk: return m_crTextBk;
-        case ColorPart::Bk:     return m_crBk;
-        default:                return CLR_INVALID;
+        case ColorPart::Text:       return m_crText;
+        case ColorPart::TextBack:   return m_crTextBk;
+        case ColorPart::Back:       return m_crBk;
+        default:                    return CLR_INVALID;
         }
     }
 

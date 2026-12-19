@@ -576,7 +576,7 @@ inline bool TagGetNumberAndTotal(std::wstring_view sv,
 class CMediaFile final
 {
 public:
-    constexpr static size_t InvalidPosition = MaxSizeT;
+    constexpr static size_t InvalidPosition = SIZE_MAX;
 private:
     ComPtr<IStream> m_pStream{};
     UINT m_uTagType{};

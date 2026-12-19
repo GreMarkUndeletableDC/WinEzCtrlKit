@@ -7,7 +7,7 @@
 #include "ITessellationHost.h"
 
 ECK_NAMESPACE_BEGIN
-KW2D_NAMESPACE_BEGIN
+ECK_KW2D_NAMESPACE_BEGIN
 class CGeometryPath final : public CUnknown<CGeometryPath,
     ID2D1SimplifiedGeometrySink,
     IGeometrySinkTransformer>
@@ -408,5 +408,5 @@ struct CGeometryPathTessellationHost :
         return S_OK;
     }
 };
-KW2D_NAMESPACE_END
+ECK_KW2D_NAMESPACE_END
 ECK_NAMESPACE_END

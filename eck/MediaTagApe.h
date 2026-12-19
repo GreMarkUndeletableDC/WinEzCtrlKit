@@ -343,7 +343,7 @@ public:
     Result ReadTag(UINT uFlags = 0u) noexcept override try
     {
         const auto& Loc = m_File.GetTagLocation();
-        if (Loc.posApeHdr == MaxSizeT)
+        if (Loc.posApeHdr == SIZE_MAX)
             return Result::NoTag;
         m_Stream.Seek(Loc.posApeHdr) >> m_Hdr;
         if (!TagCheckApeHeader(m_Hdr))
@@ -502,7 +502,7 @@ public:
 
         size_t cbPadding{};
         const auto& Loc = m_File.GetTagLocation();
-        if (Loc.posApeTag != MaxSizeT)
+        if (Loc.posApeTag != SIZE_MAX)
             if (Loc.bPrependApe != !!(uFlags & MIF_PREPEND_TAG))
             {
                 m_Stream.Erase(Loc.posApeTag, Loc.cbApeTag);

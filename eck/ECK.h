@@ -1,4 +1,8 @@
 ﻿#pragma once
+#if _MSVC_LANG < 202002L
+#  error "ECK requires VC++20 or later"
+#endif
+
 #define GDIPVER 0x110
 
 #ifndef ECK_OPT_NO_RTTI
@@ -6,13 +10,15 @@
 #endif
 
 #if ECK_OPT_MYDBG
-__pragma(warning(disable:5260))
+__pragma(warning(disable : 5260))
 #endif// ECK_OPT_MYDBG
 
-#if ECK_OPT_NO_DX
+#if ECK_OPT_NO_D3D
 #undef ECK_OPT_NO_D2D
 #define ECK_OPT_NO_D2D 1
-#endif // ECK_OPT_NO_DX
+#undef ECK_OPT_NO_DCOMP
+#define ECK_OPT_NO_DCOMP 1
+#endif // ECK_OPT_NO_D3D
 
 #if ECK_OPT_NO_GDIPLUS
 #undef ECK_OPT_NO_DARKMODE
@@ -36,25 +42,29 @@ __pragma(warning(disable:5260))
 #endif
 #endif // !ECK_OPT_NO_DWRITE
 
-#if !ECK_OPT_NO_DX
+#if !ECK_OPT_NO_D3D
+// D3D11
+#  include <dxgi1_2.h>
+#  include <d3d11.h>
+#  ifdef _DEBUG
+#    include <dxgidebug.h>
+#  endif // _DEBUG
+// D2D
 #  if !ECK_OPT_NO_D2D
 #    include <d2d1_1.h>
 #  if ECK_OPT_D2D_V1_2
 #    include <d2d1_2.h>
 #  endif // ECK_OPT_D2D_V1_2
 #  endif // !ECK_OPT_NO_D2D
-
-#  include <dxgi1_2.h>
-#  include <d3d11.h>
-#  ifdef _DEBUG
-#    include <dxgidebug.h>
-#  endif // _DEBUG
-#endif // !ECK_OPT_NO_DX
+// DComposition
+#  if !ECK_OPT_NO_DCOMP
+#    include <dcomp.h>
+#  endif // !ECK_OPT_NO_DCOMP
+#endif // !ECK_OPT_NO_D3D
 
 #include <Shlwapi.h>
 #include <ShlObj.h>
 #include <commoncontrols.h>
-//#include <CommCtrl.h>
 
 #if !ECK_OPT_NO_GDIPLUS
 #pragma warning(suppress:5260)
@@ -83,19 +93,15 @@ __pragma(warning(disable:5260))
 
 #include "../ThirdPartyLibrary/Detours/detours.h"
 
-#if _MSVC_LANG < 202002L
-#  error "ECK Lib requires C++20 or later"
-#endif
-
 #ifndef ECK_APP_NAME
 #define ECK_APP_NAME L"EckApplication"
 #endif // !defined(ECK_APP_NAME)
 
-#ifndef ECKDPIAPI
+#ifndef ECK_OPT_DPIAPI
 #  if _WIN32_WINNT >= 0x0605
-#    define ECKDPIAPI 1
+#    define ECK_OPT_DPIAPI 1
 #  else
-#    define ECKDPIAPI 0
+#    define ECK_OPT_DPIAPI 0
 #    ifndef WM_DPICHANGED_BEFOREPARENT// 不会触发这些消息，但为了通过编译在此将其定义
 #      define WM_DPICHANGED_BEFOREPARENT      0x02E2
 #      define WM_DPICHANGED_AFTERPARENT       0x02E3
@@ -103,20 +109,21 @@ __pragma(warning(disable:5260))
 #    endif// !defined(WM_DPICHANGED_BEFOREPARENT)
 #  endif// _WIN32_WINNT >= 0x0605
 #else
-#  define ECKDPIAPI 0
+#  define ECK_OPT_DPIAPI 0
 #  if _WIN32_WINNT < 0x0605
-#    error "Dpi api requires _WIN32_WINNT >= 0x0605."
+#    error "Dpi api requires _WIN32_WINNT >= 0x0605"
 #  endif
-#endif // !defined(ECKDPIAPI)
+#endif // !defined(ECK_OPT_DPIAPI)
 
 // since NT 6.2
 #ifndef SPI_SETLOGICALDPIOVERRIDE
 #define SPI_SETLOGICALDPIOVERRIDE 0x009F
 #endif// !defined(SPI_SETLOGICALDPIOVERRIDE)
 
-#undef GetCurrentTime
-
 enum MONITOR_DPI_TYPE;
+
+// 移除此不常用的宏污染
+#undef GetCurrentTime
 
 #define ECK_NAMESPACE_BEGIN             namespace eck {
 #define ECK_NAMESPACE_END               }
@@ -130,8 +137,8 @@ enum MONITOR_DPI_TYPE;
 #define ECK_LYRIC_NAMESPACE_END         }
 #define ECK_UIBASIC_NAMESPACE_BEGIN     namespace UiBasic {
 #define ECK_UIBASIC_NAMESPACE_END       }
-#define KW2D_NAMESPACE_BEGIN            namespace Kw {
-#define KW2D_NAMESPACE_END              }
+#define ECK_KW2D_NAMESPACE_BEGIN        namespace Kw {
+#define ECK_KW2D_NAMESPACE_END          }
 
 #pragma region Template
 ECK_NAMESPACE_BEGIN
@@ -287,72 +294,72 @@ ECK_NAMESPACE_END
 
 #define ECKBOOLNOT(x)           ((x) = !(x))
 
-#define ECK_GET_PT_LPARAM(lParam)           { GET_X_LPARAM(lParam),GET_Y_LPARAM(lParam) }
-#define ECK_GET_PT_LPARAM_F(lParam)         { (float)GET_X_LPARAM(lParam),(float)GET_Y_LPARAM(lParam) }
+#define ECK_GET_PT_LPARAM(lParam)           { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) }
+#define ECK_GET_PT_LPARAM_F(lParam)         { (float)GET_X_LPARAM(lParam), (float)GET_Y_LPARAM(lParam) }
 
-#define ECK_GET_SIZE_LPARAM(cx, cy, lParam) { (cx) = LOWORD(lParam); (cy) = HIWORD(lParam); }
+#define ECK_GET_SIZE_LPARAM(cx, cy, lParam) do { (cx) = LOWORD(lParam); (cy) = HIWORD(lParam); } while(0)
 
 #define ECK_UNREACHABLE         __assume(0)
 
 #define ECK_GUID(l, w1, w2, b1, b2, b3, b4, b5, b6, b7, b8) \
-            { l, w1, w2, { b1, b2,  b3,  b4,  b5,  b6,  b7,  b8 } }
+            { l, w1, w2, { b1, b2, b3, b4, b5, b6, b7, b8 } }
 
-#define ECK_DISABLE_COPY_MOVE(e)            \
-            e(const e&) = delete;           \
-            e& operator=(const e&) = delete;\
-            e(e&&) = delete;                \
+#define ECK_DISABLE_COPY_MOVE(e)             \
+            e(const e&) = delete;            \
+            e& operator=(const e&) = delete; \
+            e(e&&) = delete;                 \
             e& operator=(e&&) = delete;
 
-#define ECK_DISABLE_COPY_MOVE_DEF_CONS(e)   \
-            e() = default;                  \
-            e(const e&) = delete;           \
-            e& operator=(const e&) = delete;\
-            e(e&&) = delete;                \
+#define ECK_DISABLE_COPY_MOVE_DEF_CONS(e)    \
+            e() = default;                   \
+            e(const e&) = delete;            \
+            e& operator=(const e&) = delete; \
+            e(e&&) = delete;                 \
             e& operator=(e&&) = delete;
 
-#define ECK_DISABLE_COPY(e)                 \
-            e(const e&) = delete;           \
+#define ECK_DISABLE_COPY(e)                  \
+            e(const e&) = delete;            \
             e& operator=(const e&) = delete;
 
-#define ECK_DISABLE_COPY_DEF_CONS(e)        \
-            e() = default;                  \
-            e(const e&) = delete;           \
+#define ECK_DISABLE_COPY_DEF_CONS(e)         \
+            e() = default;                   \
+            e(const e&) = delete;            \
             e& operator=(const e&) = delete;
 
 #define ECK_ENUM_BIT_FLAGS(Type)                                \
-            EckInlineNdCe Type operator&(Type a, Type b)  \
-            { \
+            EckInlineNdCe Type operator&(Type a, Type b)        \
+            {                                                   \
                 return Type((std::underlying_type_t<Type>)a &   \
                     (std::underlying_type_t<Type>)b);           \
-            } \
-            EckInlineNdCe Type operator|(Type a, Type b)    \
-            { \
+            }                                                   \
+            EckInlineNdCe Type operator|(Type a, Type b)        \
+            {                                                   \
                 return Type((std::underlying_type_t<Type>)a |   \
                     (std::underlying_type_t<Type>)b);           \
-            } \
-            EckInlineNdCe Type operator~(Type a)          \
-            { \
+            }                                                   \
+            EckInlineNdCe Type operator~(Type a)                \
+            {                                                   \
                 return Type(~(std::underlying_type_t<Type>)a);  \
-            } \
-            EckInlineNdCe Type operator^(Type a, Type b)  \
-            { \
+            }                                                   \
+            EckInlineNdCe Type operator^(Type a, Type b)        \
+            {                                                   \
                 return Type((std::underlying_type_t<Type>)a ^   \
                     (std::underlying_type_t<Type>)b);           \
-            } \
-            EckInlineCe Type& operator&=(Type& a, Type b) \
-            {               \
-                a = a & b;  \
-                return a;   \
-            }               \
-            EckInlineCe Type& operator|=(Type& a, Type b) \
-            {               \
-                a = a | b;  \
-                return a;   \
-            }               \
-            EckInlineCe Type& operator^=(Type& a, Type b) \
-            {               \
-                a = a ^ b;  \
-                return a;   \
+            }                                                   \
+            EckInlineCe Type& operator&=(Type& a, Type b)       \
+            {                                                   \
+                a = a & b;                                      \
+                return a;                                       \
+            }                                                   \
+            EckInlineCe Type& operator|=(Type& a, Type b)       \
+            {                                                   \
+                a = a | b;                                      \
+                return a;                                       \
+            }                                                   \
+            EckInlineCe Type& operator^=(Type& a, Type b)       \
+            {                                                   \
+                a = a ^ b;                                      \
+                return a;                                       \
             }
 
 #define ECK_ENUM_BIT_FLAGS_FRIEND(Type)                         \
@@ -367,16 +374,14 @@ ECK_NAMESPACE_END
 #define ECK_DISABLE_ARITHMETIC_OVERFLOW_WARNING __pragma(warning(disable:26451))
 #define ECK_SUPPRESS_MISSING_ZERO_TERMINATION   __pragma(warning(suppress:6054))
 
-#define ECK_MAX_SIZE_T ((size_t)-1)
-
 #define Eck_Out_buffer_
 #define Eck_Append_buffer_
-#define Eck_In_string_size_(size)   \
-    _SAL2_Source_(                  \
-        Eck_In_string_size_,        \
-        (size),                     \
-        _When_((size) == ECK_MAX_SIZE_T, _In_z_) \
-        _When_((size) != ECK_MAX_SIZE_T, _In_reads_(size)))
+#define Eck_In_string_size_(size)                       \
+    _SAL2_Source_(                                      \
+        Eck_In_string_size_,                            \
+        (size),                                         \
+        _When_((size) == SIZE_MAX, _In_z_)              \
+        _When_((size) != SIZE_MAX, _In_reads_(size)))
 #pragma endregion Generator
 
 ECK_NAMESPACE_BEGIN
@@ -584,11 +589,11 @@ constexpr inline UINT CP_UTF32LE = 12000;
 constexpr inline UINT CP_UTF32BE = 12001;
 constexpr inline UINT CP_ASCII = 0xFFFFFFFF;
 
-constexpr inline BYTE BOM_UTF16LE[]{ 0xFF,0xFE };
-constexpr inline BYTE BOM_UTF16BE[]{ 0xFE,0xFF };
-constexpr inline BYTE BOM_UTF32LE[]{ 0xFF,0xFE,0x00,0x00 };
-constexpr inline BYTE BOM_UTF32BE[]{ 0x00,0x00,0xFE,0xFF };
-constexpr inline BYTE BOM_UTF8[]{ 0xEF,0xBB,0xBF };
+constexpr inline BYTE BOM_UTF16LE[]{ 0xFF, 0xFE };
+constexpr inline BYTE BOM_UTF16BE[]{ 0xFE, 0xFF };
+constexpr inline BYTE BOM_UTF32LE[]{ 0xFF, 0xFE, 0x00, 0x00 };
+constexpr inline BYTE BOM_UTF32BE[]{ 0x00, 0x00, 0xFE, 0xFF };
+constexpr inline BYTE BOM_UTF8[]{ 0xEF, 0xBB, 0xBF };
 
 template<class TChar>
 constexpr inline TChar EOL_LF{ '\n' };
@@ -596,8 +601,6 @@ template<class TChar>
 constexpr inline TChar EOL_CR{ '\r' };
 template<class TChar>
 constexpr inline TChar EOL_CRLF[]{ '\r', '\n' };
-
-constexpr inline size_t MaxSizeT{ std::numeric_limits<size_t>::max() };
 
 #ifdef _DEBUG
 constexpr inline bool Debug{ true };
@@ -625,22 +628,7 @@ constexpr inline UINT WM_USER_SAFE{ WM_USER + 10 };
 constexpr inline UINT CS_STDWND{ CS_DBLCLKS | CS_VREDRAW | CS_HREDRAW };
 
 constexpr inline PCWSTR WCN_DIALOG = L"Eck.WndClass.Dialog";
-
 constexpr inline PCWSTR WCN_DUMMY = L"Eck.WndClass.Dummy";
-#if ECK_OPT_NO_SIMPLE_WND_CLS
-constexpr inline PCWSTR WCN_LABEL = L"Eck.WndClass.Label";
-constexpr inline PCWSTR WCN_LUNARCALENDAR = L"Eck.WndClass.LunarCalendar";
-constexpr inline PCWSTR WCN_FORM = L"Eck.WndClass.Form";
-constexpr inline PCWSTR WCN_SPLITBAR = L"Eck.WndClass.SplitBar";
-constexpr inline PCWSTR WCN_DRAWPANEL = L"Eck.WndClass.DrawPanel";
-constexpr inline PCWSTR WCN_LISTBOXNEW = L"Eck.WndClass.ListBoxNew";
-constexpr inline PCWSTR WCN_TREELIST = L"Eck.WndClass.TreeList";
-constexpr inline PCWSTR WCN_COMBOBOXNEW = L"Eck.WndClass.ComboBoxNew";
-constexpr inline PCWSTR WCN_PICTUREBOX = L"Eck.WndClass.PictureBox";
-constexpr inline PCWSTR WCN_DUIHOST = L"Eck.WndClass.DuiHost";
-constexpr inline PCWSTR WCN_HEXEDIT = L"Eck.WndClass.HexEdit";
-constexpr inline PCWSTR WCN_HITTER = L"Eck.WndClass.Hitter";
-#else
 constexpr inline PCWSTR WCN_LABEL = WCN_DUMMY;
 constexpr inline PCWSTR WCN_LUNARCALENDAR = WCN_DUMMY;
 constexpr inline PCWSTR WCN_FORM = WCN_DUMMY;
@@ -653,7 +641,6 @@ constexpr inline PCWSTR WCN_PICTUREBOX = WCN_DUMMY;
 constexpr inline PCWSTR WCN_DUIHOST = WCN_DUMMY;
 constexpr inline PCWSTR WCN_HEXEDIT = WCN_DUMMY;
 constexpr inline PCWSTR WCN_HITTER = WCN_DUMMY;
-#endif// defined(ECK_OPT_NO_SIMPLE_WND_CLS)
 
 constexpr inline PCWSTR MSGREG_TRAY = L"Eck.Message.Tray";
 constexpr inline PCWSTR MSGREG_BUBBLE = L"Eck.Message.Bubble";
@@ -663,17 +650,18 @@ const inline UINT MessageBubble = RegisterWindowMessageW(MSGREG_BUBBLE);
 #pragma endregion Constant
 
 #pragma region Enumeration
-enum class StartupStatus
+enum class Result
 {
     Ok,
-    WindowClass,
-    Gdiplus,
-    WicFactory,
-    DWriteFactory,
-    D2DFactory,
-    D3DDevice,
-    DxgiDevice,
-    D2DDevice,
+    RegisterWindowClassFailed,
+    StartupGdiplusFailed,
+    CreateWicFactoryFailed,
+    CreateDWriteFactoryFailed,
+    CreateD2DFactoryFailed,
+    CreateD3DDeviceFailed,
+    CreateDxgiDeviceFailed,
+    CreateD2DDeviceFailed,
+    CreateDCompositionDeviceFailed,
 };
 
 enum class Alignment : BYTE
@@ -695,12 +683,12 @@ enum class AnimateStyle : BYTE
 enum class ColorPart : BYTE
 {
     Text,
-    Bk,
-    TextBk,
+    Back,
+    TextBack,
     Border,
 };
 
-#pragma warning(suppress:26454)// 算术溢出
+#pragma warning(suppress : 26454)// 算术溢出
 constexpr inline UINT NM_FIRST_ECK = (0u - 0x514Bu * 0x514Bu);
 enum : UINT// 控件通知代码
 {
@@ -813,7 +801,7 @@ enum : BYTE
     BBWM_INPUT = 1u << 0,   // 冒泡输入消息
     BBWM_NOTIFY = 1u << 1,  // 冒泡通知消息
     BBWM_ALL = 1u << 2,     // 冒泡所有消息，一般不使用
-    // EckWndProc不应调用CWindow::BubbleMessage，由应用程序自行处理
+    // EckWindowProcedure不应调用CWindow::BubbleMessage，由应用程序自行处理
     // 此时上述所有标志失效
     BBWM_DEF_NO_BUBBLE = 1u << 3,
 };
@@ -846,7 +834,15 @@ extern IDWriteFactory2* g_pDwFactory2;
 #endif
 #endif// !ECK_OPT_NO_DWRITE
 
-#if !ECK_OPT_NO_DX
+#if !ECK_OPT_NO_D3D
+// --
+extern ID3D11Device* g_pD3D11Device;
+extern IDXGIDevice1* g_pDxgiDevice;
+extern IDXGIFactory2* g_pDxgiFactory;
+#ifdef _DEBUG
+extern IDXGIDebug* g_pDxgiDebug;
+#endif
+// --
 #if !ECK_OPT_NO_D2D
 extern ID2D1Factory1* g_pD2DFactory;
 #if ECK_OPT_D2D_V1_2
@@ -854,13 +850,11 @@ extern ID2D1Factory2* g_pD2DFactory2;
 #endif // ECK_OPT_D2D_V1_2
 extern ID2D1Device* g_pD2DDevice;
 #endif// !ECK_OPT_NO_D2D
-extern ID3D11Device* g_pD3D11Device;
-extern IDXGIDevice1* g_pDxgiDevice;
-extern IDXGIFactory2* g_pDxgiFactory;
-#ifdef _DEBUG
-extern IDXGIDebug* g_pDxgiDebug;
+// --
+#if !ECK_OPT_NO_DCOMP
+extern IDCompositionDevice* g_pDCompositionDevice;
 #endif
-#endif// !ECK_OPT_NO_DX
+#endif// !ECK_OPT_NO_D3D
 
 extern HMODULE g_hModCommonControl;
 
@@ -887,55 +881,68 @@ extern FRtlGetNtSystemRoot g_pfnRtlGetNtSystemRoot;
 #pragma region Initialize
 enum : UINT
 {
-    EIF_DEFAULT = 0,
-    EIF_NOINITTHREAD = 1u << 0,
-    EIF_NOINITGDIPLUS = 1u << 1,
-    EIF_NOINITWIC = 1u << 2,
-    EIF_NOINITD2D = 1u << 3,
-    EIF_NOINITDWRITE = 1u << 4,
-    EIF_NODARKMODE = 1u << 5,
-    // 移除所有用户界面相关的初始化
-    EIF_CONSOLE_APP = EIF_NOINITTHREAD | EIF_NOINITGDIPLUS | EIF_NOINITWIC |
-    EIF_NOINITD2D | EIF_NOINITDWRITE | EIF_NODARKMODE,
+    EIF_NONE = 0u,
 
-#if !ECK_OPT_NO_DX
+    EIF_NO_UI_THREAD = 1u << 0,
+    EIF_NO_DARKMODE = 1u << 1,
+
+    EIF_NO_GDIPLUS = 1u << 3,
+    EIF_NO_WIC = 1u << 4,
+    EIF_NO_DWRITE = 1u << 5,
+
+    // 如果指定，则跳过D2D和DComposition的初始化
+    EIF_NO_D3D = 1u << 6,
+    EIF_NO_D2D = 1u << 7,
+    EIF_NO_DCOMP = 1u << 8,
+
+#if !ECK_OPT_NO_D3D
 #ifdef _DEBUG
     D3D_DEVICE_DEFAULT_FLAGS = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_DEBUG,
 #else
     D3D_DEVICE_DEFAULT_FLAGS = D3D11_CREATE_DEVICE_BGRA_SUPPORT,
 #endif
-#endif// !ECK_OPT_NO_DX
+#endif// !ECK_OPT_NO_D3D
 };
 
 struct INITPARAM
 {
-    UINT uFlags = EIF_DEFAULT;
+    UINT uFlags = EIF_NONE;
 #if !ECK_OPT_NO_DWRITE
     DWRITE_FACTORY_TYPE uDWriteFactoryType = DWRITE_FACTORY_TYPE_SHARED;
 #endif // !ECK_OPT_NO_DWRITE
 
-#if !ECK_OPT_NO_DX
+#if !ECK_OPT_NO_D3D
 #if !ECK_OPT_NO_D2D
     D2D1_FACTORY_TYPE uD2DFactoryType = D2D1_FACTORY_TYPE_MULTI_THREADED;
 #endif // !ECK_OPT_NO_D2D
     const D3D_FEATURE_LEVEL* pD3DFeatureLevel{};
     UINT cD3DFeatureLevel{};
     UINT uD3DCreateFlags = D3D_DEVICE_DEFAULT_FLAGS;
-#endif// !ECK_OPT_NO_DX
+#endif// !ECK_OPT_NO_D3D
 };
 
 /// <summary>
-/// 初始化ECK。
-/// 使用任何ECK功能之前需调用该函数。仅允许调用一次。
-/// 函数将在内部调用eck::ThreadInitialize，除非设置了EIF_NOINITTHREAD
+/// 初始化ECK
+/// <para/>
+/// 函数执行以下初始化：
+/// <para/>
+/// 读取NT版本、读取当前运行目录、保存实例句柄，保持某些系统函数的地址；
+/// <para/>
+/// 注册窗口类、分配UI线程TLS、初始化暗色支持；
+/// <para/>
+/// 初始化GDI+、WIC、DWrite、D3D、DXGI、D2D、DComposition；
+/// <para/>
+/// 关于DComposition初始化：
+/// 如果初始化D2D，则使用此D2D设备初始化，否则使用DXGI设备初始化，
+/// 函数首先尝试创建IDCompositionDevice2，如果失败则尝试创建IDCompositionDevice
 /// </summary>
 /// <param name="hInstance">实例句柄，所有自定义窗口类将在此实例上注册</param>
 /// <param name="pip">指向初始化参数的可选指针</param>
 /// <param name="puErrCode">指向接收错误码变量的可选指针</param>
 /// <returns>错误代码</returns>
-StartupStatus Initialize(
+Result Initialize(
     HINSTANCE hInstance,
-    const INITPARAM* pip = nullptr,
+    _In_opt_ const INITPARAM* pip = nullptr,
     _Out_opt_ UINT* puErrCode = nullptr) noexcept;
 
 void Uninitialize() noexcept;

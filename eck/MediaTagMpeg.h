@@ -116,7 +116,7 @@ public:
     Result Read() noexcept try
     {
         const auto& Loc = m_File.GetTagLocation();
-        if (Loc.posV2 != MaxSizeT)
+        if (Loc.posV2 != SIZE_MAX)
         {
             m_Stream.Seek(Loc.posV2);
             ID3v2_HEADER Hdr;
