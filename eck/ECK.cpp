@@ -1855,9 +1855,11 @@ void Uninitialize() noexcept
 #endif // !ECK_OPT_NO_DWRITE
 
 #if !ECK_OPT_NO_D3D
+
 #if !ECK_OPT_NO_DCOMP
     SafeRelease(g_pDCompositionDevice);
 #endif // !ECK_OPT_NO_DCOMP
+
 #if !ECK_OPT_NO_D2D
 #if ECK_OPT_D2D_V1_2
     SafeRelease(g_pD2DFactory2);
@@ -1865,10 +1867,10 @@ void Uninitialize() noexcept
     SafeRelease(g_pD2DFactory);
     SafeRelease(g_pD2DDevice);
 #endif // !ECK_OPT_NO_D2D
+
     SafeRelease(g_pD3D11Device);
     SafeRelease(g_pDxgiDevice);
     SafeRelease(g_pDxgiFactory);
-#endif // !ECK_OPT_NO_D3D
 
 #ifdef _DEBUG
     if (g_pDxgiDebug)
@@ -1878,6 +1880,7 @@ void Uninitialize() noexcept
     }
     SafeRelease(g_pDxgiDebug);
 #endif // _DEBUG
+#endif // !ECK_OPT_NO_D3D
 }
 #pragma endregion Initialize
 
