@@ -102,18 +102,18 @@ __pragma(warning(disable : 5260))
 #    define ECK_OPT_DPIAPI 1
 #  else
 #    define ECK_OPT_DPIAPI 0
-#    ifndef WM_DPICHANGED_BEFOREPARENT// 不会触发这些消息，但为了通过编译在此将其定义
-#      define WM_DPICHANGED_BEFOREPARENT      0x02E2
-#      define WM_DPICHANGED_AFTERPARENT       0x02E3
-#      define WM_GETDPISCALEDSIZE             0x02E4
-#    endif// !defined(WM_DPICHANGED_BEFOREPARENT)
 #  endif// _WIN32_WINNT >= 0x0605
-#else
-#  define ECK_OPT_DPIAPI 0
-#  if _WIN32_WINNT < 0x0605
-#    error "Dpi api requires _WIN32_WINNT >= 0x0605"
-#  endif
+#elif ECK_OPT_DPIAPI && _WIN32_WINNT < 0x0605
+#  error "Dpi api requires _WIN32_WINNT >= 0x0605"
 #endif // !defined(ECK_OPT_DPIAPI)
+
+#if !ECK_OPT_DPIAPI
+#  ifndef WM_DPICHANGED_BEFOREPARENT// 不会触发这些消息，但为了通过编译在此将其定义
+#    define WM_DPICHANGED_BEFOREPARENT      0x02E2
+#    define WM_DPICHANGED_AFTERPARENT       0x02E3
+#    define WM_GETDPISCALEDSIZE             0x02E4
+#  endif// !defined(WM_DPICHANGED_BEFOREPARENT)
+#endif // !ECK_OPT_DPIAPI
 
 // since NT 6.2
 #ifndef SPI_SETLOGICALDPIOVERRIDE
@@ -886,14 +886,19 @@ enum : UINT
     EIF_NO_UI_THREAD = 1u << 0,
     EIF_NO_DARKMODE = 1u << 1,
 
-    EIF_NO_GDIPLUS = 1u << 3,
-    EIF_NO_WIC = 1u << 4,
-    EIF_NO_DWRITE = 1u << 5,
+    EIF_NO_GDIPLUS = 1u << 2,
+    EIF_NO_WIC = 1u << 3,
+    EIF_NO_DWRITE = 1u << 4,
 
     // 如果指定，则跳过D2D和DComposition的初始化
-    EIF_NO_D3D = 1u << 6,
-    EIF_NO_D2D = 1u << 7,
-    EIF_NO_DCOMP = 1u << 8,
+    EIF_NO_D3D = 1u << 5,
+    EIF_NO_D2D = 1u << 6,
+    EIF_NO_DCOMP = 1u << 7,
+
+    // 移除所有用户界面与图形相关的初始化
+    EIF_CONSOLE_APP = EIF_NO_UI_THREAD | EIF_NO_DARKMODE |
+        EIF_NO_GDIPLUS | EIF_NO_WIC | EIF_NO_DWRITE |
+        EIF_NO_D3D | EIF_NO_D2D | EIF_NO_DCOMP,
 
 #if !ECK_OPT_NO_D3D
 #ifdef _DEBUG
@@ -933,8 +938,8 @@ struct INITPARAM
 /// 初始化GDI+、WIC、DWrite、D3D、DXGI、D2D、DComposition；
 /// <para/>
 /// 关于DComposition初始化：
-/// 如果初始化D2D，则使用此D2D设备初始化，否则使用DXGI设备初始化，
-/// 函数首先尝试创建IDCompositionDevice2，如果失败则尝试创建IDCompositionDevice
+/// 函数首先尝试调用DCompositionCreateDevice2（若初始化了D2D则传入D2D设备，否则传入DXGI设备），
+/// 若不可用或失败则回退调用DCompositionCreateDevice（传入DXGI设备）创建IDCompositionDevice
 /// </summary>
 /// <param name="hInstance">实例句柄，所有自定义窗口类将在此实例上注册</param>
 /// <param name="pip">指向初始化参数的可选指针</param>

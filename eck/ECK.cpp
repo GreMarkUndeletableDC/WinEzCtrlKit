@@ -1679,7 +1679,7 @@ Result Initialize(
     }
     // -- D2D
 #if !ECK_OPT_NO_D2D
-    if (!IsBitSet(pip->uFlags, EIF_NO_D3D | EIF_NO_D2D))
+    if (!(pip->uFlags & (EIF_NO_D3D | EIF_NO_D2D)))
     {
         // D2D工厂
 #ifdef _DEBUG
@@ -1711,15 +1711,22 @@ Result Initialize(
 #endif // !ECK_OPT_NO_D2D
     // -- DComposition
 #if !ECK_OPT_NO_DCOMP
-    if (!IsBitSet(pip->uFlags, EIF_NO_D3D | EIF_NO_DCOMP))
+    if (!(pip->uFlags & (EIF_NO_D3D | EIF_NO_DCOMP)))
     {
         const auto hModDComp = LoadLibraryW(L"dcomp.dll");
+        if (!hModDComp)
+        {
+            *puErrCode = NaGetLastError();
+            EckDbgPrintFormatMessage(*puErrCode);
+            return Result::CreateDCompositionDeviceFailed;
+        }
         using FCreateDCompositionDevice = HRESULT(WINAPI*)(IDXGIDevice*, REFIID, void**);
         using FCreateDCompositionDevice2 = HRESULT(WINAPI*)(IUnknown*, REFIID, void**);
         const auto pfn = (FCreateDCompositionDevice)
             GetProcAddress(hModDComp, "DCompositionCreateDevice");
         const auto pfn2 = (FCreateDCompositionDevice2)
             GetProcAddress(hModDComp, "DCompositionCreateDevice2");
+        hr = E_NOTIMPL;
         if (pfn2)
         {
 #if !ECK_OPT_NO_D2D
@@ -1728,12 +1735,9 @@ Result Initialize(
             else
 #endif // !ECK_OPT_NO_D2D
                 hr = pfn2(g_pDxgiDevice, IID_PPV_ARGS(&g_pDCompositionDevice));
-
         }
-        else if (pfn)
+        if (FAILED(hr) && pfn)
             hr = pfn(g_pDxgiDevice, IID_PPV_ARGS(&g_pDCompositionDevice));
-        else
-            return Result::CreateDCompositionDeviceFailed;
         if (FAILED(hr))
         {
             *puErrCode = hr;
@@ -1851,7 +1855,13 @@ void Uninitialize() noexcept
 #endif // !ECK_OPT_NO_DWRITE
 
 #if !ECK_OPT_NO_D3D
+#if !ECK_OPT_NO_DCOMP
+    SafeRelease(g_pDCompositionDevice);
+#endif // !ECK_OPT_NO_DCOMP
 #if !ECK_OPT_NO_D2D
+#if ECK_OPT_D2D_V1_2
+    SafeRelease(g_pD2DFactory2);
+#endif // ECK_OPT_D2D_V1_2
     SafeRelease(g_pD2DFactory);
     SafeRelease(g_pD2DDevice);
 #endif // !ECK_OPT_NO_D2D
@@ -1859,6 +1869,15 @@ void Uninitialize() noexcept
     SafeRelease(g_pDxgiDevice);
     SafeRelease(g_pDxgiFactory);
 #endif // !ECK_OPT_NO_D3D
+
+#ifdef _DEBUG
+    if (g_pDxgiDebug)
+    {
+        g_pDxgiDebug->ReportLiveObjects(
+            DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_ALL);
+    }
+    SafeRelease(g_pDxgiDebug);
+#endif // _DEBUG
 }
 #pragma endregion Initialize
 

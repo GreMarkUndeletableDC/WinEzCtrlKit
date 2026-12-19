@@ -22,7 +22,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     }
 
     eck::INITPARAM ip{};
-    ip.uFlags = eck::EIF_NO_D2D | eck::EIF_NO_DWRITE;
+    ip.uFlags = eck::EIF_NO_D3D | eck::EIF_NO_DWRITE;
     UINT uErr;
     const auto eInitRet = eck::Initialize(hInstance, &ip, &uErr);
     if (eInitRet != eck::Result::Ok)

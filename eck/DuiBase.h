@@ -1021,8 +1021,13 @@ private:
         m_pDcTarget.Clear();
         m_pDcSurface.Clear();
         m_pDcVisual.Clear();
-        g_pDCompositionDevice->Commit();// 冲洗所有清理操作
-        g_pDCompositionDevice->WaitForCommitCompletion();
+        if (m_ePresentMode == PresentMode::DCompositionSurface ||
+            m_ePresentMode == PresentMode::DCompositionVisual ||
+            m_ePresentMode == PresentMode::DCompositionSwapChain)
+        {
+            g_pDCompositionDevice->Commit();// 冲洗所有清理操作
+            g_pDCompositionDevice->WaitForCommitCompletion();
+        }
     }
 
     // 若仍存在活动的时间线，返回TRUE
