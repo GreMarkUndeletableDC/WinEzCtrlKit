@@ -50,12 +50,12 @@ public:
                 break;
             PAINTSTRUCT ps;
             BeginPaint(Handle, wParam, ps);
-            const auto* const ptc = PtcCurrent();
-            SetDCBrushColor(ps.hdc, ptc->crDefBkg);
+            const auto* const ptc = TcCurrent();
+            SetDCBrushColor(ps.hdc, ptc->crBack);
             FillRect(ps.hdc, &ps.rcPaint, (HBRUSH)GetStockObject(DC_BRUSH));
 
             SetBkMode(ps.hdc, TRANSPARENT);
-            SetTextColor(ps.hdc, ptc->crDefText);
+            SetTextColor(ps.hdc, ptc->crText);
 
             const auto hOld = SelectObject(ps.hdc, m_hFont);
             int x{ 3 + m_cxEdit };
@@ -72,10 +72,10 @@ public:
 
         case WM_CTLCOLOREDIT:
         {
-            const auto* const ptc = PtcCurrent();
-            SetTextColor((HDC)wParam, ptc->crDefText);
+            const auto* const ptc = TcCurrent();
+            SetTextColor((HDC)wParam, ptc->crText);
             SetBkMode((HDC)wParam, TRANSPARENT);
-            SetDCBrushColor((HDC)wParam, ptc->crDefBkg);
+            SetDCBrushColor((HDC)wParam, ptc->crBack);
             return (LRESULT)GetStockObject(DC_BRUSH);
         }
         break;

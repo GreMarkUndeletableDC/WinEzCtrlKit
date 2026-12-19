@@ -507,7 +507,7 @@ HRESULT UxfMenuInitialize(CWindow* pWnd) noexcept
                 --rcLine.top;
 
                 const auto hDC = GetWindowDC(hWnd);
-                SetDCBrushColor(hDC, PtcCurrent()->crDefBtnFace);
+                SetDCBrushColor(hDC, TcCurrent()->crButtonFace);
                 FillRect(hDC, &rcLine, GetStockBrush(DC_BRUSH));
                 ReleaseDC(hWnd, hDC);
                 Ctx.Processed();
@@ -677,7 +677,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
         case BP_RADIOBUTTON:
             if (iPropId == TMT_TEXTCOLOR)
             {
-                cr = ptc->crDefText;
+                cr = ptc->crText;
                 return S_OK;
             }
             break;
@@ -697,14 +697,14 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
     case ThemeType::Tab:
         if (iPropId == TMT_TEXTCOLOR)
         {
-            cr = ptc->crDefText;
+            cr = ptc->crText;
             return S_OK;
         }
         break;
     case ThemeType::ToolBar:
         if (iStateId != TS_DISABLED)
         {
-            cr = ptc->crDefText;
+            cr = ptc->crText;
             return S_OK;
         }
         break;
@@ -720,7 +720,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
         {
             if (iPropId == TMT_TEXTCOLOR)
             {
-                cr = ptc->crDefText;
+                cr = ptc->crText;
                 return S_OK;
             }
         }
@@ -737,7 +737,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
         case AW_TITLEBAR:
             if (iPropId == TMT_TEXTCOLOR)
             {
-                cr = ptc->crDefText;
+                cr = ptc->crText;
                 return S_OK;
             }
             break;
@@ -750,7 +750,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
             }
             else if (iPropId == TMT_FILLCOLOR)
             {
-                cr = ptc->crDefBkg;
+                cr = ptc->crBack;
                 return S_OK;
             }
         }
@@ -758,12 +758,12 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
         case AW_CONTENTAREA:
             if (iPropId == TMT_TEXTCOLOR)
             {
-                cr = ptc->crDefText;
+                cr = ptc->crText;
                 return S_OK;
             }
             else if (iPropId == TMT_FILLCOLOR)
             {
-                cr = ptc->crDefBkg;
+                cr = ptc->crBack;
                 return S_OK;
             }
             break;
@@ -780,7 +780,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
                 cr = 0x3f3f3f;
                 break;
             default:
-                cr = ptc->crDefText;
+                cr = ptc->crText;
                 break;
             }
         }
@@ -813,7 +813,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
             case TMT_TEXTCOLOR:
             case TMT_BODYTEXTCOLOR:
             case TMT_HEADING2TEXTCOLOR:
-                cr = ptc->crDefText;
+                cr = ptc->crText;
                 return S_OK;
             }
         }
@@ -843,7 +843,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
         case TEXT_LABEL:
             if (iPropId == TMT_TEXTCOLOR)
             {
-                cr = ptc->crDefText;
+                cr = ptc->crText;
                 return S_OK;
             }
             break;
@@ -865,7 +865,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
         case CPANEL_SMALLCOMMANDAREA:
             if (iPropId == TMT_FILLCOLOR)
             {
-                cr = ptc->crDefBkg;
+                cr = ptc->crBack;
                 return S_OK;
             }
             break;
@@ -875,7 +875,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
         case CPANEL_MESSAGETEXT:
             if (iPropId == TMT_TEXTCOLOR)
             {
-                cr = ptc->crDefText;
+                cr = ptc->crText;
                 return S_OK;
             }
             break;
@@ -910,7 +910,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
                 case 0:
                 case MCGC_HASSTATE:
                 case MCGC_SELECTED:
-                    cr = ptc->crDefText;
+                    cr = ptc->crText;
                     return S_OK;
                 default:
                     s_pfnGetThemeColor(hTheme, iPartId, iStateId, iPropId, &cr);
@@ -923,7 +923,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
                 {
                 case 0:
                 case MCGCU_SELECTED:
-                    cr = ptc->crDefText;
+                    cr = ptc->crText;
                     return S_OK;
                 case MCGC_HASSTATE:
                     cr = ptc->crGray1;
@@ -939,7 +939,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
     case ThemeType::StatusBar:
         if (iPropId == TMT_TEXTCOLOR)
         {
-            cr = ptc->crDefText;
+            cr = ptc->crText;
             return S_OK;
         }
         break;
@@ -955,7 +955,7 @@ static HRESULT UxfpGetThemeColor(const THEME_INFO& ti, const ThreadContext* ptc,
                 case MBI_NORMAL:
                 case MBI_HOT:
                 case MBI_PUSHED:
-                    cr = ptc->crDefText;
+                    cr = ptc->crText;
                     return S_OK;
                 case MBI_DISABLED:
                 case MBI_DISABLEDHOT:
@@ -1096,7 +1096,7 @@ static HRESULT UxfpDrawThemeBackground(const THEME_INFO& ti, const ThreadContext
     {
         if (iPartId == 0 && iStateId == 0)// 指示正在填充整个控件的背景
         {
-            SetDCBrushColor(hDC, ptc->crDefBkg);
+            SetDCBrushColor(hDC, ptc->crBack);
             if (pOptions && pOptions->dwFlags & DTBG_CLIPRECT)
             {
                 const auto sdc = SaveDcClip(hDC);
@@ -1119,7 +1119,7 @@ static HRESULT UxfpDrawThemeBackground(const THEME_INFO& ti, const ThreadContext
             {
             case TS_NORMAL:
             {
-                SetDCBrushColor(hDC, ptc->crDefBkg);
+                SetDCBrushColor(hDC, ptc->crBack);
                 if (pOptions && (pOptions->dwFlags & DTBG_CLIPRECT))
                     FillRect(hDC, &pOptions->rcClip, GetStockBrush(DC_BRUSH));
                 else
@@ -1152,7 +1152,7 @@ static HRESULT UxfpDrawThemeBackground(const THEME_INFO& ti, const ThreadContext
         case AW_HEADERAREA:
         case AW_CONTENTAREA:
         {
-            SetDCBrushColor(hDC, ptc->crDefBkg);
+            SetDCBrushColor(hDC, ptc->crBack);
             if (pOptions && pOptions->dwFlags & DTBG_CLIPRECT)
                 FillRect(hDC, &pOptions->rcClip, GetStockBrush(DC_BRUSH));
             else
@@ -1161,7 +1161,7 @@ static HRESULT UxfpDrawThemeBackground(const THEME_INFO& ti, const ThreadContext
         return S_OK;
         case AW_COMMANDAREA:
         {
-            SetDCBrushColor(hDC, ptc->crDefBtnFace);
+            SetDCBrushColor(hDC, ptc->crButtonFace);
             if (pOptions && pOptions->dwFlags & DTBG_CLIPRECT)
                 FillRect(hDC, &pOptions->rcClip, GetStockBrush(DC_BRUSH));
             else
@@ -1208,7 +1208,7 @@ static HRESULT UxfpDrawThemeBackground(const THEME_INFO& ti, const ThreadContext
                 if (FAILED(s_pfnDrawThemeBackgroundEx(hTheme, hDC,
                     iPartId, iStateId, prc, pOptions)))
                 {
-                    SetDCBrushColor(hDC, ptc->crDefBkg);
+                    SetDCBrushColor(hDC, ptc->crBack);
                     if (pOptions && pOptions->dwFlags & DTBG_CLIPRECT)
                         FillRect(hDC, &pOptions->rcClip, GetStockBrush(DC_BRUSH));
                     else
@@ -1242,7 +1242,7 @@ static HRESULT UxfpDrawThemeBackground(const THEME_INFO& ti, const ThreadContext
         switch (iPartId)
         {
         case CPANEL_CONTENTPANE:
-            SetDCBrushColor(hDC, ptc->crDefBkg);
+            SetDCBrushColor(hDC, ptc->crBack);
             if (pOptions && pOptions->dwFlags & DTBG_CLIPRECT)
                 FillRect(hDC, &pOptions->rcClip, GetStockBrush(DC_BRUSH));
             else
@@ -1258,7 +1258,7 @@ static HRESULT UxfpDrawThemeBackground(const THEME_INFO& ti, const ThreadContext
         {
         case MC_BACKGROUND:
         case MC_GRIDBACKGROUND:
-            SetDCBrushColor(hDC, ptc->crDefBkg);
+            SetDCBrushColor(hDC, ptc->crBack);
             if (pOptions && pOptions->dwFlags & DTBG_CLIPRECT)
                 FillRect(hDC, &pOptions->rcClip, GetStockBrush(DC_BRUSH));
             else
@@ -1284,14 +1284,14 @@ static HRESULT UxfpDrawThemeBackground(const THEME_INFO& ti, const ThreadContext
         switch (iPartId)
         {
         case MENU_BARBACKGROUND:
-            SetDCBrushColor(hDC, ptc->crDefBkg);
+            SetDCBrushColor(hDC, ptc->crBack);
             if (pOptions && (pOptions->dwFlags & DTBG_CLIPRECT))
                 FillRect(hDC, &pOptions->rcClip, GetStockBrush(DC_BRUSH));
             else
                 FillRect(hDC, prc, GetStockBrush(DC_BRUSH));
             return S_OK;
         case MENU_BARITEM:
-            SetDCBrushColor(hDC, ptc->crDefBtnFace);
+            SetDCBrushColor(hDC, ptc->crButtonFace);
             if (pOptions && (pOptions->dwFlags & DTBG_CLIPRECT))
                 FillRect(hDC, &pOptions->rcClip, GetStockBrush(DC_BRUSH));
             else
@@ -1323,7 +1323,7 @@ static HRESULT WINAPI NewDrawThemeParentBackground(HWND hWnd, HDC hDC, const REC
     {
         if (!ShouldAppsUseDarkMode())
             return hr;
-        const auto* const ptc = PtcCurrent();
+        const auto* const ptc = TcCurrent();
         if (!ptc)
             return hr;
         RECT rc;
@@ -1332,7 +1332,7 @@ static HRESULT WINAPI NewDrawThemeParentBackground(HWND hWnd, HDC hDC, const REC
             GetClipBox(hDC, &rc);
             prc = &rc;
         }
-        SetDCBrushColor(hDC, ptc->crDefBkg);
+        SetDCBrushColor(hDC, ptc->crBack);
         FillRect(hDC, prc, GetStockBrush(DC_BRUSH));
     }
     return S_OK;
@@ -1349,7 +1349,7 @@ static HTHEME WINAPI NewOpenNcThemeData(HWND hWnd, PCWSTR pszClassList)
 
 static HTHEME WINAPI NewOpenThemeData(HWND hWnd, PCWSTR pszClassList)
 {
-    const auto* const ptc = PtcCurrent();
+    const auto* const ptc = TcCurrent();
     if (!ptc || !ptc->bEnableDarkModeHook)
         return s_pfnOpenThemeData(hWnd, pszClassList);
     if (ShouldAppsUseDarkMode())
@@ -1361,7 +1361,7 @@ static HTHEME WINAPI NewOpenThemeData(HWND hWnd, PCWSTR pszClassList)
 
 static HTHEME WINAPI NewOpenThemeDataForDpi(HWND hWnd, PCWSTR pszClassList, UINT uDpi)
 {
-    const auto* const ptc = PtcCurrent();
+    const auto* const ptc = TcCurrent();
     if (!ptc || !ptc->bEnableDarkModeHook)
         return s_pfnOpenThemeData(hWnd, pszClassList);
     if (ShouldAppsUseDarkMode())
@@ -1378,7 +1378,7 @@ static HRESULT WINAPI NewDrawThemeText(HTHEME hTheme, HDC hDC, int iPartId, int 
     {
         COLORREF cr;
         s_LkThemeMap.EnterRead();
-        const auto b = SUCCEEDED(UxfpGetThemeColor(UxfpGetThemeInformation(hTheme), PtcCurrent(),
+        const auto b = SUCCEEDED(UxfpGetThemeColor(UxfpGetThemeInformation(hTheme), TcCurrent(),
             hTheme, iPartId, iStateId, TMT_TEXTCOLOR, cr));
         s_LkThemeMap.LeaveRead();
         if (b)
@@ -1407,7 +1407,7 @@ static HRESULT WINAPI NewDrawThemeTextEx(HTHEME hTheme, HDC hDC, int iPartId, in
         {
             CSrwReadGuard _{ s_LkThemeMap };
             if (SUCCEEDED(UxfpGetThemeColor(UxfpGetThemeInformation(hTheme),
-                PtcCurrent(), hTheme, iPartId, iStateId,
+                TcCurrent(), hTheme, iPartId, iStateId,
                 (pOptions && (pOptions->dwFlags & DTT_COLORPROP)) ?
                 pOptions->iColorPropId : TMT_TEXTCOLOR, NewOpt.crText)))
             {
@@ -1438,7 +1438,7 @@ static HRESULT WINAPI NewDrawThemeBackgroundEx(HTHEME hTheme, HDC hDC, int iPart
     if (ShouldAppsUseDarkMode())
     {
         CSrwReadGuard _{ s_LkThemeMap };
-        if (SUCCEEDED(UxfpDrawThemeBackground(UxfpGetThemeInformation(hTheme), PtcCurrent(),
+        if (SUCCEEDED(UxfpDrawThemeBackground(UxfpGetThemeInformation(hTheme), TcCurrent(),
             hTheme, hDC, iPartId, iStateId, pRect, pOptions)))
             return S_OK;
     }
@@ -1460,7 +1460,7 @@ static HRESULT WINAPI NewDrawThemeBackground(HTHEME hTheme, HDC hDC, int iPartId
         else
             Options.dwFlags = 0;
         CSrwReadGuard _{ s_LkThemeMap };
-        if (SUCCEEDED(UxfpDrawThemeBackground(UxfpGetThemeInformation(hTheme), PtcCurrent(),
+        if (SUCCEEDED(UxfpDrawThemeBackground(UxfpGetThemeInformation(hTheme), TcCurrent(),
             hTheme, hDC, iPartId, iStateId, pRect, &Options)))
             return S_OK;
     }
@@ -1473,7 +1473,7 @@ static HRESULT WINAPI NewGetThemeColor(HTHEME hTheme, int iPartId, int iStateId,
     if (ShouldAppsUseDarkMode())
     {
         CSrwReadGuard _{ s_LkThemeMap };
-        if (SUCCEEDED(UxfpGetThemeColor(UxfpGetThemeInformation(hTheme), PtcCurrent(),
+        if (SUCCEEDED(UxfpGetThemeColor(UxfpGetThemeInformation(hTheme), TcCurrent(),
             hTheme, iPartId, iStateId, iPropId, *pColor)))
             return S_OK;
     }
@@ -1516,12 +1516,14 @@ static HRESULT WINAPI NewGetThemePartSize(HTHEME hTheme, HDC hDC, int iPartId, i
 
 static int WINAPI NewSoftModalMessageBox(void* p)
 {
-    const auto ptc = PtcCurrent();
+    const auto ptc = TcCurrent();
     if (!ptc)
         return s_pfnSoftModalMessageBox(p);
     CMessageBoxHook Mb{};
-    BeginCbtHook(&Mb);
-    return s_pfnSoftModalMessageBox(p);
+    TcPreCreateWindow(&Mb);
+    const auto r = s_pfnSoftModalMessageBox(p);
+    TcPostCreateWindow();
+    return r;
 }
 #endif// !ECK_OPT_NO_DARKMODE
 #pragma endregion UxFixer
@@ -1584,6 +1586,8 @@ Result Initialize(
 #endif// ECK_OPT_DYN_NF
     g_pfnRtlGetNtSystemRoot = (FRtlGetNtSystemRoot)GetProcAddress(
         GetModuleHandleW(L"ntdll.dll"), "RtlGetNtSystemRoot");
+    g_hModCommonControl = GetModuleHandleW(L"comctl32.dll");
+
     g_dwTlsSlot = TlsAlloc();
 
     // -- 运行目录
@@ -1591,7 +1595,7 @@ Result Initialize(
     g_rsRunningDir.PazRemoveFileName();
     // --
     if (!(pip->uFlags & EIF_NO_UI_THREAD))
-        ThreadInitialize();
+        TcInitialize();
     // -- 注册窗口类
     WNDCLASSW wc{};
     wc.style = CS_STDWND;
@@ -1885,359 +1889,29 @@ void Uninitialize() noexcept
 #pragma endregion Initialize
 
 #pragma region Thread
-DWORD GetThreadContextTlsSlot() noexcept { return g_dwTlsSlot; }
+DWORD TcTlsSlot() noexcept { return g_dwTlsSlot; }
 
-void ThreadInitialize() noexcept
+LRESULT CALLBACK Detail::HookCbtCreateWindow(int iCode, WPARAM wParam, LPARAM lParam) noexcept
 {
-    if ((size_t)g_hModCommonControl == SIZE_MAX)
-        g_hModCommonControl = GetModuleHandleW(L"comctl32.dll");
-    EckAssert(!TlsGetValue(GetThreadContextTlsSlot()));
-    const auto p = new ThreadContext{};
-    TlsSetValue(GetThreadContextTlsSlot(), p);
-    p->UpdateDefaultColor();
-#if ECK_OPT_NO_DARKMODE
-    p->bEnableDarkModeHook = false;
-#else
-    p->hhkCbtDarkMode = SetWindowsHookExW(WH_CBT, [](int iCode, WPARAM wParam, LPARAM lParam)->LRESULT
-        {
-            constexpr static PCWSTR ThemeControl[]// 需要被设置主题的通用控件
-            {
-                WC_HEADERW,
-                WC_LISTVIEWW,
-                WC_BUTTONW,
-                TOOLBARCLASSNAMEW,
-                TOOLTIPS_CLASSW,
-                WC_TREEVIEWW,
-                UPDOWN_CLASSW,
-                WC_SCROLLBARW,
-            };
-
-            constexpr int MaxClsBuf = (int)std::max(
-                {
-                    ARRAYSIZE(WC_HEADERW),
-                    ARRAYSIZE(WC_LISTVIEWW),
-                    ARRAYSIZE(WC_BUTTONW),
-                    ARRAYSIZE(TOOLBARCLASSNAMEW),
-                    ARRAYSIZE(TOOLTIPS_CLASSW),
-                    ARRAYSIZE(WC_TREEVIEWW),
-                    ARRAYSIZE(UPDOWN_CLASSW),
-                    ARRAYSIZE(WC_SCROLLBARW),
-                }) + 1;
-
-            const auto* const ptc = PtcCurrent();
-            if (iCode == HCBT_CREATEWND && ptc->bEnableDarkModeHook)
-            {
-                const auto pccw = (CBT_CREATEWNDW*)lParam;
-                const auto hWnd = (HWND)wParam;
-                AllowDarkModeForWindow(hWnd, true);
-
-                const auto lResult = CallNextHookEx(ptc->hhkCbtDarkMode, iCode, wParam, lParam);
-                if (IsWindow(hWnd))
-                {
-                    const bool bPszIsId = IS_INTRESOURCE(pccw->lpcs->lpszClass);
-                    WCHAR szCls[MaxClsBuf];
-                    if (bPszIsId)
-                        GetClassNameW(hWnd, szCls, MaxClsBuf);
-
-                    const auto itEnd = ThemeControl + ARRAYSIZE(ThemeControl);
-                    const auto it = std::find_if(ThemeControl, itEnd,
-                        [szCls, bPszIsId, pccw](PCWSTR psz)
-                        {
-                            if (bPszIsId)
-                                return _wcsicmp(szCls, psz) == 0;
-                            else
-                                return _wcsicmp(pccw->lpcs->lpszClass, psz) == 0;
-                        });
-
-                    if (it != itEnd)
-                    {
-                        if (it == ThemeControl + 0/*Header*/ ||
-                            it == ThemeControl + 1/*ListView*/)
-                            SetWindowTheme(hWnd, L"ItemsView", nullptr);
-                        else
-                            SetWindowTheme(hWnd, L"Explorer", nullptr);
-                    }
-                }
-                return lResult;
-            }
-
-            return CallNextHookEx(ptc->hhkCbtDarkMode, iCode, wParam, lParam);
-        }, nullptr, NtCurrentThreadId32());
-#endif // ECK_OPT_NO_DARKMODE
-
-    p->hhkMsgFilter = SetWindowsHookExW(WH_MSGFILTER, [](int iCode, WPARAM wParam, LPARAM lParam)->LRESULT
-        {
-            const auto ptc = PtcCurrent();
-            ptc->DoCallback();
-            return CallNextHookEx(ptc->hhkMsgFilter, iCode, wParam, lParam);
-        }, nullptr, NtCurrentThreadId32());
-}
-
-void ThreadUninitialize() noexcept
-{
-    EckAssert(TlsGetValue(GetThreadContextTlsSlot()));
-    const auto p = (ThreadContext*)TlsGetValue(GetThreadContextTlsSlot());
-#ifdef _DEBUG
-    if (!p->hmWnd.empty())
+    const auto ptc = TcCurrent();
+    if (iCode == HCBT_CREATEWND)
     {
-        EckDbgPrintWithLocation(L"** WARNING ** 反初始化线程上下文时发现窗口映射表不为空");
-        EckDbgBreak();
+        const auto hWnd = (HWND)wParam;
+        const auto pcw = (CBT_CREATEWNDW*)lParam;
+        ptc->pCurrWnd->OnCbtCreateWindow(hWnd, pcw);
+        ptc->WmAdd(hWnd, ptc->pCurrWnd, !(pcw->lpcs->style & WS_CHILD));
+        if (ptc->pfnWndCreatingProc)
+            ptc->pfnWndCreatingProc(hWnd, pcw, ptc);
+        TcPostCreateWindow();
     }
-#endif // _DEBUG
-    UnhookWindowsHookEx(p->hhkCbtCreate);
-    UnhookWindowsHookEx(p->hhkCbtDarkMode);
-    UnhookWindowsHookEx(p->hhkMsgFilter);
-    if (p->hGhost)
-        DestroyWindow(p->hGhost);
-    delete p;
-    TlsSetValue(GetThreadContextTlsSlot(), nullptr);
-}
-
-Detail::QueuedCallbackQueue::QueuedCallbackQueue() noexcept
-{
-    RtlInitializeSRWLock(&Lk);
-    dwTid = NtCurrentThreadId32();
-}
-void Detail::QueuedCallbackQueue::EnQueueCoroutine(void* pCoroutine,
-    UINT nPriority, bool bWakeUiThread, ULONGLONG Tag, bool bClearExistingTag) noexcept
-{
-    EckAssert(pCoroutine);
-    RtlAcquireSRWLockExclusive(&Lk);
-    if (bClearExistingTag && !q.empty())
-    {
-        for (size_t i{ q.size() - 1 }; i; --i)
-        {
-            if (q[i].Tag == Tag)
-                q.erase(q.begin() + i);
-        }
-    }
-    q.emplace_back(nPriority, pCoroutine, Tag);
-    std::push_heap(q.begin(), q.end());
-    RtlReleaseSRWLockExclusive(&Lk);
-    if (bWakeUiThread)
-        PostThreadMessageW(dwTid, WM_NULL, 0, 0);
-}
-void Detail::QueuedCallbackQueue::UnlockedDeQueue() noexcept
-{
-    if (!q.empty())
-    {
-        std::pop_heap(q.begin(), q.end());
-        q.pop_back();
-    }
-}
-
-
-void ThreadContext::WmAdd(HWND hWnd, CWindow* pWnd, bool bTopLevel) noexcept
-{
-    EckAssert(IsWindow(hWnd) && pWnd);
-    hmWnd.insert(std::make_pair(hWnd,
-        WINDOW{
-            .pWnd = pWnd,
-            .bTopLevel = (bool)bTopLevel
-        }));
-}
-void ThreadContext::WmRemove(HWND hWnd) noexcept
-{
-    const auto it = hmWnd.find(hWnd);
-    if (it != hmWnd.end())
-        hmWnd.erase(it);
-#ifdef _DEBUG
-    else
-    {
-        EckDbgPrintFormat(L"** WARNING ** 从窗口映射中移除%p时失败。", hWnd);
-        EckDbgBreak();
-    }
-#endif
-}
-CWindow* ThreadContext::WmAt(HWND hWnd) const noexcept
-{
-    const auto it = hmWnd.find(hWnd);
-    if (it != hmWnd.end())
-        return it->second.pWnd;
-    else
-        return nullptr;
-}
-
-ThreadContext::WINDOW* ThreadContext::WmAtInternal(HWND hWnd) noexcept
-{
-    const auto it = hmWnd.find(hWnd);
-    if (it != hmWnd.end())
-        return &it->second;
-    else
-        return nullptr;
-}
-
-void ThreadContext::WmSetBubbleFlags(HWND hWnd, BYTE uFlags) noexcept
-{
-    const auto it = hmWnd.find(hWnd);
-    if (it != hmWnd.end())
-        it->second.uBubbleFlags = uFlags;
-}
-
-void ThreadContext::TwmMarkTopLevel(HWND hWnd, bool bTopLevel) noexcept
-{
-    const auto it = hmWnd.find(hWnd);
-    if (it != hmWnd.end())
-        it->second.bTopLevel = bTopLevel;
-}
-
-ThreadContext::WINDOW ThreadContext::TwmAt(HWND hWnd) noexcept
-{
-    const auto it = hmWnd.find(hWnd);
-    if (it != hmWnd.end())
-        return it->second;
-    else
-        return {};
-}
-
-void ThreadContext::TwmEnableNcDarkMode(bool bDark) noexcept
-{
-#if !ECK_OPT_NO_DARKMODE
-    for (const auto& e : hmWnd)
-    {
-        if (e.second.bTopLevel)
-            EnableWindowNcDarkMode(e.first, bDark);
-    }
-#endif // !ECK_OPT_NO_DARKMODE
-}
-void ThreadContext::TwmBroadcastThemeChanged() noexcept
-{
-#if !ECK_OPT_NO_DARKMODE
-    for (const auto& [hWnd, Wnd] : hmWnd)
-    {
-        if (!Wnd.bTopLevel)
-            continue;
-        // WM_THEMECHANGED
-        // wParam
-        // 改变的部分，分为高低WORD两个代码，-1表示所有，0似乎是无效值。
-        // DUser借助此进行主题句柄缓存，见
-        // comctl32!DirectUI::ThemeHandleCache::FlushHandles，
-        // 伪代码：
-        // static WPARAM s_wParam{};
-        // if (wParam == -1 || wParam == s_wParam) {
-        //  s_wParam = wParam;
-        //  无效化缓存();
-        // }
-        // 
-        // lParam - 一组位标志
-        if (GetWindowLongPtrW(hWnd, GWL_STYLE) & WS_VISIBLE)
-        {
-            SendMessageW(hWnd, WM_SETREDRAW, false, 0);
-            SendMessageW(hWnd, WM_THEMECHANGED, WPARAM(-1), 0);
-            BroadcastChildrenMessage(hWnd, WM_THEMECHANGED, WPARAM(-1), 0);
-            SendMessageW(hWnd, WM_SETREDRAW, true, 0);
-            RedrawWindow(hWnd, nullptr, nullptr,
-                RDW_ERASE | RDW_FRAME | RDW_INVALIDATE | RDW_ALLCHILDREN);
-        }
-        else
-        {
-            SendMessageW(hWnd, WM_THEMECHANGED, WPARAM(-1), 0);
-            BroadcastChildrenMessage(hWnd, WM_THEMECHANGED, WPARAM(-1), 0);
-        }
-    }
-#endif // !ECK_OPT_NO_DARKMODE
-}
-
-void ThreadContext::UpdateDefaultColor() noexcept
-{
-    bAppDarkMode = GetItemsViewForeBackColor(crDefText, crDefBkg);
-    crDefBtnFace = (bAppDarkMode ? 0x303030 : GetSysColor(COLOR_BTNFACE));
-    crBlue1 = (bAppDarkMode ? RGB(0, 168, 255) : RGB(0, 51, 153));
-    crGray1 = (bAppDarkMode ? RGB(180, 180, 180) : GetSysColor(COLOR_GRAYTEXT));
-    crTip1 = (bAppDarkMode ? RGB(131, 162, 198) : RGB(97, 116, 139));
-    HIGHCONTRASTW hc{ sizeof(hc) };
-    if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, false) &&
-        (hc.dwFlags & HCF_HIGHCONTRASTON))
-        crHiLightText = GetSysColor(COLOR_HIGHLIGHTTEXT);
-    else
-        crHiLightText = crDefText;
-}
-void ThreadContext::DoCallback() noexcept
-{
-    if (bEnterCallback)
-        return;
-    RtlAcquireSRWLockExclusive(&Callback.Lk);
-    EckLoop()
-    {
-        if (Callback.q.empty())
-            break;
-        const auto Top{ std::move(Callback.q.front()) };
-        Callback.UnlockedDeQueue();
-        RtlReleaseSRWLockExclusive(&Callback.Lk);
-        bEnterCallback = true;
-        if (Top.Callback.index() == 0)
-            std::get<0>(Top.Callback)();
-        else
-            std::coroutine_handle<>::from_address(std::get<1>(Top.Callback)).resume();
-        bEnterCallback = false;
-        RtlAcquireSRWLockExclusive(&Callback.Lk);
-    }
-    RtlReleaseSRWLockExclusive(&Callback.Lk);
-}
-
-HWND ThreadContext::CreateGhostWindow(bool bMsgOnly) noexcept
-{
-    if (hGhost)
-        return hGhost;
-    hGhost = CreateWindowExW(
-        0, WCN_DUMMY, nullptr, WS_POPUP,
-        -32000, -32000, 0, 0,
-        bMsgOnly ? HWND_MESSAGE : nullptr,
-        nullptr, g_hInstance, nullptr);
-    return hGhost;
-}
-#pragma endregion Thread
-
-#pragma region Wnd
-HHOOK BeginCbtHook(CWindow* pCurrWnd, FWindowCreating pfnCreatingProc) noexcept
-{
-    EckAssert(pCurrWnd);
-    const auto ptc = PtcCurrent();
-    ptc->pCurrWnd = pCurrWnd;
-    ptc->pfnWndCreatingProc = pfnCreatingProc;
-    EckAssert(!ptc->hhkCbtCreate);
-    ptc->hhkCbtCreate = SetWindowsHookExW(WH_CBT,
-        [](int iCode, WPARAM wParam, LPARAM lParam) -> LRESULT
-        {
-            const auto ptc = PtcCurrent();
-            if (iCode == HCBT_CREATEWND)
-            {
-                const auto pcbtcw = (CBT_CREATEWNDW*)lParam;
-                // 执行CWindow初始化
-                EckAssert(!ptc->pCurrWnd->m_hWnd);
-                ptc->pCurrWnd->m_pfnRealProc =
-                    SetWindowProcedure((HWND)wParam, CWindow::EckWindowProcedure);
-                ptc->pCurrWnd->m_hWnd = (HWND)wParam;
-                // 窗口映射
-                ptc->WmAdd(
-                    (HWND)wParam,
-                    ptc->pCurrWnd,
-                    !(pcbtcw->lpcs->style & WS_CHILD));
-
-                if (ptc->pfnWndCreatingProc)
-                    ptc->pfnWndCreatingProc((HWND)wParam, pcbtcw, ptc);
-                EndCbtHook();
-            }
-            return CallNextHookEx(ptc->hhkCbtCreate, iCode, wParam, lParam);
-        }, nullptr, NtCurrentThreadId32());
-    return ptc->hhkCbtCreate;
-}
-
-bool EndCbtHook() noexcept
-{
-    const auto ptc = PtcCurrent();
-    if (!ptc->hhkCbtCreate)
-        return false;
-    UnhookWindowsHookEx(ptc->hhkCbtCreate);
-    ptc->hhkCbtCreate = nullptr;
-    return true;
+    return CallNextHookEx(ptc->hhkCbtCreate, iCode, wParam, lParam);
 }
 
 bool PreTranslateMessage(const MSG& Msg) noexcept
 {
     HWND hWnd = Msg.hwnd;
     CWindow* pWnd;
-    const auto ptc = PtcCurrent();
+    const auto ptc = TcCurrent();
     ptc->DoCallback();
 
     while (hWnd)
@@ -2249,7 +1923,7 @@ bool PreTranslateMessage(const MSG& Msg) noexcept
     }
     return false;
 }
-#pragma endregion Wnd
+#pragma endregion Thread
 
 #pragma region Dbg
 #ifdef _DEBUG

@@ -9,7 +9,7 @@ void CWindowMain::OnDestory()
 
 LRESULT CWindowMain::OnCreate()
 {
-    eck::PtcCurrent()->UpdateDefaultColor();
+    eck::TcCurrent()->UpdateDefaultColor();
     return 0;
 }
 
@@ -38,10 +38,10 @@ LRESULT CWindowMain::OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept
     }
 
     case WM_SYSCOLORCHANGE:
-        eck::MsgOnSystemColorChangeMainWindow(Handle, wParam, lParam);
+        eck::TcUpdateSystemColor(Handle, wParam, lParam);
         break;
     case WM_SETTINGCHANGE:
-        if (eck::MsgOnSettingChangeMainWindow(Handle, wParam, lParam))
+        if (eck::TcUpdateImmersiveColor(Handle, wParam, lParam))
         {
             Redraw();
         }

@@ -105,9 +105,9 @@ public:
                     HBRUSH hbr;
                     HDC hDC = p->hdc;
 
-                    const auto* const ptc = PtcCurrent();
+                    const auto* const ptc = TcCurrent();
                     const auto crText = (p->uItemState & CDIS_SELECTED) ?
-                        ptc->crHiLightText : ptc->crDefText;
+                        ptc->crHighLightText : ptc->crText;
 
                     if (cr == CLR_DEFAULT)
                         hbr = CreateHatchBrush(HS_BDIAGONAL, crText);

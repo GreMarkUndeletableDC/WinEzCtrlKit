@@ -11,11 +11,11 @@ public:
     ECK_W_ATTACHABLE(CForm);
     ECK_W_CREATE_CLASS_INST(WCN_FORM, g_hInstance);
 private:
-    HBITMAP m_hbmBk{};
+    HBITMAP m_hbmBack{};
     int m_cxImage{},
         m_cyImage{};
 
-    COLORREF m_crBk{ CLR_DEFAULT };
+    COLORREF m_crBack{ CLR_DEFAULT };
 
     int m_cxClient{},
         m_cyClient{};
@@ -26,7 +26,7 @@ private:
     BITBOOL m_bFillWndImage : 1 = false;
     BITBOOL m_bEscClose : 1 = false;
     BITBOOL m_bMoveAnywhere : 1 = false;
-    BITBOOL m_bClrDisableEdit : 1 = false;
+    BITBOOL m_bColorDisableEdit : 1 = false;
 public:
 
     bool PreTranslateMessage(const MSG& Msg) noexcept override
@@ -35,7 +35,9 @@ public:
         {
         case WM_KEYDOWN:
         {
-            if (m_bEscClose && Msg.wParam == VK_ESCAPE && IsWindowEnabled(GetHandle()))
+            if (m_bEscClose &&
+                Msg.wParam == VK_ESCAPE &&
+                IsWindowEnabled(GetHandle()))
             {
                 PostMessageW(WM_CLOSE, 0, 0);
                 return true;
@@ -59,30 +61,16 @@ public:
 
     LRESULT OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept override
     {
+        {
+            bool bHandled;
+            const auto lResult = TcColorControl(
+                bHandled, uMsg, wParam, lParam, m_bColorDisableEdit, m_crBack);
+            if (bHandled)
+                return lResult;
+        }
+
         switch (uMsg)
         {
-        case WM_CTLCOLORSTATIC:
-            if (!m_bClrDisableEdit)
-            {
-                WCHAR szCls[ARRAYSIZE(WC_EDITW) + 1];
-                if (GetClassNameW((HWND)lParam, szCls, ARRAYSIZE(szCls)) &&
-                    _wcsicmp(szCls, WC_EDITW) == 0)
-                    break;
-            }
-            [[fallthrough]];
-        case WM_CTLCOLORBTN:
-        case WM_CTLCOLORDLG:
-        case WM_CTLCOLOREDIT:
-        case WM_CTLCOLORLISTBOX:
-        {
-            const auto* const ptc = PtcCurrent();
-            SetTextColor((HDC)wParam, ptc->crDefText);
-            SetBkColor((HDC)wParam, m_crBk != CLR_DEFAULT ? m_crBk : ptc->crDefBkg);
-            SetDCBrushColor((HDC)wParam, m_crBk != CLR_DEFAULT ? m_crBk : ptc->crDefBkg);
-            return (LRESULT)GetStockBrush(DC_BRUSH);
-        }
-        break;
-
         case WM_SIZE:
             ECK_GET_SIZE_LPARAM(m_cxClient, m_cyClient, lParam);
             return 0;
@@ -92,13 +80,13 @@ public:
         {
             PAINTSTRUCT ps;
             BeginPaint(Handle, wParam, ps);
-            SetDCBrushColor(ps.hdc, m_crBk == CLR_DEFAULT ?
-                PtcCurrent()->crDefBkg : m_crBk);
+            SetDCBrushColor(ps.hdc, m_crBack == CLR_DEFAULT ?
+                TcCurrent()->crBack : m_crBack);
             FillRect(ps.hdc, &ps.rcPaint, GetStockBrush(DC_BRUSH));
-            if (m_hbmBk)
+            if (m_hbmBack)
             {
                 const auto hCDC = CreateCompatibleDC(ps.hdc);
-                SelectObject(hCDC, m_hbmBk);
+                SelectObject(hCDC, m_hbmBack);
                 const RECT rcDst{ 0, 0, m_cxClient, m_cyClient };
                 const RECT rcSrc{ 0, 0, m_cxImage, m_cyImage };
                 DrawBackgroundImage(ps.hdc, hCDC, m_eBkImageMode, rcDst, &rcSrc);
@@ -113,8 +101,8 @@ public:
             const auto hDC = (HDC)wParam;
             RECT rc;
             GetClipBox(hDC, &rc);
-            SetDCBrushColor(hDC, m_crBk == CLR_DEFAULT ?
-                PtcCurrent()->crDefBkg : m_crBk);
+            SetDCBrushColor(hDC, m_crBack == CLR_DEFAULT ?
+                TcCurrent()->crBack : m_crBack);
             FillRect(hDC, &rc, GetStockBrush(DC_BRUSH));
         }
         return true;
@@ -125,13 +113,13 @@ public:
 
     EckInline void SetBackgroundImage(HBITMAP hbmBk) noexcept
     {
-        m_hbmBk = hbmBk;
+        m_hbmBack = hbmBk;
         BITMAP bm;
         GetObjectW(hbmBk, sizeof(bm), &bm);
         m_cxImage = bm.bmWidth;
         m_cyImage = bm.bmHeight;
     }
-    EckInlineNdCe HBITMAP GetBackgroundImage() const noexcept { return m_hbmBk; }
+    EckInlineNdCe HBITMAP GetBackgroundImage() const noexcept { return m_hbmBack; }
 
     EckInlineCe void SetBackgroundMode(ImageMode iMode) noexcept { m_eBkImageMode = iMode; }
     EckInlineNdCe ImageMode GetBackgroundMode() const noexcept { return m_eBkImageMode; }
@@ -157,8 +145,8 @@ public:
     EckInlineCe void SetDragMoveAnywhere(bool b) noexcept { m_bMoveAnywhere = b; }
     EckInlineNdCe bool GetDragMoveAnywhere() const noexcept { return m_bMoveAnywhere; }
 
-    EckInlineCe void SetBackgroundColor(COLORREF crBk) noexcept { m_crBk = crBk; }
-    EckInlineNdCe COLORREF GetBackgroundColor() const noexcept { return m_crBk; }
+    EckInlineCe void SetBackgroundColor(COLORREF crBk) noexcept { m_crBack = crBk; }
+    EckInlineNdCe COLORREF GetBackgroundColor() const noexcept { return m_crBack; }
 
     EckInlineNdCe SIZE GetBackgroundImageSize() const noexcept { return { m_cxImage, m_cyImage }; }
 };

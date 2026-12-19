@@ -28,7 +28,7 @@ private:
     //int m_iScale{ 100 };
     //POINT m_ptViewOrg{};// 当前显示区域的左上角对应原图的位置
 
-    COLORREF m_crBk{ CLR_DEFAULT };
+    COLORREF m_crBack{ CLR_DEFAULT };
 
     ImageMode m_eViewMode{ ImageMode::TopLeft };
 
@@ -47,7 +47,7 @@ public:
         {
             PAINTSTRUCT ps;
             BeginPaint(Handle, &ps);
-            SetDCBrushColor(ps.hdc, m_crBk == CLR_DEFAULT ? PtcCurrent()->crDefBkg : m_crBk);
+            SetDCBrushColor(ps.hdc, m_crBack == CLR_DEFAULT ? TcCurrent()->crBack : m_crBack);
             FillRect(ps.hdc, &ps.rcPaint, GetStockBrush(DC_BRUSH));
 
             if (m_bScalable)// TODO:缩放
@@ -127,7 +127,7 @@ public:
     EckInlineCe void SetViewMode(ImageMode i) noexcept { m_eViewMode = i; }
     EckInlineNdCe ImageMode GetViewMode() const noexcept { return m_eViewMode; }
 
-    EckInlineCe void SetBackgroundColor(COLORREF cr) noexcept { m_crBk = cr; }
-    EckInlineNdCe COLORREF GetBkgColor() const noexcept { return m_crBk; }
+    EckInlineCe void SetBackgroundColor(COLORREF cr) noexcept { m_crBack = cr; }
+    EckInlineNdCe COLORREF GetBkgColor() const noexcept { return m_crBack; }
 };
 ECK_NAMESPACE_END

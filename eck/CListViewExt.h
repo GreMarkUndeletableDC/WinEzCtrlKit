@@ -11,7 +11,7 @@ ECK_DISABLE_ARITHMETIC_OVERFLOW_WARNING
 ECK_NAMESPACE_BEGIN
 struct LVE_COLOR_PACK
 {
-    COLORREF crDefText = CLR_DEFAULT;       // 默认文本颜色
+    COLORREF crText = CLR_DEFAULT;          // 默认文本颜色
     COLORREF crOddLineText = CLR_DEFAULT;   // 奇数行文本颜色
     COLORREF crEvenLineText = CLR_DEFAULT;  // 偶数行文本颜色
     COLORREF crOddLineBk = CLR_DEFAULT;     // 奇数行背景颜色
@@ -30,7 +30,7 @@ struct LVE_COLOR_PACK
 
 constexpr inline LVE_COLOR_PACK LveLightClr1
 {
-    .crDefText = CLR_INVALID,
+    .crText = CLR_INVALID,
     .crOddLineText = CLR_INVALID,
     .crEvenLineText = CLR_INVALID,
     .crOddLineBk = CLR_INVALID,
@@ -41,7 +41,7 @@ constexpr inline LVE_COLOR_PACK LveLightClr1
 };
 constexpr inline LVE_COLOR_PACK LveDarkClr1
 {
-    .crDefText = CLR_INVALID,
+    .crText = CLR_INVALID,
     .crOddLineText = CLR_INVALID,
     .crEvenLineText = CLR_INVALID,
     .crOddLineBk = CLR_INVALID,
@@ -334,7 +334,7 @@ private:
             if (m_crDefText != CLR_DEFAULT)
                 crText = m_crDefText;
             else
-                crText = m_ptc->crDefText;
+                crText = m_ptc->crText;
 
         int iState;
         if (bSelected)// 选中
@@ -792,7 +792,7 @@ private:
     {
         if (m_bAutoDarkMode)
         {
-            SetBackgroundColor(m_ptc->crDefBkg);
+            SetBackgroundColor(m_ptc->crBack);
             if (m_bAutoColorPack)
                 if (ShouldAppsUseDarkMode())
                     LveSetColorPack(LveDarkClr1);
@@ -810,7 +810,7 @@ private:
         }
         else
             m_bEditLabel = false;
-        m_ptc = PtcCurrent();
+        m_ptc = TcCurrent();
         m_cxEdge = DaGetSystemMetrics(SM_CXEDGE, m_iDpi);
         m_DcAlpha.FromWindow(hWnd, 1, 1);
         if (const auto hHeader = GetHeaderControl())
@@ -1101,7 +1101,7 @@ public:
                 int y = rcItem.bottom;
 
                 SetDCPenColor(ps.hdc, m_crGridLineH == CLR_DEFAULT ?
-                    m_ptc->crDefText : m_crGridLineH);
+                    m_ptc->crText : m_crGridLineH);
                 const auto hOld = SelectObject(ps.hdc, GetStockObject(DC_PEN));
                 for (; y <= ps.rcPaint.bottom; y += cyItem)
                 {
@@ -1117,7 +1117,7 @@ public:
             {
                 const int oxHeader = -ScbGetPosition(SB_HORZ);
                 SetDCPenColor(ps.hdc, m_crGridLineV == CLR_DEFAULT ?
-                    m_ptc->crDefText : m_crGridLineV);
+                    m_ptc->crText : m_crGridLineV);
                 const auto hOld = SelectObject(ps.hdc, GetStockObject(DC_PEN));
                 for (int i = 0; i < cCol - 1; ++i)
                 {
@@ -1475,8 +1475,8 @@ public:
 
     constexpr void LveSetColorPack(const LVE_COLOR_PACK& cp) noexcept
     {
-        if (cp.crDefText != CLR_INVALID)
-            m_crDefText = cp.crDefText;
+        if (cp.crText != CLR_INVALID)
+            m_crDefText = cp.crText;
         if (cp.crHeaderText != CLR_INVALID)
             m_crHeaderText = cp.crHeaderText;
         if (cp.crOddLineText != CLR_INVALID)

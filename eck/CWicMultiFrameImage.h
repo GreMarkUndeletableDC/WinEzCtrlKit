@@ -58,7 +58,7 @@ private:
     std::vector<ITEM> m_vFrame{};
     int m_cRepeat{};
     int m_cx{}, m_cy{};
-    WICColor m_crBkg{};
+    WICColor m_crBack{};
     WICColor m_crTransparent{};
     bool m_bTransparent{};
     Disposal m_eDisposal{};
@@ -217,9 +217,9 @@ public:
         if (FAILED(hr = pMdWriter->SetMetadataByName(L"/logscrdesc/Height", &Var)))
             return hr;
         // 写背景色
-        if (m_crBkg)
+        if (m_crBack)
         {
-            const WICColor crPal[2]{ m_crBkg, m_crBkg };
+            const WICColor crPal[2]{ m_crBack, m_crBack };
             ComPtr<IWICPalette> pPalette;
             g_pWicFactory->CreatePalette(&pPalette);
             pPalette->InitializeCustom((WICColor*)&crPal, 2);
@@ -559,7 +559,7 @@ public:
     EckInlineCe void SetDisposalMethod(Disposal e) noexcept { m_eDisposal = e; }
     EckInlineNdCe Disposal GetDisposalMethod() const noexcept { return m_eDisposal; }
 
-    EckInlineCe void SetBackgroundColor(WICColor cr) noexcept { m_crBkg = cr; }
-    EckInlineNdCe WICColor GetBackgroundColor() const noexcept { return m_crBkg; }
+    EckInlineCe void SetBackgroundColor(WICColor cr) noexcept { m_crBack = cr; }
+    EckInlineNdCe WICColor GetBackgroundColor() const noexcept { return m_crBack; }
 };
 ECK_NAMESPACE_END

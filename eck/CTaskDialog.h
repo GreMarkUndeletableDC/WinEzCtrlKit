@@ -38,10 +38,10 @@ protected:
             return 0;
             case WM_CTLCOLORSTATIC:
             {
-                const auto* const ptc = PtcCurrent();
-                SetTextColor((HDC)wParam, ptc->crDefText);
-                SetBkColor((HDC)wParam, ptc->crDefBkg);
-                SetDCBrushColor((HDC)wParam, ptc->crDefBkg);
+                const auto* const ptc = TcCurrent();
+                SetTextColor((HDC)wParam, ptc->crText);
+                SetBkColor((HDC)wParam, ptc->crBack);
+                SetDCBrushColor((HDC)wParam, ptc->crBack);
             }
             return (LRESULT)GetStockBrush(DC_BRUSH);// 防止展开时出现闪烁的白色部分
             }
@@ -86,11 +86,12 @@ public:
         ptdc->hwndParent = hParent;
 
         int iButton{};
-        BeginCbtHook(this);
+        TcPreCreateWindow(this);
         BOOL bChecked{};
         pCtx->hr = TaskDialogIndirect(ptdc, &iButton,
             &pCtx->iRadioButton, &bChecked);
         pCtx->bChecked = !!bChecked;
+        TcPostCreateWindow();
         return iButton;
     }
 
@@ -102,7 +103,7 @@ public:
         {
             PAINTSTRUCT ps;
             BeginPaint(Handle, &ps);
-            SetDCBrushColor(ps.hdc, PtcCurrent()->crDefBkg);
+            SetDCBrushColor(ps.hdc, TcCurrent()->crBack);
             FillRect(ps.hdc, &ps.rcPaint, GetStockBrush(DC_BRUSH));
             EndPaint(Handle, &ps);
         }

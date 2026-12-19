@@ -20,8 +20,10 @@ public:
         if (!pcc->lpCustColors)
             pcc->lpCustColors = m_crCust;
         pcc->hwndOwner = hParent;
-        BeginCbtHook(this);
-        return ChooseColorW((CHOOSECOLORW*)pData);
+        TcPreCreateWindow(this);
+        const auto r = ChooseColorW((CHOOSECOLORW*)pData);
+        TcPostCreateWindow();
+        return r;
     }
 
     INT_PTR CreateModalDialog(

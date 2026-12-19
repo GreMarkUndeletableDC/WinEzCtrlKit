@@ -228,6 +228,11 @@ public:
     ECK_RTTI(CTreeList, CWindow);
     ECK_W_NONATTACHABLE(CTreeList);
     ECK_W_CREATE_CLASS_INST(WCN_TREELIST, g_hInstance);
+public:
+    static constexpr int DefaultHeaderHeight = 26;
+    static constexpr int DefaultItemHeight = 24;
+    static constexpr int TextMargin = 4;
+    static constexpr int CheckBoxPadding = 2;
 
     enum
     {
@@ -264,7 +269,7 @@ private:
     HFONT m_hFont{};                    // 字体
     CMemoryDC m_DC{};                       // 兼容DC
     COLORREF m_crBranchLine = CLR_DEFAULT;  // 分支线颜色
-    COLORREF m_crBkg = CLR_DEFAULT;     // 背景颜色
+    COLORREF m_crBack = CLR_DEFAULT;     // 背景颜色
     COLORREF m_crText = CLR_DEFAULT;    // 文本颜色
     //--------项目相关
     std::vector<TLNODE*> m_vItem{};     // 项目列表
@@ -342,14 +347,12 @@ private:
     BITBOOL m_bStickyScroll : 1 = false;                // 粘滞滚动
     //--------DPI相关
     int m_iDpi = USER_DEFAULT_SCREEN_DPI;   // DPI
-    ECK_DS_BEGIN(DPIS)
-        ECK_DS_ENTRY(cyHeaderDef, 26)       // 默认表头高度
-        ECK_DS_ENTRY(cyItemDef, 24)         // 默认项目高度
-        ECK_DS_ENTRY(cxTextMargin, 4)       // 文本水平边距
-        ECK_DS_ENTRY(cxCBPadding, 2)        // 复选框水平边距
-        ;
-    ECK_DS_END_VAR(m_Ds);
     //--------
+
+    EckInlineNdCe int DpiSize(int i) const noexcept
+    {
+        return DpiScale(i, m_iDpi);
+    }
 
     /// <summary>
     /// 添加虚拟项目。
@@ -423,10 +426,14 @@ private:
         const int x = m_dxContent;
         const int y = (idx - m_idxTopItem) * m_cyItem + m_cyHeader;
         const auto e = m_vItem[idx];
+        const auto dTextMargin = DpiSize(TextMargin);
 
-        RECT rcItem{ x,y,m_cxItem + x,y + m_cyItem };
-        RECT rc{ x,rcItem.top, m_vCol.front().iRight + x,rcItem.bottom };// left和Right仅用于下面一行的判断，后续将被覆盖
-        const bool bFirstColVisible = (rc.right - rc.left > 0 && (rc.left < rcPaint.right && rc.right > rcPaint.left));
+        RECT rcItem{ x, y, m_cxItem + x, y + m_cyItem };
+        // left和Right仅用于下面一行的判断，后续将被覆盖
+        RECT rc{ x, rcItem.top, m_vCol.front().iRight + x, rcItem.bottom };
+        const bool bFirstColVisible = (
+            rc.right - rc.left > 0 &&
+            (rc.left < rcPaint.right && rc.right > rcPaint.left));
 
         HRGN hRgn{};
 #if ECK_OPT_SUPPORT_CLASSIC_THEME
@@ -609,7 +616,8 @@ private:
         //---------------画检查框
         if (m_bCheckBox || m_b3StateCheckBox)
         {
-            rc.left += m_Ds.cxCBPadding;
+            const auto dCheckBoxPadding = DpiSize(CheckBoxPadding);
+            rc.left += dCheckBoxPadding;
             rc.top = rcItem.top + (m_cyItem - m_sizeCheckBox.cy) / 2;
             rc.right = rc.left + m_sizeCheckBox.cx;
             rc.bottom = rc.top + m_sizeCheckBox.cy;
@@ -641,7 +649,7 @@ private:
 #if ECK_OPT_SUPPORT_CLASSIC_THEME
                 }
 #endif
-            rc.left = rc.right + m_Ds.cxCBPadding;
+            rc.left = rc.right + dCheckBoxPadding;
         }
         //---------------画图片
         if (m_hImgList)
@@ -663,7 +671,7 @@ private:
         else if (m_crText != CLR_DEFAULT)
             crText = m_crText;
         else
-            crText = PtcCurrent()->crDefText;
+            crText = TcCurrent()->crText;
         SetTextColor(hDC, crText);
 
         if (nmcd.crTextBk != CLR_DEFAULT)
@@ -674,7 +682,7 @@ private:
         else
             SetBkMode(hDC, TRANSPARENT);
 
-        SetTextColor(hDC, m_crText == CLR_DEFAULT ? PtcCurrent()->crDefText : m_crText);
+        SetTextColor(hDC, m_crText == CLR_DEFAULT ? TcCurrent()->crText : m_crText);
 
         NMTLGETDISPINFO nm;
         nm.Item.pNode = e;
@@ -683,13 +691,13 @@ private:
         nm.Item.cchText = m_rsTextBuf.Size();
         NmFillHeader(nm, NM_TL_GETDISPINFO);
 
-        rc.left += m_Ds.cxTextMargin;
+        rc.left += dTextMargin;
         rc.top = rcItem.top;
         rc.bottom = rcItem.bottom;
         // 按显示顺序循环
         EckCounter(m_vCol.size(), i)
         {
-            rc.right = m_vCol[i].iRight + x - m_Ds.cxTextMargin;
+            rc.right = m_vCol[i].iRight + x - dTextMargin;
             if (rc.left >= m_cxClient)
                 break;
             if (rc.right - rc.left > 0 && (rc.left < rcPaint.right && rc.right > rcPaint.left))
@@ -702,7 +710,7 @@ private:
                 DrawTextW(hDC, nm.Item.pszText, nm.Item.cchText, &rc,
                     DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
             }
-            rc.left = rc.right + m_Ds.cxTextMargin * 2;
+            rc.left = rc.right + dTextMargin * 2;
 #ifdef _DEBUG
             if (m_bDbgDrawPartRect)
             {
@@ -776,10 +784,10 @@ private:
         const auto lRet = NmFillHeaderAndSend(nm, m_hParent, NM_CUSTOMDRAW);
         if (lRet & CDRF_SKIPDEFAULT)
             return;
-        if (m_crBkg == CLR_DEFAULT)
-            SetDCBrushColor(hDC, PtcCurrent()->crDefBkg);
+        if (m_crBack == CLR_DEFAULT)
+            SetDCBrushColor(hDC, TcCurrent()->crBack);
         else
-            SetDCBrushColor(hDC, m_crBkg);
+            SetDCBrushColor(hDC, m_crBack);
         FillRect(hDC, &rc, GetStockBrush(DC_BRUSH));
         if (lRet & CDRF_NOTIFYPOSTERASE)
         {
@@ -2031,7 +2039,7 @@ public:
             else if (!m_rsWatermark.IsEmpty())
             {
                 const auto crOld = SetTextColor(m_DC.GetDC(), GetSysColor(COLOR_GRAYTEXT));
-                RECT rc{ 0,m_cyHeader + m_Ds.cxTextMargin,m_cxClient,m_cyClient };
+                RECT rc{ 0, m_cyHeader + DpiSize(TextMargin), m_cxClient, m_cyClient };
                 DrawTextW(m_DC.GetDC(), m_rsWatermark.Data(), m_rsWatermark.Size(), &rc,
                     DT_WORDBREAK | DT_EDITCONTROL | DT_NOPREFIX | DT_CENTER);
                 SetTextColor(m_DC.GetDC(), crOld);
@@ -2169,16 +2177,15 @@ public:
         {
             m_hParent = ((CREATESTRUCTW*)lParam)->hwndParent;
             m_iDpi = GetDpi(Handle);
-            UpdateDpiSize(m_Ds, m_iDpi);
-            m_cyHeader = m_Ds.cyHeaderDef;
-            m_cyItem = m_Ds.cyItemDef;
+            m_cyHeader = DpiSize(DefaultHeaderHeight);
+            m_cyItem = DpiSize(DefaultItemHeight);
             m_DC.FromWindow(Handle);
             UpdateDCAttribute();
             m_Header.Create(nullptr,
                 WS_CHILD | WS_VISIBLE | HDS_FULLDRAG | HDS_BUTTONS | HDS_DRAGDROP, 0,
-                0, 0, GetClientWidth(), m_Ds.cyHeaderDef, Handle, IDC_HEADER);
+                0, 0, GetClientWidth(), m_cyHeader, Handle, IDC_HEADER);
             //m_HeaderFixed.Create(NULL, WS_CHILD | WS_VISIBLE | HDS_FULLDRAG | HDS_BUTTONS | HDS_DRAGDROP, 0,
-            //  0, 0, GetClientWidth(), m_Ds.cyHeaderDef, Handle, IDC_HEADERFIXED);
+            //  0, 0, GetClientWidth(), m_cyHeader, Handle, IDC_HEADERFIXED);
             SetExplorerTheme();
             m_hThemeTV = OpenThemeData(Handle, L"TreeView");
             m_hThemeLV = OpenThemeData(nullptr, L"ItemsView::ListView");
@@ -2217,7 +2224,7 @@ public:
             return (LRESULT)m_hFont;
 
         case WM_DPICHANGED_BEFOREPARENT:
-            UpdateDpiSize(m_Ds, m_iDpi = GetDpi(Handle));
+            m_iDpi = GetDpi(Handle);
             [[fallthrough]];
         case WM_THEMECHANGED:
         {
@@ -2455,7 +2462,7 @@ public:
         case TLIP_CHECKBOX:
             EckAssert(m_bCheckBox);
             rc.left = m_dxContent + CalculateCheckBoxIndent(m_vItem[idx]) -
-                m_sizeCheckBox.cx - m_Ds.cxCBPadding;
+                m_sizeCheckBox.cx - DpiSize(CheckBoxPadding);
             rc.top = GetItemY(idx) + (m_cyItem - m_sizeCheckBox.cy) / 2;
             rc.right = rc.left + m_sizeCheckBox.cx;
             rc.bottom = rc.top + m_sizeCheckBox.cy;
@@ -2522,13 +2529,15 @@ public:
     {
         EckAssert(idx >= 0 && idx < (int)m_vItem.size());
         EckAssert(idxSubItemDisplay >= 0 && idxSubItemDisplay < (int)m_vCol.size());
+        const auto dTextMargin = DpiSize(TextMargin);
+
         rc.top = GetItemY(idx);
         rc.bottom = rc.top + m_cyItem;
         if (!idxSubItemDisplay)
-            rc.left = CalculateTotalIndent(m_vItem[idx]) + m_Ds.cxTextMargin;
+            rc.left = CalculateTotalIndent(m_vItem[idx]) + dTextMargin;
         else
-            rc.left = m_vCol[idxSubItemDisplay].iLeft + m_dxContent + m_Ds.cxTextMargin;
-        rc.right = m_vCol[idxSubItemDisplay].iRight + m_dxContent - m_Ds.cxTextMargin;
+            rc.left = m_vCol[idxSubItemDisplay].iLeft + m_dxContent + dTextMargin;
+        rc.right = m_vCol[idxSubItemDisplay].iRight + m_dxContent - dTextMargin;
     }
 
     EckInline int ColumnDisplayToActual(int idxDisplay) const noexcept
@@ -2556,10 +2565,12 @@ public:
         SIZE size;
         GetTextExtentPoint32W(m_DC.GetDC(), pszText, cchText, &size);
         const int cxCol = m_vCol[idxSubItemDisplay].iRight - m_vCol[idxSubItemDisplay].iLeft;
+        const auto dTextMargin = DpiSize(TextMargin);
+
         if (idxSubItemDisplay)
-            return size.cx > cxCol - m_Ds.cxTextMargin * 2;
+            return size.cx > cxCol - dTextMargin * 2;
         else
-            return size.cx > cxCol - CalculateTotalIndent(m_vItem[idx]) - m_Ds.cxTextMargin * 2;
+            return size.cx > cxCol - CalculateTotalIndent(m_vItem[idx]) - dTextMargin * 2;
     }
 
     void GetItemTextRect(int idx, int idxSubItemDisplay, RECT& rc) const noexcept
@@ -2570,10 +2581,11 @@ public:
         GetTextExtentPoint32W(m_DC.GetDC(), pszText, cchText, &size);
         rc.top = GetItemY(idx);
 
+        const auto dTextMargin = DpiSize(TextMargin);
         if (idxSubItemDisplay)
-            rc.left = m_vCol[idxSubItemDisplay].iLeft + m_Ds.cxTextMargin + m_dxContent;
+            rc.left = m_vCol[idxSubItemDisplay].iLeft + dTextMargin + m_dxContent;
         else
-            rc.left = CalculateTotalIndent(m_vItem[idx]) + m_Ds.cxTextMargin + m_dxContent;
+            rc.left = CalculateTotalIndent(m_vItem[idx]) + dTextMargin + m_dxContent;
         rc.right = rc.left + std::min(size.cx, (long)m_vCol[idxSubItemDisplay].iRight);
         rc.top = rc.top + (m_cyItem - size.cy) / 2;
         rc.bottom = rc.top + size.cy;
@@ -3396,7 +3408,7 @@ public:
     EckInlineNdCe int CalculateCheckBoxIndent(const TLNODE* e) const noexcept
     {
         return CalculateExpandButtonIndent(e) +
-            (m_bCheckBox ? (m_sizeCheckBox.cx + m_Ds.cxCBPadding * 2) : 0);
+            (m_bCheckBox ? (m_sizeCheckBox.cx + DpiSize(CheckBoxPadding) * 2) : 0);
     }
 
     /// <summary>
@@ -3417,6 +3429,7 @@ public:
         hdi.mask = HDI_WIDTH;
         hdi.cxy = 0;
 
+        const auto dTextMargin = DpiSize(TextMargin);
         if (idxSubItemDisplay)
         {
             EckCounter(m_vItem.size(), i)
@@ -3428,7 +3441,7 @@ public:
                 if (size.cx > hdi.cxy)
                     hdi.cxy = size.cx;
             }
-            hdi.cxy += (m_Ds.cxTextMargin * 2);
+            hdi.cxy += (dTextMargin * 2);
         }
         else
         {
@@ -3444,7 +3457,7 @@ public:
                 if (m_vItem[i]->iLevel > MaxLevelNode->iLevel)
                     MaxLevelNode = m_vItem[i];
             }
-            hdi.cxy += (CalculateTotalIndent(MaxLevelNode) + m_Ds.cxTextMargin * 2);
+            hdi.cxy += (CalculateTotalIndent(MaxLevelNode) + dTextMargin * 2);
         }
 
         m_Header.SetItem(idxCol, &hdi);
@@ -3454,7 +3467,7 @@ public:
     int GetColumnCount() const { return (int)m_vCol.size(); }
 
     EckInlineCe void SetTextForegroundColor(COLORREF cr) noexcept { m_crText = cr; }
-    EckInlineCe void SetBackgroundColor(COLORREF cr) noexcept { m_crBkg = cr; }
+    EckInlineCe void SetBackgroundColor(COLORREF cr) noexcept { m_crBack = cr; }
 
     EckInline void SetTextBufferSize(int cch) noexcept { m_rsTextBuf.ReSize(cch); }
     EckInlineNdCe int GetTextBufferSize() const noexcept { return m_rsTextBuf.Size(); }

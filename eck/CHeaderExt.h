@@ -9,6 +9,8 @@ class CHeaderExt : public CHeader
 {
 public:
     ECK_RTTI(CHeaderExt, CHeader);
+public:
+    static constexpr int FilterGlyphWidth = 13;
 private:
     struct ITEM
     {
@@ -42,7 +44,7 @@ private:
     BYTE m_byColorAlpha{ 100 };                 // 背景色透明度
     Alignment m_eExtAlignV{ Alignment::Center };// 扩展文本垂直对齐
     COLORREF m_crText{ CLR_DEFAULT };           // 文本颜色
-    COLORREF m_crBk{ CLR_DEFAULT };             // 背景色
+    COLORREF m_crBack{ CLR_DEFAULT };             // 背景色
     COLORREF m_crTextBk{ CLR_DEFAULT };         // 文本背景色
     COLORREF m_crTextSubText{ CLR_DEFAULT };    // [扩展文本]子文本颜色
     COLORREF m_crTextBkSubText{ CLR_DEFAULT };  // [扩展文本]子文本背景色
@@ -78,10 +80,10 @@ private:
     SIZE m_sizeFilter{};
     CStringW m_rsEnterTextHere{};
 
-    ECK_DS_BEGIN(DPIS)
-        ECK_DS_ENTRY(cxFilterGlyph, 13)
-        ;
-    ECK_DS_END_VAR(m_Ds);
+    EckInlineNdCe int DpiSize(int i) const noexcept
+    {
+        return DpiScale(i, m_iDpi);
+    }
 
     void PrepareTextColor(HDC hDC, const ITEM& e) noexcept
     {
@@ -103,7 +105,7 @@ private:
         else if (m_crText != CLR_DEFAULT)
             SetTextColor(hDC, m_crText);
         else
-            SetTextColor(hDC, m_ptc->crDefText);
+            SetTextColor(hDC, m_ptc->crText);
     }
 
     void PrepareTextColorSubText(HDC hDC, const ITEM& e) noexcept
@@ -149,7 +151,7 @@ private:
         else if (m_crTextFilter != CLR_DEFAULT)
             SetTextColor(hDC, m_crTextFilter);
         else
-            SetTextColor(hDC, m_ptc->crDefText);
+            SetTextColor(hDC, m_ptc->crText);
     }
 
     LRESULT OnItemPrePaint(NMCUSTOMDRAW* pnmcd) noexcept
@@ -189,8 +191,8 @@ private:
         COLORREF crBk;
         if (e.crBk != CLR_DEFAULT)
             crBk = e.crBk;
-        else if (m_crBk != CLR_DEFAULT)
-            crBk = m_crBk;
+        else if (m_crBack != CLR_DEFAULT)
+            crBk = m_crBack;
         else
             goto SkipColorBk;
         SetDCBrushColor(m_DcAlpha.GetDC(), crBk);
@@ -406,7 +408,7 @@ private:
         if (m_bFilterBar)
         {
             rc.left = pnmcd->rc.left + m_cxEdge * 3;
-            rc.right = xAvailable - m_Ds.cxFilterGlyph - m_cxBorder * 4;
+            rc.right = xAvailable - DpiSize(FilterGlyphWidth) - m_cxBorder * 4;
             OffsetRect(rc, 0, rc.bottom - rc.top);
             if (m_idxFilterEditing != idx)
             {
@@ -461,7 +463,7 @@ private:
             }
             rc.right = pnmcd->rc.right;
             rc.left = rc.right - ((hdi.fmt & HDF_SPLITBUTTON) ?
-                m_cxSplitBtn : m_Ds.cxFilterGlyph);// 还是对齐吧...
+                m_cxSplitBtn : DpiSize(FilterGlyphWidth));// 还是对齐吧...
             if (m_idxFilterEditing == idx)
             {
                 if (m_idxHotItem == idx)
@@ -529,13 +531,12 @@ private:
     void InternalAttachNew(HWND hWnd) noexcept
     {
         m_iDpi = GetDpi(hWnd);
-        UpdateDpiSize(m_Ds, m_iDpi);
         m_cxEdge = DaGetSystemMetrics(SM_CXEDGE, m_iDpi);
         m_cyMenuCheck = DaGetSystemMetrics(SM_CYMENUCHECK, m_iDpi);
         m_cxBorder = DaGetSystemMetrics(SM_CXBORDER, m_iDpi);
 
         m_DcAlpha.DibFromWindow(hWnd, 1, 1);
-        m_ptc = PtcCurrent();
+        m_ptc = TcCurrent();
         m_hTheme = OpenThemeData(hWnd, L"Header");
         m_hThemeCB = OpenThemeData(hWnd, L"Button");
         UpdateThemeMetrics();
@@ -553,14 +554,14 @@ private:
         m_hTheme = nullptr;
         CloseThemeData(m_hThemeCB);
         m_hThemeCB = nullptr;
-        m_crBk = m_crText = m_crTextBk = CLR_DEFAULT;
+        m_crBack = m_crText = m_crTextBk = CLR_DEFAULT;
         m_hIL = nullptr;
         m_cxIL = m_cyIL = 0;
         m_idxHotItem = m_idxFilterEditing = -1;
         m_bAutoDarkMode = m_bRepairDbClick = m_bShowEmptyMainExtText = true;
         m_bUseExtText = false;
         m_eExtAlignV = Alignment::Center;
-        m_crText = m_crBk = m_crTextBk = m_crTextSubText = m_crTextBkSubText =
+        m_crText = m_crBack = m_crTextBk = m_crTextSubText = m_crTextBkSubText =
             m_crTextFilter = m_crTextBkFilter = CLR_DEFAULT;
         m_hFontMainText = nullptr;
     }
@@ -720,7 +721,6 @@ public:
         case WM_DPICHANGED_BEFOREPARENT:
         {
             m_iDpi = GetDpi(Handle);
-            UpdateDpiSize(m_Ds, m_iDpi);
             m_cxEdge = DaGetSystemMetrics(SM_CXEDGE, m_iDpi);
             m_cyMenuCheck = DaGetSystemMetrics(SM_CYMENUCHECK, m_iDpi);
             m_cxBorder = DaGetSystemMetrics(SM_CXBORDER, m_iDpi);
@@ -830,8 +830,8 @@ public:
                 switch (pnmcd->dwDrawStage)
                 {
                 case CDDS_PREPAINT:
-                    SetDCBrushColor(pnmcd->hdc, m_crBk == CLR_DEFAULT ?
-                        m_ptc->crDefBkg : m_crBk);
+                    SetDCBrushColor(pnmcd->hdc, m_crBack == CLR_DEFAULT ?
+                        m_ptc->crBack : m_crBack);
                     FillRect(pnmcd->hdc, &pnmcd->rc, GetStockBrush(DC_BRUSH));
                     return CDRF_NOTIFYITEMDRAW;
                 case CDDS_ITEMPREPAINT:
@@ -860,8 +860,8 @@ public:
         return CHeader::OnNotifyMessage(hParent, uMsg, wParam, lParam, bProcessed);
     }
 
-    EckInlineCe void HeSetBkColor(COLORREF cr) noexcept { m_crBk = cr; }
-    EckInlineNdCe COLORREF HeGetBkColor() const noexcept { return m_crBk; }
+    EckInlineCe void HeSetBkColor(COLORREF cr) noexcept { m_crBack = cr; }
+    EckInlineNdCe COLORREF HeGetBkColor() const noexcept { return m_crBack; }
 
     EckInlineCe void HeSetTextBkColor(COLORREF cr) noexcept { m_crTextBk = cr; }
     EckInlineNdCe COLORREF HeGetTextBkColor() const noexcept { return m_crTextBk; }

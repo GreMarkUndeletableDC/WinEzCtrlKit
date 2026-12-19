@@ -95,7 +95,7 @@ public:
                     case CDDS_PREPAINT:
                         return CDRF_NOTIFYITEMDRAW;
                     case CDDS_ITEMPREPAINT:
-                        SetTextColor(pnmcd->hdc, PtcCurrent()->crDefText);
+                        SetTextColor(pnmcd->hdc, TcCurrent()->crText);
                         return CDRF_DODEFAULT;
                     }
                 }
@@ -109,10 +109,10 @@ public:
             if (m_bAutoDarkMode)
             {
                 const auto lResult = CWindow::OnMessage(uMsg, wParam, lParam);
-                const auto* const ptc = PtcCurrent();
-                SetTextForegroundColor(ptc->crDefText);
-                SetBackgroundColor(ptc->crDefBkg);
-                SetTextBackgroundColor(ptc->crDefBkg);
+                const auto* const ptc = TcCurrent();
+                SetTextForegroundColor(ptc->crText);
+                SetBackgroundColor(ptc->crBack);
+                SetTextBackgroundColor(ptc->crBack);
                 return lResult;
             }
         }

@@ -46,12 +46,12 @@ public:
         {
             if (!ShouldAppsUseDarkMode())
                 break;
-            const auto* const ptc = PtcCurrent();
+            const auto* const ptc = TcCurrent();
             PAINTSTRUCT ps;
             BeginPaint(Handle, &ps);
-            SetDCBrushColor(ps.hdc, ptc->crDefBkg);
+            SetDCBrushColor(ps.hdc, ptc->crBack);
             FillRect(ps.hdc, &m_rcMainPanel, GetStockBrush(DC_BRUSH));
-            SetDCBrushColor(ps.hdc, ptc->crDefBtnFace);
+            SetDCBrushColor(ps.hdc, ptc->crButtonFace);
             FillRect(ps.hdc, &m_rcCommandEdge, GetStockBrush(DC_BRUSH));
             EndPaint(Handle, &ps);
         }
@@ -79,8 +79,8 @@ public:
         case WM_CTLCOLORBTN:
             if (ShouldAppsUseDarkMode())
             {
-                const auto* const ptc = PtcCurrent();
-                SetDCBrushColor((HDC)wParam, ptc->crDefBtnFace);
+                const auto* const ptc = TcCurrent();
+                SetDCBrushColor((HDC)wParam, ptc->crButtonFace);
                 RECT rc;
                 GetClipBox((HDC)wParam, &rc);
                 FillRect((HDC)wParam, &rc, GetStockBrush(DC_BRUSH));
@@ -90,11 +90,11 @@ public:
         case WM_CTLCOLORSTATIC:
             if (ShouldAppsUseDarkMode())
             {
-                const auto* const ptc = PtcCurrent();
-                SetTextColor((HDC)wParam, ptc->crDefText);
+                const auto* const ptc = TcCurrent();
+                SetTextColor((HDC)wParam, ptc->crText);
                 SetBkMode((HDC)wParam, TRANSPARENT);
-                SetBkColor((HDC)wParam, ptc->crDefBkg);
-                SetDCBrushColor((HDC)wParam, ptc->crDefBkg);
+                SetBkColor((HDC)wParam, ptc->crBack);
+                SetDCBrushColor((HDC)wParam, ptc->crBack);
                 return (LRESULT)GetStockBrush(DC_BRUSH);
             }
             break;

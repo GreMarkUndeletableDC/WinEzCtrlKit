@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "StringUtility.h"
 #include "Utility.h"
 #include "DpiApi.h"
 #include "ComPtr.h"
@@ -6,14 +7,6 @@
 
 #include <vssym32.h>
 #include <ShellScalingApi.h>
-
-#define ECK_DS_BEGIN(StructName)        struct StructName {
-#define ECK_DS_END_VAR(VarName)         } VarName{};
-#define ECK_DS_END()                    };
-#define ECK_DS_ENTRY(Name, Size)        const int o_##Name = Size; int Name = Size;
-#define ECK_DS_ENTRY_DYN(Name, Size)    int o_##Name = Size; int Name = Size;
-#define ECK_DS_ENTRY_F(Name, Size)      const float o_##Name = Size; float Name = Size;
-#define ECK_DS_ENTRY_F_DYN(Name, Size)  float o_##Name = Size; float Name = Size;
 
 #define ECK_HANDLE_WM_MOUSELEAVE(hWnd, wParam, lParam, fn) \
     ((fn)((hWnd)), 0L)
@@ -87,7 +80,10 @@ EckInline HFONT EzFont(
 }
 
 // 函数枚举子窗口并悉数设置字体
-EckInline void ApplyWindowFont(HWND hWnd, HFONT hFont, bool bRedraw = false) noexcept
+EckInline void ApplyWindowFont(
+    HWND hWnd,
+    HFONT hFont,
+    bool bRedraw = false) noexcept
 {
     EnumChildWindows(hWnd, [](HWND hWnd, LPARAM lParam) -> BOOL
         {
@@ -98,8 +94,11 @@ EckInline void ApplyWindowFont(HWND hWnd, HFONT hFont, bool bRedraw = false) noe
         RedrawWindow(hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
 }
 
-EckNfInlineNd HFONT ReCreateFontForDpiChanged(HFONT hFont,
-    int iDpiNew, int iDpiOld, bool bDeletePrevFont = false) noexcept
+EckNfInlineNd HFONT ReCreateFontForDpiChanged(
+    HFONT hFont,
+    int iDpiNew,
+    int iDpiOld,
+    bool bDeletePrevFont = false) noexcept
 {
     LOGFONTW lf;
     GetObjectW(hFont, sizeof(lf), &lf);
@@ -110,7 +109,10 @@ EckNfInlineNd HFONT ReCreateFontForDpiChanged(HFONT hFont,
 }
 
 inline void ReCreateAndApplyFontForDpiChanged(
-    HWND hWnd, _Inout_ HFONT& hFontVar, int iDpiNew, int iDpiOld) noexcept
+    HWND hWnd,
+    _Inout_ HFONT& hFontVar,
+    int iDpiNew,
+    int iDpiOld) noexcept
 {
     auto hFont = ReCreateFontForDpiChanged(hFontVar, iDpiNew, iDpiOld);
     ApplyWindowFont(hWnd, hFont, false);
@@ -120,20 +122,17 @@ inline void ReCreateAndApplyFontForDpiChanged(
 #pragma endregion Font
 
 #pragma region Wrapper
-EckInline DWORD ModifyWindowStyle(HWND hWnd, DWORD dwNew, DWORD dwMask, int idx = GWL_STYLE) noexcept
+EckInline DWORD ModifyWindowStyle(
+    HWND hWnd,
+    DWORD dwNew,
+    DWORD dwMask,
+    int idx = GWL_STYLE) noexcept
 {
     DWORD dwStyle = (DWORD)GetWindowLongPtrW(hWnd, idx);
     dwStyle &= ~dwMask;
     dwStyle |= dwNew;
     SetWindowLongPtrW(hWnd, idx, dwStyle);
     return dwStyle;
-}
-
-// 通过设置图像列表来设置ListView行高，已弃用
-EckInline HIMAGELIST LVSetItemHeight(HWND hLV, int cy) noexcept
-{
-    return (HIMAGELIST)SendMessageW(hLV, LVM_SETIMAGELIST,
-        LVSIL_SMALL, (LPARAM)ImageList_Create(1, (cy), 0, 1, 0));
 }
 
 EckInline BOOL BitBltPs(const PAINTSTRUCT* pps, HDC hdcSrc) noexcept
@@ -164,7 +163,8 @@ EckInline HRESULT EnableWindowMica(HWND hWnd, UINT uType = 2) noexcept
     return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
 }
 #else
-EckInline HRESULT EnableWindowMica(HWND hWnd,
+EckInline HRESULT EnableWindowMica(
+    HWND hWnd,
     DWM_SYSTEMBACKDROP_TYPE uType = DWMSBT_MAINWINDOW) noexcept
 {
     if (g_NtVersion.uBuild >= 22621)
@@ -181,8 +181,10 @@ EckInline WNDPROC GetClassWindowProcedure(HINSTANCE hInstance, PCWSTR pszClass) 
     return wcex.lpfnWndProc;
 }
 
-inline ATOM RegisterWindowClass(PCWSTR pszClass,
-    UINT uStyle = CS_STDWND, HBRUSH hbrBK = nullptr) noexcept
+inline ATOM RegisterWindowClass(
+    _In_z_ PCWSTR pszClass,
+    UINT uStyle = CS_STDWND,
+    _In_opt_ HBRUSH hbrBK = nullptr) noexcept
 {
     WNDCLASSW wc{};
     wc.cbWndExtra = sizeof(void*);
@@ -195,15 +197,16 @@ inline ATOM RegisterWindowClass(PCWSTR pszClass,
     return RegisterClassW(&wc);
 }
 
-EckInline void BroadcastChildrenMessage(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept
+EckInline void BroadcastChildrenMessage(
+    HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept
 {
-    const MSG msg{ nullptr,uMsg,wParam,lParam };
+    const MSG Msg{ nullptr, uMsg, wParam, lParam };
     EnumChildWindows(hWnd, [](HWND hWnd, LPARAM lParam) noexcept -> BOOL
         {
             const auto pMsg = (const MSG*)lParam;
             SendMessageW(hWnd, pMsg->message, pMsg->wParam, pMsg->lParam);
             return true;
-        }, (LPARAM)&msg);
+        }, (LPARAM)&Msg);
 }
 
 EckInline void ScreenToClient(HWND hWnd, _Inout_ RECT* prc) noexcept
@@ -227,8 +230,7 @@ EckInline HDC BeginPaint(HWND hWnd, WPARAM wParam, PAINTSTRUCT& ps) noexcept
         GetClipBox(ps.hdc, &ps.rcPaint);
         return ps.hdc;
     }
-    else
-        return BeginPaint(hWnd, &ps);
+    return BeginPaint(hWnd, &ps);
 }
 EckInline void EndPaint(HWND hWnd, WPARAM wParam, const PAINTSTRUCT& ps) noexcept
 {
@@ -250,10 +252,9 @@ EckInline HRESULT EnableWindowNcDarkMode(HWND hWnd, bool bAllow) noexcept
     }
 }
 
-EckInline bool IsColorSchemeChangeMessage(LPARAM lParam) noexcept
+EckInline bool IsImmersiveColorChangeMessage(LPARAM lParam) noexcept
 {
-    return CompareStringOrdinal((PCWCH)lParam, -1,
-        EckArgString(L"ImmersiveColorSet"), true) == CSTR_EQUAL;
+    return TcsEqualI((PCWCH)lParam, L"ImmersiveColorSet");
 }
 
 EckInline void RefreshImmersiveColorStuff() noexcept
@@ -263,23 +264,23 @@ EckInline void RefreshImmersiveColorStuff() noexcept
 }
 
 // 取ItemsView前景背景色。返回当前是否为暗色
-inline bool GetItemsViewForeBackColor(_Out_ COLORREF& crText, _Out_ COLORREF& crBk) noexcept
+inline bool GetItemsViewForeBackColor(
+    _Out_ COLORREF& crText,
+    _Out_ COLORREF& crBack) noexcept
 {
-    crBk = GetSysColor(COLOR_WINDOW);
+    crBack = GetSysColor(COLOR_WINDOW);
     crText = GetSysColor(COLOR_WINDOWTEXT);
 #if !ECK_OPT_NO_DARKMODE
     if (ShouldAppsUseDarkMode())
     {
-        const auto hThemeIV = OpenThemeData(nullptr, L"ItemsView");
-        if (hThemeIV)
+        const auto hTheme = OpenThemeData(nullptr, L"ItemsView");
+        if (hTheme)
         {
-            if (FAILED(GetThemeColor(hThemeIV, 0, 0, TMT_FILLCOLOR, &crBk)))
-                crBk = GetSysColor(COLOR_WINDOW);
-
-            if (FAILED(GetThemeColor(hThemeIV, 0, 0, TMT_TEXTCOLOR, &crText)))
+            if (FAILED(GetThemeColor(hTheme, 0, 0, TMT_FILLCOLOR, &crBack)))
+                crBack = GetSysColor(COLOR_WINDOW);
+            if (FAILED(GetThemeColor(hTheme, 0, 0, TMT_TEXTCOLOR, &crText)))
                 crText = GetSysColor(COLOR_WINDOWTEXT);
-
-            CloseThemeData(hThemeIV);
+            CloseThemeData(hTheme);
         }
         return true;
     }
@@ -319,34 +320,35 @@ inline constexpr LRESULT MsgOnNcCalculateSize(
 /// <param name="cxWnd">窗口宽度</param>
 /// <param name="cyWnd">窗口高度</param>
 /// <returns>若指定点在边框内，返回对应的测试代码，否则返回HTCAPTION</returns>
-EckNfInlineNdCe LRESULT MsgOnNcHitTest(POINT pt, const MARGINS& Margins, int cxWnd, int cyWnd) noexcept
+EckNfInlineNdCe LRESULT MsgOnNcHitTest(
+    POINT pt,
+    const MARGINS& Margins,
+    int cxWnd,
+    int cyWnd) noexcept
 {
     if (pt.x < Margins.cxLeftWidth)
     {
         if (pt.y < Margins.cyTopHeight)
             return HTTOPLEFT;
-        else if (pt.y > cyWnd - Margins.cyBottomHeight)
+        if (pt.y > cyWnd - Margins.cyBottomHeight)
             return HTBOTTOMLEFT;
-        else
-            return HTLEFT;
+        return HTLEFT;
     }
     else if (pt.x > cxWnd - Margins.cxRightWidth)
     {
         if (pt.y < Margins.cyTopHeight)
             return HTTOPRIGHT;
-        else if (pt.y > cyWnd - Margins.cyBottomHeight)
+        if (pt.y > cyWnd - Margins.cyBottomHeight)
             return HTBOTTOMRIGHT;
-        else
-            return HTRIGHT;
+        return HTRIGHT;
     }
     else
     {
         if (pt.y < Margins.cyTopHeight)
             return HTTOP;
-        else if (pt.y > cyWnd - Margins.cyBottomHeight)
+        if (pt.y > cyWnd - Margins.cyBottomHeight)
             return HTBOTTOM;
-        else
-            return HTCAPTION;
+        return HTCAPTION;
     }
 }
 
@@ -367,7 +369,8 @@ EckInline void MsgOnDpiChanged(HWND hWnd, LPARAM lParam) noexcept
 // 一般WM_DPICHANGED会重新调整窗口尺寸到一个合适的值，但若存在特殊情况，
 // 即WM_DPICHANGED下尺寸不变时，将bRestoreSize设为TRUE
 // 截止到2025.10.4  26100.6725此问题仍然存在
-inline bool MsgOnSettingChangeFixDpiAwareV2(HWND hWnd, WPARAM wParam, LPARAM lParam,
+inline bool MsgOnSettingChangeFixDpiAwareV2(
+    HWND hWnd, WPARAM wParam, LPARAM lParam,
     bool bRestoreSize = false) noexcept
 {
     if (wParam == SPI_SETLOGICALDPIOVERRIDE /*since NT 6.2*/ &&
@@ -386,96 +389,17 @@ inline bool MsgOnSettingChangeFixDpiAwareV2(HWND hWnd, WPARAM wParam, LPARAM lPa
     return false;
 }
 
-// 提供对亮暗切换的默认处理。
-// 一般仅用于**主**顶级窗口，除了产生相关更新消息外还更新当前线程上下文的默认颜色
-inline bool MsgOnSettingChangeMainWindow(
-    HWND hWnd, WPARAM wParam, LPARAM lParam,
-    bool bRefreshUxColorMode = false) noexcept
-{
-    if (IsColorSchemeChangeMessage(lParam))
-    {
-        const auto ptc = PtcCurrent();
-        if (bRefreshUxColorMode)
-            RefreshImmersiveColorStuff();
-        if ((BOOL)ptc->bAppDarkMode != ShouldAppsUseDarkMode())
-        {
-            ptc->UpdateDefaultColor();
-            ptc->TwmEnableNcDarkMode(ShouldAppsUseDarkMode());
-            BroadcastChildrenMessage(hWnd, WM_SETTINGCHANGE, wParam, lParam);
-            ptc->TwmBroadcastThemeChanged();
-        }
-        return true;
-    }
-    else
-        return false;
-}
-
-// 提供对WM_SYSCOLORCHANGE的默认处理。
-// 一般仅用于**主**顶级窗口，除了向子窗口广播消息外还更新当前线程上下文的默认颜色
-EckInline void MsgOnSystemColorChangeMainWindow(HWND hWnd, WPARAM wParam, LPARAM lParam) noexcept
-{
-    PtcCurrent()->UpdateDefaultColor();
-    BroadcastChildrenMessage(hWnd, WM_SYSCOLORCHANGE, wParam, lParam);
-}
-
 // 提供对WM_SYSCOLORCHANGE的默认处理。一般仅用于顶级窗口
 EckInline void MsgOnSystemColorChange(HWND hWnd, WPARAM wParam, LPARAM lParam) noexcept
 {
     BroadcastChildrenMessage(hWnd, WM_SYSCOLORCHANGE, wParam, lParam);
-}
-
-/// <summary>
-/// 处理控件着色
-/// </summary>
-/// <param name="wParam"></param>
-/// <param name="lParam"></param>
-/// <param name="bHandled">是否已处理</param>
-/// <param name="bColorDisableEdit">着色禁用的编辑框</param>
-/// <param name="crBk">背景色</param>
-/// <param name="crText">文本色</param>
-/// <returns>LRESULT</returns>
-inline LRESULT MsgOnControlColorXxx(
-    WPARAM wParam,
-    LPARAM lParam,
-    bool& bHandled,
-    bool bColorDisableEdit = true,
-    COLORREF crBk = CLR_DEFAULT,
-    COLORREF crText = CLR_DEFAULT) noexcept
-{
-    switch (wParam)
-    {
-    case WM_CTLCOLORSTATIC:
-        if (!bColorDisableEdit)
-        {
-            WCHAR szCls[ARRAYSIZE(WC_EDITW) + 1];
-            if (GetClassNameW((HWND)lParam, szCls, ARRAYSIZE(szCls)) &&
-                _wcsicmp(szCls, WC_EDITW) == 0)
-                break;
-        }
-        [[fallthrough]];
-    case WM_CTLCOLORBTN:
-    case WM_CTLCOLORDLG:
-    case WM_CTLCOLOREDIT:
-    case WM_CTLCOLORLISTBOX:
-    {
-        bHandled = true;
-        const auto* const ptc = PtcCurrent();
-        SetTextColor((HDC)wParam, (crText != CLR_DEFAULT) ? crText : ptc->crDefText);
-        SetBkColor((HDC)wParam, (crBk != CLR_DEFAULT) ? crBk : ptc->crDefBkg);
-        SetDCBrushColor((HDC)wParam, (crBk != CLR_DEFAULT) ? crBk : ptc->crDefBkg);
-        return (LRESULT)GetStockObject(DC_BRUSH);
-    }
-    break;
-    }
-    bHandled = false;
-    return 0;
 }
 #pragma endregion MessageHandler
 
 #pragma region Thread
 inline HWND GetThreadFirstWindow(UINT uTid) noexcept
 {
-    HWND hWnd = GetActiveWindow();
+    auto hWnd = GetActiveWindow();
     if (!hWnd)
         return hWnd;
     EnumThreadWindows(uTid, [](HWND hWnd, LPARAM lParam) noexcept -> BOOL
@@ -493,14 +417,14 @@ inline HWND GetThreadFirstWindow(UINT uTid) noexcept
 
 inline HWND GetSafeOwner(HWND hParent, _Out_opt_ HWND* phWndTop) noexcept
 {
-    HWND hWnd = hParent;
+    auto hWnd = hParent;
     if (!hWnd)
         hWnd = GetThreadFirstWindow(NtCurrentThreadId32());
 
     while (hWnd && (GetWindowLongPtrW(hWnd, GWL_STYLE) & WS_CHILD))
         hWnd = GetParent(hWnd);
 
-    HWND hWndTop = hWnd, hWndTemp = hWnd;
+    auto hWndTop = hWnd, hWndTemp = hWnd;
     EckLoop()
     {
         if (!hWndTemp)
@@ -578,7 +502,7 @@ inline bool IsMouseMovedBeforeDragging(
                 }
                 [[fallthrough]];
             default:
-                PtcCurrent()->DoCallback();
+                CallMsgFilterW(&msg, MSGF_USER);
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
                 break;
@@ -669,12 +593,9 @@ inline bool GetWindowClientRect(HWND hWnd, _Out_ RECT& rcClient) noexcept
         rcClient = rcMainClient;
         return true;
     }
-    else
-    {
-    Failed:
-        rcClient = {};
-        return false;
-    }
+Failed:
+    rcClient = {};
+    return false;
 }
 #pragma endregion Window
 
@@ -749,8 +670,7 @@ EckInline HMONITOR GetPrimaryMonitor() noexcept
                 *(HMONITOR*)lParam = hMonitor;
                 return false;
             }
-            else
-                return true;
+            return true;
         }, (LPARAM)&hMonitor);
     return hMonitor;
 }
@@ -766,8 +686,7 @@ inline HMONITOR GetOwnerMonitor(HWND hWnd) noexcept
         GetWindowThreadProcessId(hForegnd, &dwPid);
         if (dwPid == NtCurrentProcessId32())// 如果前台窗口是自进程窗口，返回这个窗口所在的显示器
             return MonitorFromWindow(hForegnd, MONITOR_DEFAULTTOPRIMARY);
-        else// 否则返回主显示器
-            return GetPrimaryMonitor();
+        return GetPrimaryMonitor();// 否则返回主显示器
     }
 }
 
@@ -779,7 +698,8 @@ inline HMONITOR GetOwnerMonitor(HWND hWnd) noexcept
 /// <param name="cy">子窗口高度</param>
 /// <param name="bEnsureInMonitor">是否确保在显示器内</param>
 /// <returns>子窗口左上角坐标，相对屏幕</returns>
-inline POINT CalculateCenterWindowPosition(HWND hParent, int cx, int cy,
+inline POINT CalculateCenterWindowPosition(
+    HWND hParent, int cx, int cy,
     bool bEnsureInMonitor = true) noexcept
 {
     if (hParent)
@@ -799,8 +719,7 @@ inline POINT CalculateCenterWindowPosition(HWND hParent, int cx, int cy,
             AdjustRectIntoAnother(rc, mi.rcWork);
             return { rc.left, rc.top };
         }
-        else
-            return { rc.left, rc.top };
+        return { rc.left, rc.top };
     }
     else
     {
@@ -852,7 +771,8 @@ inline LRESULT GenerateCharMessage(HWND hWnd, WCHAR ch, bool bExtended = false) 
         break;
     }
     const auto uScanCode = MapVirtualKeyW(ch, MAPVK_VK_TO_VSC);
-    return PostMessageW(hWnd, WM_CHAR, ch, MakeKeyStrokeFlag(1, uScanCode, bExtended, false, false, false));
+    return PostMessageW(hWnd, WM_CHAR, ch,
+        MakeKeyStrokeFlag(1, uScanCode, bExtended, false, false, false));
 }
 
 inline void GenerateCharMessage(
@@ -899,11 +819,23 @@ inline void GenerateKeyMessage(
     {
     case KeyType::Down:
         PostMessageW(hWnd, bExtended ? WM_SYSKEYDOWN : WM_KEYDOWN, Vk,
-            MakeKeyStrokeFlag(1, MapVirtualKeyW(Vk, MAPVK_VK_TO_VSC), bExtended, false, false, false));
+            MakeKeyStrokeFlag(
+                1,
+                MapVirtualKeyW(Vk, MAPVK_VK_TO_VSC),
+                bExtended,
+                false,
+                false,
+                false));
         break;
     case KeyType::Up:
         PostMessageW(hWnd, bExtended ? WM_SYSKEYUP : WM_KEYUP, Vk,
-            MakeKeyStrokeFlag(1, MapVirtualKeyW(Vk, MAPVK_VK_TO_VSC), bExtended, false, true, true));
+            MakeKeyStrokeFlag(
+                1,
+                MapVirtualKeyW(Vk, MAPVK_VK_TO_VSC),
+                bExtended,
+                false,
+                true,
+                true));
         break;
     case KeyType::Press:
         GenerateKeyMessage(hWnd, Vk, KeyType::Down, bExtended);

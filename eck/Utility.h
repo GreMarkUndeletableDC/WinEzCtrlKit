@@ -1014,17 +1014,6 @@ EckInlineCe void DpiScale(_Inout_ CcpPointStruct auto& pt, int iDpiNew, int iDpi
     pt.x = pt.x * iDpiNew / iDpiOld;
     pt.y = pt.y * iDpiNew / iDpiOld;
 }
-
-EckInlineCe void UpdateDpiSize(auto& Dpis, int iDpi) noexcept
-{
-    for (int* p = ((int*)&Dpis) + 1; p < PointerSkipType(&Dpis); p += 2)
-        *p = DpiScale(*(p - 1), iDpi);
-}
-EckInlineCe void UpdateDpiSizeF(auto& Dpis, int iDpi) noexcept
-{
-    for (float* p = ((float*)&Dpis) + 1; p < PointerSkipType(&Dpis); p += 2)
-        *p = DpiScaleF(*(p - 1), iDpi);
-}
 #pragma endregion 运算
 
 #pragma region WinLargeInt

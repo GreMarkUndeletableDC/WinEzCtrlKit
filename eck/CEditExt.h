@@ -29,7 +29,7 @@ protected:
 
     COLORREF m_crText{ CLR_DEFAULT };
     COLORREF m_crTextBk{ CLR_DEFAULT };
-    COLORREF m_crBk{ CLR_DEFAULT };
+    COLORREF m_crBack{ CLR_DEFAULT };
 
     int m_cyText{};
     int m_cxWnd{}, m_cyWnd{};
@@ -84,7 +84,7 @@ protected:
         m_bMultiLine = m_bDisableColorOptions = false;
         m_iInputMode = InputMode::Normal;
         m_chMask = L'\0';
-        m_crText = m_crTextBk = m_crBk = CLR_DEFAULT;
+        m_crText = m_crTextBk = m_crBack = CLR_DEFAULT;
         m_rsCueBanner.Clear();
     }
 public:
@@ -122,7 +122,7 @@ public:
                 GetRect(&rcText);
 
                 const auto hOld = SelectObject(ps.hdc, GetFont());
-                const auto crOld = SetTextColor(ps.hdc, PtcCurrent()->crGray1);
+                const auto crOld = SetTextColor(ps.hdc, TcCurrent()->crGray1);
                 DrawTextW(ps.hdc, m_rsCueBanner.Data(), m_rsCueBanner.Size(), &rcText,
                     DT_WORDBREAK | DT_NOPREFIX | DT_EDITCONTROL);
                 SetTextColor(ps.hdc, crOld);
@@ -345,7 +345,7 @@ public:
             DeleteObject(hRgnBK);
             DeleteObject(hRgnText);
             // 填充背景
-            SetDCBrushColor(hDC, m_crBk != CLR_DEFAULT ? m_crBk : PtcCurrent()->crDefBkg);
+            SetDCBrushColor(hDC, m_crBack != CLR_DEFAULT ? m_crBack : TcCurrent()->crBack);
             FillRect(hDC, &rcWnd, GetStockBrush(DC_BRUSH));
             ReleaseDC(Handle, hDC);
         }
@@ -408,10 +408,10 @@ public:
             if (!m_bDisableColorOptions)
             {
                 bProcessed = true;
-                const auto* const ptc = PtcCurrent();
-                SetTextColor((HDC)wParam, m_crText != CLR_DEFAULT ? m_crText : ptc->crDefText);
-                SetBkColor((HDC)wParam, m_crTextBk != CLR_DEFAULT ? m_crTextBk : ptc->crDefBkg);
-                SetDCBrushColor((HDC)wParam, m_crBk != CLR_DEFAULT ? m_crBk : ptc->crDefBkg);
+                const auto* const ptc = TcCurrent();
+                SetTextColor((HDC)wParam, m_crText != CLR_DEFAULT ? m_crText : ptc->crText);
+                SetBkColor((HDC)wParam, m_crTextBk != CLR_DEFAULT ? m_crTextBk : ptc->crBack);
+                SetDCBrushColor((HDC)wParam, m_crBack != CLR_DEFAULT ? m_crBack : ptc->crBack);
                 return (LRESULT)GetStockObject(DC_BRUSH);
             }
         }
@@ -471,7 +471,7 @@ public:
         case ColorPart::Text:       m_crText = cr;   break;
         case ColorPart::TextBack:   m_crTextBk = cr; break;
         case ColorPart::Back:
-            m_crBk = cr;
+            m_crBack = cr;
             SendMessageW(WM_NCPAINT, 0, 0);
             break;
         }
@@ -483,7 +483,7 @@ public:
         {
         case ColorPart::Text:       return m_crText;
         case ColorPart::TextBack:   return m_crTextBk;
-        case ColorPart::Back:       return m_crBk;
+        case ColorPart::Back:       return m_crBack;
         default:                    return CLR_INVALID;
         }
     }

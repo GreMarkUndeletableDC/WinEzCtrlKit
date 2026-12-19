@@ -3,6 +3,7 @@
 #include "ThreadPool.h"
 #include "CEvent.h"
 #include "Check.h"
+#include "ThreadContext.h"
 
 #include <coroutine>
 
@@ -484,22 +485,21 @@ EckInline auto CoroCaptureUiThread(ThreadContext* ptc = nullptr)
     struct Context
     {
     private:
-        Detail::QueuedCallbackQueue* m_pCallback{};
+        ThreadContext* m_ptc{};
+        bool m_bWake{ true };
     public:
-        UINT Priority{ UINT_MAX };
-        bool IsWakeUiThread{ false };
-
-        constexpr Context(ThreadContext* ptc) noexcept : m_pCallback{ &ptc->Callback } {}
+        constexpr Context(ThreadContext* ptc) noexcept : m_ptc{ ptc } {}
 
         constexpr bool await_ready() const noexcept { return false; }
         void await_suspend(std::coroutine_handle<> h) const noexcept
         {
-            m_pCallback->EnQueueCoroutine(h.address(), Priority, IsWakeUiThread);
+            m_ptc->QueueCoroutine(h.address(), m_bWake);
         }
         constexpr void await_resume() const noexcept {}
 
-        EckInlineNdCe auto GetCallbackQueue() const noexcept { return m_pCallback; }
+        EckInlineNdCe auto GetThreadContext() const noexcept { return m_ptc; }
+        EckInlineCe void SetWakeUiThread(bool bWake) noexcept { m_bWake = bWake; }
     };
-    return Context{ ptc ? ptc : PtcCurrent() };
+    return Context{ ptc ? ptc : TcCurrent() };
 }
 ECK_NAMESPACE_END
