@@ -14,7 +14,7 @@ void CWindowMain::DmUpdateFixedSize() noexcept
 {
 }
 
-void CWindowMain::OnDestory() noexcept
+void CWindowMain::OnDestroy() noexcept
 {
     DeleteObject(m_hFont);
     m_hFont = nullptr;
@@ -119,7 +119,7 @@ LRESULT CWindowMain::OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept
     case WM_CREATE:
         return OnCreate((CREATESTRUCT*)lParam);
     case WM_DESTROY:
-        OnDestory();
+        OnDestroy();
         PostQuitMessage(0);
         return 0;
 

@@ -254,7 +254,7 @@ EckInline HRESULT EnableWindowNcDarkMode(HWND hWnd, bool bAllow) noexcept
 
 EckInline bool IsImmersiveColorChangeMessage(LPARAM lParam) noexcept
 {
-    return TcsEqualI((PCWCH)lParam, L"ImmersiveColorSet");
+    return lParam && TcsEqualI((PCWCH)lParam, L"ImmersiveColorSet");
 }
 
 EckInline void RefreshImmersiveColorStuff() noexcept
@@ -502,9 +502,11 @@ inline bool IsMouseMovedBeforeDragging(
                 }
                 [[fallthrough]];
             default:
-                CallMsgFilterW(&msg, MSGF_USER);
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
+                if (!CallMsgFilterW(&msg, MSGF_USER))
+                {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
                 break;
             }
         }

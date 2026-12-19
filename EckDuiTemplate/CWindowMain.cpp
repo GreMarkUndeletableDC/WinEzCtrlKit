@@ -3,7 +3,7 @@
 #include "CWindowMain.h"
 
 
-void CWindowMain::OnDestory()
+void CWindowMain::OnDestroy()
 {
 }
 
@@ -32,7 +32,7 @@ LRESULT CWindowMain::OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept
     case WM_DESTROY:
     {
         const auto lResult = __super::OnMessage(uMsg, wParam, lParam);
-        OnDestory();
+        OnDestroy();
         PostQuitMessage(0);
         return lResult;
     }

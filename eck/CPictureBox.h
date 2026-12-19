@@ -128,6 +128,6 @@ public:
     EckInlineNdCe ImageMode GetViewMode() const noexcept { return m_eViewMode; }
 
     EckInlineCe void SetBackgroundColor(COLORREF cr) noexcept { m_crBack = cr; }
-    EckInlineNdCe COLORREF GetBkgColor() const noexcept { return m_crBack; }
+    EckInlineNdCe COLORREF GetBackgroundColor() const noexcept { return m_crBack; }
 };
 ECK_NAMESPACE_END

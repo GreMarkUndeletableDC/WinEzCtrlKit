@@ -9,7 +9,7 @@ private:
     Dui::CEdit m_EDPassword{};
     eck::CLinearLayoutV m_Layout{};
 
-    void OnDestory();
+    void OnDestroy();
     LRESULT OnCreate();
 public:
     ECK_W_NONATTACHABLE(CWindowMain);

@@ -63,7 +63,7 @@ struct ThreadContext
     COLORREF crBlue1{};
     COLORREF crGray1{};
     COLORREF crTip1{};
-    COLORREF crHighLightText{}; // 用于高对比度主题
+    COLORREF crHighlightText{}; // 用于高对比度主题
     // --
     // 是否允许暗色CBT钩子设置窗口，设为false可暂停Hook。
     // 注意：务必在打开文件对话框前暂停Hook
@@ -196,9 +196,9 @@ struct ThreadContext
         HIGHCONTRASTW hc{ sizeof(hc) };
         if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, false) &&
             (hc.dwFlags & HCF_HIGHCONTRASTON))
-            crHighLightText = GetSysColor(COLOR_HIGHLIGHTTEXT);
+            crHighlightText = GetSysColor(COLOR_HIGHLIGHTTEXT);
         else
-            crHighLightText = crText;
+            crHighlightText = crText;
     }
 
     template<std::invocable F>
@@ -263,7 +263,8 @@ EckInlineNd ThreadContext* TcCurrent() noexcept
 
 namespace Detail
 {
-    LRESULT CALLBACK HookCbtDarkMode(int iCode, WPARAM wParam, LPARAM lParam) noexcept
+#if !ECK_OPT_NO_DARKMODE
+    inline LRESULT CALLBACK HookCbtDarkMode(int iCode, WPARAM wParam, LPARAM lParam) noexcept
     {
         constexpr static PCWSTR ThemeControl[]// 需要被设置主题的通用控件
         {
@@ -326,6 +327,7 @@ namespace Detail
 
         return CallNextHookEx(ptc->hhkCbtDarkMode, iCode, wParam, lParam);
     }
+#endif // !ECK_OPT_NO_DARKMODE
 
     LRESULT CALLBACK HookCbtCreateWindow(int iCode, WPARAM wParam, LPARAM lParam) noexcept;
 }

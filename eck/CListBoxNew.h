@@ -680,7 +680,7 @@ private:
             if (IsItemSelected(idx))
             {
                 iState = LISS_HOTSELECTED;
-                ne.crText = ptc->crHighLightText;
+                ne.crText = ptc->crHighlightText;
             }
             else
                 iState = LISS_HOT;
@@ -688,7 +688,7 @@ private:
             if (IsItemSelected(idx))
             {
                 iState = LISS_SELECTED;
-                ne.crText = ptc->crHighLightText;
+                ne.crText = ptc->crHighlightText;
             }
 
         ne.dwDrawStage = CDDS_ITEMPREPAINT;

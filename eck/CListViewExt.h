@@ -183,7 +183,7 @@ private:
     CMemoryDC m_DcAlpha{};      // DC，用作暗色下的颜色Alpha混合
 
     // 选项
-    COLORREF m_crDefText = CLR_DEFAULT;     // 默认文本颜色
+    COLORREF m_crText = CLR_DEFAULT;        // 默认文本颜色
     COLORREF m_crOddLineText = CLR_DEFAULT; // 奇数行文本颜色
     COLORREF m_crEvenLineText = CLR_DEFAULT;// 偶数行文本颜色
     COLORREF m_crOddLineBk = CLR_DEFAULT;   // 奇数行背景颜色
@@ -331,8 +331,8 @@ private:
                     crText = m_crEvenLineText;
             }
         if (crText == CLR_DEFAULT)
-            if (m_crDefText != CLR_DEFAULT)
-                crText = m_crDefText;
+            if (m_crText != CLR_DEFAULT)
+                crText = m_crText;
             else
                 crText = m_ptc->crText;
 
@@ -1449,8 +1449,8 @@ public:
         return __super::OnNotifyMessage(hParent, uMsg, wParam, lParam, bProcessed);
     }
 
-    EckInlineCe void LveSetTextColor(COLORREF cr) noexcept { m_crDefText = cr; }
-    EckInlineNdCe COLORREF LveGetTextColor() const noexcept { return m_crDefText; }
+    EckInlineCe void LveSetTextColor(COLORREF cr) noexcept { m_crText = cr; }
+    EckInlineNdCe COLORREF LveGetTextColor() const noexcept { return m_crText; }
 
     EckInlineCe void LveSetHeaderTextColor(COLORREF cr) noexcept { m_crHeaderText = cr; }
     EckInlineNdCe COLORREF LveGetHeaderTextColor() const noexcept { return m_crHeaderText; }
@@ -1476,7 +1476,7 @@ public:
     constexpr void LveSetColorPack(const LVE_COLOR_PACK& cp) noexcept
     {
         if (cp.crText != CLR_INVALID)
-            m_crDefText = cp.crText;
+            m_crText = cp.crText;
         if (cp.crHeaderText != CLR_INVALID)
             m_crHeaderText = cp.crHeaderText;
         if (cp.crOddLineText != CLR_INVALID)

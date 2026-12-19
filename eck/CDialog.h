@@ -11,7 +11,6 @@ protected:
     HWND m_hTop{};
     COLORREF m_crBack{ CLR_DEFAULT };
 
-    BITBOOL m_bDefaultBackColor : 1{ true };
     BITBOOL m_bModal : 1{};
     BITBOOL m_bColorDisableEdit : 1{};
 
@@ -23,9 +22,9 @@ protected:
 
     EckInline void PostModal() noexcept
     {
+        m_bModal = false;
         if (!m_hTop)
             return;
-        m_bModal = false;
         EnableWindow(m_hTop, true);
         m_hTop = nullptr;
     }
@@ -65,7 +64,12 @@ protected:
         TcPreCreateWindow(this, pfnCreatingProc);
         CreateDialogParamW(hInst, pszTemplate, hParent, EckDialogProcedure, lParam);
         if (TcPostCreateWindow())
+        {
+            if (bNeedEnableOwner)
+                EnableWindow(hOwner, true);
+            PostModal();
             return 0;
+        }
 
         MessageLoop();
         if (bNeedEnableOwner)
@@ -182,7 +186,6 @@ public:
 
     EckInline void SetBackgroundColor(COLORREF cr) noexcept { m_crBack = cr; }
     EckInline void SetAllowColorDisableEdit(bool b) noexcept { m_bColorDisableEdit = b; }
-    EckInline void SetUseDefaultBackgroundColor(bool b) noexcept { m_bDefaultBackColor = b; }
 };
 
 enum : UINT
@@ -221,8 +224,14 @@ protected:
         else
             bNeedEnableOwner = false;
 
-        InternalCreateModelessDialog(dwExStyle, pszClass, pszText, dwStyle,
-            x, y, cx, cy, hParent, hMenu, hInst, pParam, uDlgFlags, pfnCreatingProc);
+        if (!InternalCreateModelessDialog(dwExStyle, pszClass, pszText, dwStyle,
+            x, y, cx, cy, hParent, hMenu, hInst, pParam, uDlgFlags, pfnCreatingProc))
+        {
+            if (bNeedEnableOwner)
+                EnableWindow(hOwner, true);
+            PostModal();
+            return 0;
+        }
 
         MessageLoop();
         if (bNeedEnableOwner)

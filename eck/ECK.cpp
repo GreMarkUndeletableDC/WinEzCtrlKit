@@ -2,8 +2,6 @@
 #include "PchInclude.h"
 #endif// ECK_OPT_MYDBG
 
-#include <coroutine>
-
 // For Private API
 
 FSetWindowCompositionAttribute  pfnSetWindowCompositionAttribute{};
@@ -102,7 +100,7 @@ CStringW    g_rsRunningDir{};
 DWORD       g_dwTlsSlot{};
 NTVER       g_NtVersion{};
 
-HMODULE     g_hModCommonControl{ (HMODULE)SIZE_MAX };
+HMODULE     g_hModCommonControl{};
 
 #if !ECK_OPT_NO_GDIPLUS
 // For GdiPlus

@@ -107,7 +107,7 @@ public:
 
                     const auto* const ptc = TcCurrent();
                     const auto crText = (p->uItemState & CDIS_SELECTED) ?
-                        ptc->crHighLightText : ptc->crText;
+                        ptc->crHighlightText : ptc->crText;
 
                     if (cr == CLR_DEFAULT)
                         hbr = CreateHatchBrush(HS_BDIAGONAL, crText);
