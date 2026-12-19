@@ -9,8 +9,6 @@
 #endif
 #include "SystemHelper.h"
 
-#include <dcomp.h>
-
 ECK_NAMESPACE_BEGIN
 ECK_DUI_NAMESPACE_BEGIN
 /*
@@ -384,18 +382,12 @@ private:
     Kw::Rect m_rcInvalid{};// 注意可能超出客户区
     CEasyD2D m_D2D{};
 
-    // DComposition呈现使用
-    IDCompositionDevice* m_pDcDevice;
-    IDCompositionTarget* m_pDcTarget;   // DCompositionVisual不使用
-    IDCompositionVisual* m_pDcVisual;   // 根视觉对象
-    // 根视觉对象的内容，DCompositionVisual下仅此字段是由自身创建的
-    IDCompositionSurface* m_pDcSurface;
-    // 窗口渲染目标呈现使用
-    ID2D1HwndRenderTarget* m_pRtHwnd;
-    // 分层窗口使用
-    ID2D1GdiInteropRenderTarget* m_pGdiInterop;
-    // 翻转交换链使用
-    HANDLE m_hEvtSwapChain;             // 交换链事件对象
+    ComPtr<IDCompositionTarget> m_pDcTarget{};
+    ComPtr<IDCompositionVisual> m_pDcVisual{};
+    ComPtr<IDCompositionSurface> m_pDcSurface{};
+    ComPtr<ID2D1HwndRenderTarget> m_pRtHwnd{};
+    ComPtr<ID2D1GdiInteropRenderTarget> m_pGdiInterop{};
+    CWaitableObject m_EventSwapChain{};
 
     RENDER_STOCK m_Stock{};
 
@@ -730,7 +722,7 @@ private:
         if (m_ePresentMode == PresentMode::DCompositionVisual)
             OnRenderEvent(RE_COMMIT, Evt);
         else
-            m_pDcDevice->Commit();
+            g_pDCompositionDevice->Commit();
     }
 
     void RdpRender(const Kw::Rect& rc, _Out_opt_ RECT* prcPixel = nullptr) noexcept
@@ -877,15 +869,12 @@ private:
         case PresentMode::DCompositionSurface:
         case PresentMode::DCompositionVisual:
         {
-            IDCompositionSurface* pDcSurface{};
-            m_pDcDevice->CreateSurface(cx, cy,
+            g_pDCompositionDevice->CreateSurface(
+                cx, cy,
                 DXGI_FORMAT_B8G8R8A8_UNORM,
                 DXGI_ALPHA_MODE_PREMULTIPLIED,
-                &pDcSurface);
-            m_pDcVisual->SetContent(pDcSurface);
-            if (m_pDcSurface)
-                m_pDcSurface->Release();
-            m_pDcSurface = pDcSurface;
+                m_pDcSurface.AtClear());
+            m_pDcVisual->SetContent(m_pDcSurface.Get());
         }
         break;
         case PresentMode::WindowRenderTarget:
@@ -932,25 +921,25 @@ private:
             if (pSwapChain2)
             {
                 pSwapChain2->SetMaximumFrameLatency(1);
-                m_hEvtSwapChain = pSwapChain2->GetFrameLatencyWaitableObject();
+                m_EventSwapChain.Attach(pSwapChain2->GetFrameLatencyWaitableObject());
             }
         }
         break;
         case PresentMode::DCompositionSurface:
         {
             m_D2D.CreateDeviceContext();
-            DCompositionCreateDevice3(g_pDxgiDevice, IID_PPV_ARGS(&m_pDcDevice));
-            m_pDcDevice->CreateTargetForHwnd(Handle, true, &m_pDcTarget);
-            m_pDcDevice->CreateVisual(&m_pDcVisual);
-            m_pDcDevice->CreateSurface(cx, cy,
+            g_pDCompositionDevice->CreateTargetForHwnd(Handle, true, m_pDcTarget.AtClear());
+            g_pDCompositionDevice->CreateVisual(m_pDcVisual.AtClear());
+            g_pDCompositionDevice->CreateSurface(
+                cx, cy,
                 DXGI_FORMAT_B8G8R8A8_UNORM,
                 DXGI_ALPHA_MODE_PREMULTIPLIED,
-                &m_pDcSurface);
-            m_pDcVisual->SetContent(m_pDcSurface);
-            m_pDcTarget->SetRoot(m_pDcVisual);
+                m_pDcSurface.AtClear());
+            m_pDcVisual->SetContent(m_pDcSurface.Get());
+            m_pDcTarget->SetRoot(m_pDcVisual.Get());
             m_pDcVisual->SetOffsetX(0.f);
             m_pDcVisual->SetOffsetY(0.f);
-            m_pDcDevice->Commit();
+            g_pDCompositionDevice->Commit();
         }
         break;
         case PresentMode::WindowRenderTarget:
@@ -965,19 +954,20 @@ private:
             HwRtProp.hwnd = Handle;
             HwRtProp.pixelSize = { cx, cy };
             HwRtProp.presentOptions = D2D1_PRESENT_OPTIONS_IMMEDIATELY;
-            g_pD2DFactory->CreateHwndRenderTarget(RtProp, HwRtProp, &m_pRtHwnd);
+            g_pD2DFactory->CreateHwndRenderTarget(RtProp, HwRtProp, m_pRtHwnd.AtClear());
             const auto hr = m_pRtHwnd->QueryInterface(m_D2D.GetDC().AtClear());
-            EckAssert(SUCCEEDED(hr));
+            EckCheckHResult(hr);
         }
         break;
         case PresentMode::DCompositionVisual:
         {
             m_D2D.CreateDeviceContext();
-            m_pDcDevice->CreateSurface(cx, cy,
+            g_pDCompositionDevice->CreateSurface(
+                cx, cy,
                 DXGI_FORMAT_B8G8R8A8_UNORM,
                 DXGI_ALPHA_MODE_PREMULTIPLIED,
-                &m_pDcSurface);
-            m_pDcVisual->SetContent(m_pDcSurface);
+                m_pDcSurface.AtClear());
+            m_pDcVisual->SetContent(m_pDcSurface.Get());
             m_pDcVisual->SetOffsetX(0.f);
             m_pDcVisual->SetOffsetY(0.f);
             RENDER_EVENT e;
@@ -987,7 +977,7 @@ private:
         case PresentMode::UpdateLayeredWindow:
         {
             m_D2D.CreateDeviceContext();
-            RdGetDC()->QueryInterface(&m_pGdiInterop);
+            RdGetDC()->QueryInterface(m_pGdiInterop.AtClear());
             RdpCreateGdiInteropBitmap(cx, cy, fDpi);
         }
         break;
@@ -995,26 +985,17 @@ private:
         {
             auto Param = EZD2D_PARAM::MakeFlip(Handle, cx, cy, fDpi);
             Param.eBitmapAlphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
-            Param.uFlags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
             Param.cBuffer = m_cFlipBuffer;
             Param.uAlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
             Param.uScaling = DXGI_SCALING_STRETCH;
             m_D2D.CreateComposition(Param);
-            ComPtr<IDXGISwapChain2> pSwapChain2;
-            m_D2D.GetSwapChain().As(pSwapChain2);
-            if (pSwapChain2)
-            {
-                pSwapChain2->SetMaximumFrameLatency(1);
-                m_hEvtSwapChain = pSwapChain2->GetFrameLatencyWaitableObject();
-            }
-            DCompositionCreateDevice3(g_pDxgiDevice, IID_PPV_ARGS(&m_pDcDevice));
-            m_pDcDevice->CreateTargetForHwnd(Handle, true, &m_pDcTarget);
-            m_pDcDevice->CreateVisual(&m_pDcVisual);
+            g_pDCompositionDevice->CreateTargetForHwnd(Handle, true, m_pDcTarget.AtClear());
+            g_pDCompositionDevice->CreateVisual(m_pDcVisual.AtClear());
             m_pDcVisual->SetContent(m_D2D.GetSwapChain().Get());
-            m_pDcTarget->SetRoot(m_pDcVisual);
+            m_pDcTarget->SetRoot(m_pDcVisual.Get());
             m_pDcVisual->SetOffsetX(0.f);
             m_pDcVisual->SetOffsetY(0.f);
-            m_pDcDevice->Commit();
+            g_pDCompositionDevice->Commit();
         }
         break;
         default:
@@ -1032,36 +1013,20 @@ private:
     void RdUninitialize() noexcept
     {
         m_D2D.Clear();
-        switch (m_ePresentMode)
+        m_pRtHwnd.Clear();
+        m_pGdiInterop.Clear();
+
+        m_EventSwapChain.Clear();
+
+        m_pDcTarget.Clear();
+        m_pDcSurface.Clear();
+        m_pDcVisual.Clear();
+        if (m_ePresentMode == PresentMode::DCompositionSurface ||
+            m_ePresentMode == PresentMode::DCompositionVisual ||
+            m_ePresentMode == PresentMode::DCompositionSwapChain)
         {
-        case PresentMode::FlipSwapChain:
-            if (m_hEvtSwapChain)
-            {
-                NtClose(m_hEvtSwapChain);
-                m_hEvtSwapChain = nullptr;
-            }
-            break;
-        case PresentMode::WindowRenderTarget:
-            SafeReleaseAssert0(m_pRtHwnd);
-            break;
-        case PresentMode::DCompositionSurface:
-            SafeReleaseAssert0(m_pDcTarget);
-            SafeReleaseAssert0(m_pDcSurface);
-            SafeReleaseAssert0(m_pDcVisual);
-            m_pDcDevice->Commit();// 冲洗所有清理操作
-            m_pDcDevice->WaitForCommitCompletion();
-            SafeReleaseAssert0(m_pDcDevice);
-            break;
-        case PresentMode::DCompositionVisual:
-            SafeRelease(m_pDcSurface);
-            SafeRelease(m_pDcVisual);
-            m_pDcDevice->Commit();// 冲洗所有清理操作
-            m_pDcDevice->WaitForCommitCompletion();
-            SafeRelease(m_pDcDevice);// 外部对象可能未清理完成
-            break;
-        case PresentMode::UpdateLayeredWindow:
-            SafeReleaseAssert0(m_pGdiInterop);
-            break;
+            g_pDCompositionDevice->Commit();// 冲洗所有清理操作
+            g_pDCompositionDevice->WaitForCommitCompletion();
         }
     }
 
@@ -1120,7 +1085,7 @@ public:
         {
         case WM_TICK:
             if (m_bWaitSwapChain)
-                NtWaitForSingleObject(m_hEvtSwapChain, false, nullptr);
+                WaitObject(m_EventSwapChain);
             KctClockTick();
             return 0;
 
@@ -1303,22 +1268,13 @@ public:
             pBitmap);
     }
 
-    /// <summary>
-    /// 初始化目标
-    /// 使用DCompositionVisual呈现时，初始化渲染到的目标视觉对象
-    /// </summary>
-    /// <param name="pVisual">目标视觉对象，窗口内容渲染到此对象</param>
-    /// <param name="pDevice">DComposition设备</param>
+    // 使用DCompositionVisual呈现时，初始化渲染到的目标视觉对象
     void RdInitializeDCompositionVisual(
-        _In_ IDCompositionVisual* pVisual,
-        _In_ IDCompositionDevice* pDevice) noexcept
+        _In_ IDCompositionVisual* pVisual) noexcept
     {
         EckAssert(m_ePresentMode == PresentMode::DCompositionVisual);
-        EckAssert(!m_pDcVisual && !m_pDcSurface && !m_pDcDevice);
+        EckAssert(!m_pDcVisual && !m_pDcSurface);
         m_pDcVisual = pVisual;
-        m_pDcVisual->AddRef();
-        m_pDcDevice = pDevice;
-        m_pDcDevice->AddRef();
     }
 
     EckInlineNdCe ID2D1DeviceContext* RdGetDC() const noexcept { return m_D2D.GetDC().Get(); }
@@ -1370,9 +1326,9 @@ public:
         switch (m_ePresentMode)
         {
         case PresentMode::FlipSwapChain:
-        case PresentMode::DCompositionSwapChain:
             m_bWaitSwapChain = true;
             [[fallthrough]];
+        case PresentMode::DCompositionSwapChain:
         case PresentMode::BitBltSwapChain:
             if (m_bFullUpdate)
                 m_D2D.GetSwapChain()->Present(0, 0);

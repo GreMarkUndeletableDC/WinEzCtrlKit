@@ -90,13 +90,13 @@ private:
     {
         if (vXPair.size() <= 1)
             return;
-        size_t idxDelBegin{ MaxSizeT };
-        size_t idxDelEnd{ MaxSizeT };
+        size_t idxDelBegin{ SIZE_MAX };
+        size_t idxDelEnd{ SIZE_MAX };
         for (size_t i = vXPair.size() - 1; i > 0; --i)
         {
             if (vXPair[i].xMin == vXPair[i - 1].xMax)
             {
-                if (idxDelBegin == MaxSizeT)
+                if (idxDelBegin == SIZE_MAX)
                 {
                     idxDelBegin = idxDelEnd = i - 1;
                     vXPair[i].xMin = vXPair[i - 1].xMin;
@@ -107,13 +107,13 @@ private:
                     vXPair[idxDelEnd + 1].xMin = vXPair[i - 1].xMin;
                 }
             }
-            else if (idxDelBegin != MaxSizeT)
+            else if (idxDelBegin != SIZE_MAX)
             {
                 vXPair.erase(vXPair.begin() + idxDelBegin, vXPair.begin() + idxDelEnd + 1);
-                idxDelBegin = idxDelEnd = MaxSizeT;
+                idxDelBegin = idxDelEnd = SIZE_MAX;
             }
         }
-        if (idxDelBegin != MaxSizeT)
+        if (idxDelBegin != SIZE_MAX)
             vXPair.erase(vXPair.begin() + idxDelBegin, vXPair.begin() + idxDelEnd + 1);
     }
 

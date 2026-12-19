@@ -4,7 +4,7 @@
 #include "Utility.h"
 
 ECK_NAMESPACE_BEGIN
-KW2D_NAMESPACE_BEGIN
+ECK_KW2D_NAMESPACE_BEGIN
 constexpr inline float DefaultTolerance = 0.25f;
 
 // https://patents.google.com/patent/EP0577131B1/en
@@ -283,5 +283,5 @@ inline void FlattenEllipticalArc(
             break;
     }
 }
-KW2D_NAMESPACE_END
+ECK_KW2D_NAMESPACE_END
 ECK_NAMESPACE_END

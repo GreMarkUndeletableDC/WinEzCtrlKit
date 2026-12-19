@@ -40,7 +40,7 @@ inline int GetDpi(HWND hWnd) noexcept
     ReleaseDC(hWnd, hDC);
     return i;
 #else
-#  if ECKDPIAPI
+#  if ECK_OPT_DPIAPI
     if (hWnd)
         return (int)GetDpiForWindow(hWnd);
     else
@@ -50,7 +50,7 @@ inline int GetDpi(HWND hWnd) noexcept
     int i = GetDeviceCaps(hDC, LOGPIXELSX);
     ReleaseDC(hWnd, hDC);
     return i;
-#  endif// ECKDPIAPI
+#  endif// ECK_OPT_DPIAPI
 #endif// ECK_OPT_DYN_NF
 }
 

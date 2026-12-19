@@ -375,7 +375,7 @@ _Ret_maybenull_ EckInlineNd TPtr TcsRStringLength(
     size_t Len,
     _In_reads_(SubLen) ConstCharPointer_T<TPtr> SubStr,
     size_t SubLen,
-    size_t posStart = MaxSizeT) noexcept
+    size_t posStart = SIZE_MAX) noexcept
 {
     if (Len < SubLen)
         return nullptr;
@@ -394,7 +394,7 @@ _Ret_maybenull_ EckInlineNd TPtr TcsRStringLengthI(
     size_t Len,
     _In_reads_(SubLen) ConstCharPointer_T<TPtr> SubStr,
     size_t SubLen,
-    size_t posStart = MaxSizeT) noexcept
+    size_t posStart = SIZE_MAX) noexcept
 {
     if (Len < SubLen)
         return nullptr;
@@ -442,7 +442,7 @@ _Ret_maybenull_ EckInlineNd TPtr TcsCharLastOf(
     size_t Len,
     _In_reads_(CharsLen) ConstCharPointer_T<TPtr> Chars,
     size_t CharsLen,
-    size_t posStart = MaxSizeT) noexcept
+    size_t posStart = SIZE_MAX) noexcept
 {
     if (!Len)
         return nullptr;
@@ -459,7 +459,7 @@ _Ret_maybenull_ EckInlineNd TPtr TcsCharLastNotOf(
     size_t Len,
     _In_reads_(CharsLen) ConstCharPointer_T<TPtr> Chars,
     size_t CharsLen,
-    size_t posStart = MaxSizeT) noexcept
+    size_t posStart = SIZE_MAX) noexcept
 {
     if (!Len)
         return nullptr;

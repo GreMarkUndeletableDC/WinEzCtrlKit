@@ -452,7 +452,7 @@ public:
     {
         return FindMemory(Data(), Size(), pSub, cbSub, posStart);
     }
-    EckInline size_t RFind(PCVOID pSub, size_t cbSub, size_t posStart = MaxSizeT) const noexcept
+    EckInline size_t RFind(PCVOID pSub, size_t cbSub, size_t posStart = SIZE_MAX) const noexcept
     {
         return RFindMemory(Data(), Size(), pSub, cbSub, posStart);
     }

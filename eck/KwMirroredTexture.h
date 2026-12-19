@@ -4,7 +4,7 @@
 #include "CTrivialBuffer.h"
 
 ECK_NAMESPACE_BEGIN
-KW2D_NAMESPACE_BEGIN
+ECK_KW2D_NAMESPACE_BEGIN
 // 表示一副CPU写GPU读的纹理，CPU保有权威副本，修改后上传至GPU
 class CMirroredTexture
 {
@@ -213,5 +213,5 @@ public:
         }
     }
 };
-KW2D_NAMESPACE_END
+ECK_KW2D_NAMESPACE_END
 ECK_NAMESPACE_END

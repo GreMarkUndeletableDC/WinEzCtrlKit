@@ -4,7 +4,7 @@
 #include "Utility.h"
 
 ECK_NAMESPACE_BEGIN
-KW2D_NAMESPACE_BEGIN
+ECK_KW2D_NAMESPACE_BEGIN
 class CMirroredAtlas
 {
 public:
@@ -276,5 +276,5 @@ public:
         m_rcDirty = {};
     }
 };
-KW2D_NAMESPACE_END
+ECK_KW2D_NAMESPACE_END
 ECK_NAMESPACE_END

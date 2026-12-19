@@ -508,13 +508,13 @@ public:
             m_crText = cr;
             SetTextColor(m_DC.GetDC(), cr);
             break;
-        case ColorPart::Bk:
+        case ColorPart::Back:
             m_crBk = cr;
             if (cr == CLR_DEFAULT)
                 cr = GetSysColor(COLOR_BTNFACE);
             SetDCBrushColor(m_DC.GetDC(), cr);
             break;
-        case ColorPart::TextBk:
+        case ColorPart::TextBack:
             m_crTextBk = cr;
             if (cr == CLR_DEFAULT)
                 SetBkMode(m_DC.GetDC(), TRANSPARENT);
@@ -534,9 +534,9 @@ public:
     {
         switch (ePart)
         {
-        case ColorPart::Text: return m_crText;
-        case ColorPart::Bk: return m_crBk;
-        case ColorPart::TextBk: return m_crTextBk;
+        case ColorPart::Text:       return m_crText;
+        case ColorPart::Back:       return m_crBk;
+        case ColorPart::TextBack:   return m_crTextBk;
         }
         ECK_UNREACHABLE;
     }

@@ -3,7 +3,7 @@
 #include "CTrivialBuffer.h"
 
 ECK_NAMESPACE_BEGIN
-KW2D_NAMESPACE_BEGIN
+ECK_KW2D_NAMESPACE_BEGIN
 class CLinearGradient
 {
 public:
@@ -174,5 +174,5 @@ public:
     EckInlineNdCe auto& GetStopBuffer() noexcept { return m_vStop; }
     EckInlineNdCe auto& GetStopBuffer() const noexcept { return m_vStop; }
 };
-KW2D_NAMESPACE_END
+ECK_KW2D_NAMESPACE_END
 ECK_NAMESPACE_END

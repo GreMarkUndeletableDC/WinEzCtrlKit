@@ -6,7 +6,7 @@
 #include "KwDefine.h"
 
 ECK_NAMESPACE_BEGIN
-KW2D_NAMESPACE_BEGIN
+ECK_KW2D_NAMESPACE_BEGIN
 enum class PathType : BYTE
 {
     None = 0,
@@ -111,5 +111,5 @@ struct ITessellationHost
 HRESULT TessellateGeometry(
     _In_ ITessellationHost* pHost,
     TessellationMode eMode = TessellationMode::MilAntiAlias) noexcept;
-KW2D_NAMESPACE_END
+ECK_KW2D_NAMESPACE_END
 ECK_NAMESPACE_END

@@ -63,7 +63,7 @@ namespace Detail
             if (*p == '\r' || *p == '\n')
                 return size_t((PCBYTE)p - pBegin);
         }
-        return MaxSizeT;
+        return SIZE_MAX;
     }
 }
 
@@ -297,7 +297,7 @@ class CReader : public CFile
 private:
     CByteBuffer m_rbBuf{};
     size_t m_posCurr{};
-    size_t m_posEol{ MaxSizeT };
+    size_t m_posEol{ SIZE_MAX };
     USHORT m_cbMaxBuffer{ 64 };
     EolType m_eEol{ EolType::CRLF };
 
@@ -332,9 +332,9 @@ private:
             m_rbBuf.ReSize(posBegin + cbRead);
         }
 
-        if (m_posEol == MaxSizeT)
+        if (m_posEol == SIZE_MAX)
             m_posEol = Detail::ScanEol<TChar>(m_rbBuf.Data(), m_rbBuf.Size());
-        while (m_posEol == MaxSizeT)
+        while (m_posEol == SIZE_MAX)
         {
             posBegin = m_rbBuf.Size();
             Read(m_rbBuf.PushBack(m_cbMaxBuffer), m_cbMaxBuffer, &cbRead, &nts);
@@ -375,7 +375,7 @@ public:
     bool ScanLine(CStringT<TChar, TTrait, TAllocator>& rs) noexcept
     {
         EnsureReadToEol(false);
-        if (m_posEol == MaxSizeT)
+        if (m_posEol == SIZE_MAX)
             return false;
         const auto p = (const TChar*)m_rbBuf.Data();
         auto cch = int(m_posEol / sizeof(TChar));
@@ -384,7 +384,7 @@ public:
             (cch + 1) * sizeof(TChar) < m_rbBuf.Size() && p[cch + 1] == '\n')
             ++cch;// CRLF检测
         m_rbBuf.Erase(0, (cch + 1) * sizeof(TChar));
-        m_posEol = MaxSizeT;
+        m_posEol = SIZE_MAX;
         return true;
     }
 };

@@ -8,7 +8,7 @@ int APIENTRY wWinMain(
     _In_ int nCmdShow)
 {
     const auto r = eck::Initialize(hInstance);
-    EckAssert(r == eck::StartupStatus::Ok);
+    EckAssert(r == eck::Result::Ok);
 
     NtWaitForSingleObject(NtCurrentProcess(), false, nullptr);
     return 0;

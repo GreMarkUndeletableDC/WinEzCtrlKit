@@ -4,7 +4,7 @@
 #include <DirectXMath.h>
 
 ECK_NAMESPACE_BEGIN
-KW2D_NAMESPACE_BEGIN
+ECK_KW2D_NAMESPACE_BEGIN
 using namespace DirectX;
 
 struct ConvexPolygon
@@ -138,5 +138,5 @@ struct ConvexPolygon
         AddArc({ rc.left + r , rc.top + r }, r, XM_PI, XM_PIDIV2, fTolerance);
     }
 };
-KW2D_NAMESPACE_END
+ECK_KW2D_NAMESPACE_END
 ECK_NAMESPACE_END

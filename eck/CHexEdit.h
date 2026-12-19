@@ -98,8 +98,8 @@ private:
 
     int m_iDpi{ USER_DEFAULT_SCREEN_DPI };
 
-    size_t m_posDragSelStart{ MaxSizeT };
-    size_t m_posDragSelEnd{ MaxSizeT };
+    size_t m_posDragSelStart{ SIZE_MAX };
+    size_t m_posDragSelEnd{ SIZE_MAX };
 
     CTRLDATA_HEXEDIT D{};
 
@@ -195,7 +195,7 @@ private:
             OffsetRect(rcCharCol, cxCharCol, 0);
         }
         // 画选择区
-        if (m_posDragSelStart != MaxSizeT && m_posDragSelEnd != MaxSizeT)
+        if (m_posDragSelStart != SIZE_MAX && m_posDragSelEnd != SIZE_MAX)
         {
             const auto dy = -ScbGetPosition(SB_VERT) * GetRowHeight();
             size_t pos0, pos1;
@@ -457,7 +457,7 @@ public:
             const auto pos = HitTest(heht);
             if ((heht.bHitData || heht.bHitChar))
             {
-                m_posDragSelEnd = MaxSizeT;
+                m_posDragSelEnd = SIZE_MAX;
                 m_posDragSelStart = pos;
                 D.posCaret = pos;
                 D.idxCaretCol = (heht.bHitChar ? heht.idxCharCol : -1);
@@ -792,11 +792,11 @@ public:
 
         if (heht.pt.x < 0 || heht.pt.x > std::min(xStart + m_cxContent, m_cxClient) ||
             heht.pt.y < 0 || heht.pt.y > GetPartialVisibleRowCount() * GetRowHeight() + GetHeaderHeight())
-            return MaxSizeT;
+            return SIZE_MAX;
         if (heht.pt.y < GetHeaderHeight())
         {
             heht.bHitHeader = true;
-            return MaxSizeT;
+            return SIZE_MAX;
         }
         heht.idxRowInView = (heht.pt.y - GetHeaderHeight() + D.cyGap / 2) / GetRowHeight();
         int x = xStart + m_cxAddress;
@@ -805,7 +805,7 @@ public:
             heht.bHitAddress = true;
             if (heht.pt.y < GetHeaderHeight() + heht.idxRowInView * GetRowHeight() - D.cyGap)
                 heht.bHitContent = true;
-            return MaxSizeT;
+            return SIZE_MAX;
         }
         else if (heht.pt.x < x + m_cxData)// 数据
         {
@@ -830,7 +830,7 @@ public:
         }
         else
             heht.idxRowInView = -1;
-        return MaxSizeT;
+        return SIZE_MAX;
     }
 };
 ECK_NAMESPACE_END

@@ -102,7 +102,7 @@ CStringW    g_rsRunningDir{};
 DWORD       g_dwTlsSlot{};
 NTVER       g_NtVersion{};
 
-HMODULE     g_hModCommonControl{ (HMODULE)MaxSizeT };
+HMODULE     g_hModCommonControl{ (HMODULE)SIZE_MAX };
 
 #if !ECK_OPT_NO_GDIPLUS
 // For GdiPlus
@@ -123,7 +123,7 @@ IDWriteFactory2* g_pDwFactory2{};
 #endif
 #endif // !ECK_OPT_NO_DWRITE
 
-#if !ECK_OPT_NO_DX
+#if !ECK_OPT_NO_D3D
 #if !ECK_OPT_NO_D2D
 ID2D1Factory1* g_pD2DFactory{};
 #if ECK_OPT_D2D_V1_2
@@ -137,7 +137,10 @@ IDXGIFactory2* g_pDxgiFactory{};
 #ifdef _DEBUG
 IDXGIDebug* g_pDxgiDebug{};
 #endif
-#endif // !ECK_OPT_NO_DX
+#if !ECK_OPT_NO_DCOMP
+IDCompositionDevice* g_pDCompositionDevice{};
+#endif
+#endif // !ECK_OPT_NO_D3D
 
 // For Text Services
 
@@ -181,57 +184,7 @@ void InitializeNewApi() noexcept
 }
 #endif// ECK_OPT_DYN_NF
 
-const CStringW& GetRunningPath() noexcept
-{
-    return g_rsRunningDir;
-}
-
-#pragma region WndClass
-enum
-{
-    RWCT_EZREG,
-    RWCT_CUSTOM,
-};
-
-struct EZREGWNDINFO
-{
-    PCWSTR pszClass = nullptr;
-    UINT uClassStyle = CS_STDWND;
-};
-
-static struct
-{
-    union
-    {
-        EZREGWNDINFO ez{};
-        WNDCLASSW wc;
-    };
-    int iType = RWCT_EZREG;
-}
-s_WndClassInfo[]
-{
-    { },// WCN_DIALOG
-#if ECK_OPT_NO_SIMPLE_WND_CLS
-    { WCN_LABEL },
-    { WCN_BK },
-    { WCN_LUNARCALENDAR },
-    { WCN_FORM },
-    { WCN_TABHEADER },
-    { WCN_SPLITBAR },
-    { WCN_DRAWPANEL },
-    { WCN_LISTBOXNEW },
-    { WCN_TREELIST },
-    { WCN_COMBOBOXNEW },
-    { WCN_PICTUREBOX },
-    { WCN_DUIHOST },
-    { WCN_VECDRAWPANEL },
-    { WCN_HEXEDIT },
-    { WCN_HITTER },
-#else
-    { WCN_DUMMY },
-#endif // defined(ECK_OPT_NO_SIMPLE_WND_CLS)
-};
-#pragma endregion Wnds
+const CStringW& GetRunningPath() noexcept { return g_rsRunningDir; }
 
 #pragma region UxFixer
 /*
@@ -1608,10 +1561,14 @@ static BOOL WINAPI NewShowScrollBar(HWND hWnd, int nBar, BOOL bShow)
 #pragma endregion ScrollBarHook
 
 #pragma region Initialize
-StartupStatus Initialize(HINSTANCE hInstance, const INITPARAM* pip, _Out_opt_ UINT* puErrCode) noexcept
+Result Initialize(
+    HINSTANCE hInstance,
+    _In_opt_ const INITPARAM* pip,
+    _Out_opt_ UINT* puErrCode) noexcept
 {
     EckAssert(!g_hInstance && !g_dwTlsSlot);
     UINT uTemp;
+    HRESULT hr;
     if (!puErrCode)
         puErrCode = &uTemp;
     INITPARAM ip{};
@@ -1628,126 +1585,84 @@ StartupStatus Initialize(HINSTANCE hInstance, const INITPARAM* pip, _Out_opt_ UI
     g_pfnRtlGetNtSystemRoot = (FRtlGetNtSystemRoot)GetProcAddress(
         GetModuleHandleW(L"ntdll.dll"), "RtlGetNtSystemRoot");
     g_dwTlsSlot = TlsAlloc();
-    if (!(pip->uFlags & EIF_NOINITTHREAD))
+
+    // -- 运行目录
+    GetModuleFile(NtCurrentImageBase(), g_rsRunningDir);
+    g_rsRunningDir.PazRemoveFileName();
+    // --
+    if (!(pip->uFlags & EIF_NO_UI_THREAD))
         ThreadInitialize();
+    // -- 注册窗口类
+    WNDCLASSW wc{};
+    wc.style = CS_STDWND;
+    wc.hInstance = g_hInstance;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.cbWndExtra = sizeof(void*);
+    wc.lpszClassName = WCN_DUMMY;
+    if (!RegisterClassW(&wc))
+    {
+        *puErrCode = NaGetLastError();
+        return Result::RegisterWindowClassFailed;
+    }
+    wc.lpfnWndProc = DefDlgProcW;
+    wc.cbWndExtra = DLGWINDOWEXTRA;
+    wc.lpszClassName = WCN_DIALOG;
+    if (!RegisterClassW(&wc))
+    {
+        *puErrCode = NaGetLastError();
+        return Result::RegisterWindowClassFailed;
+    }
 
 #if !ECK_OPT_NO_GDIPLUS
     // GDI+
-    if (!(pip->uFlags & EIF_NOINITGDIPLUS))
+    if (!(pip->uFlags & EIF_NO_GDIPLUS))
     {
         GdiplusStartupInput gpsi{};
         const auto gps = GdiplusStartup(&g_uGpToken, &gpsi, nullptr);
         if (gps != Gdiplus::Ok)
         {
             *puErrCode = gps;
-            return StartupStatus::Gdiplus;
+            return Result::StartupGdiplusFailed;
         }
     }
 #endif// !ECK_OPT_NO_GDIPLUS
 
-    // 注册窗口类
-    s_WndClassInfo[0].iType = RWCT_CUSTOM;
-    s_WndClassInfo[0].wc =
+#if !ECK_OPT_NO_D3D
+    // -- D3D
+    if (!(pip->uFlags & EIF_NO_D3D))
     {
-        .style = CS_STDWND,
-        .lpfnWndProc = DefDlgProcW,
-        .cbWndExtra = DLGWINDOWEXTRA,
-        .hInstance = g_hInstance,
-        .hCursor = LoadCursorW(nullptr, IDC_ARROW),
-        .lpszClassName = WCN_DIALOG
-    };
-
-    for (const auto& e : s_WndClassInfo)
-    {
-        switch (e.iType)
-        {
-        case RWCT_EZREG:
-            if (!RegisterWindowClass(e.ez.pszClass, e.ez.uClassStyle))
-            {
-                *puErrCode = GetLastError();
-                EckDbgPrintFormatMessage(*puErrCode);
-                EckDbgBreak();
-                return StartupStatus::WindowClass;
-            }
-            break;
-        case RWCT_CUSTOM:
-            if (!RegisterClassW(&e.wc))
-            {
-                *puErrCode = GetLastError();
-                EckDbgPrintFormatMessage(*puErrCode);
-                EckDbgBreak();
-                return StartupStatus::WindowClass;
-            }
-            break;
-        default:
-            ECK_UNREACHABLE;
-        }
-    }
-
-    // 运行目录
-    GetModuleFile(NtCurrentImageBase(), g_rsRunningDir);
-    g_rsRunningDir.PazRemoveFileName();
-
-    HRESULT hr;
-#if !ECK_OPT_NO_DX
-    if (!(pip->uFlags & EIF_NOINITD2D))
-    {
-#if !ECK_OPT_NO_D2D
-        // D2D工厂
-#ifdef _DEBUG
-        D2D1_FACTORY_OPTIONS D2DFactoryOptions;
-        D2DFactoryOptions.debugLevel = D2D1_DEBUG_LEVEL_INFORMATION;
-        //D2DFactoryOptions.debugLevel = D2D1_DEBUG_LEVEL_WARNING;
-        hr = D2D1CreateFactory(pip->uD2DFactoryType,
-            __uuidof(ID2D1Factory1), &D2DFactoryOptions, (void**)&g_pD2DFactory);
-#else
-        hr = D2D1CreateFactory(pip->uD2DFactoryType, IID_PPV_ARGS(&g_pD2DFactory));
-#endif // _DEBUG
-        if (FAILED(hr))
-        {
-            *puErrCode = hr;
-            EckDbgPrintFormatMessage(hr);
-            return StartupStatus::D2DFactory;
-        }
-#if ECK_OPT_D2D_V1_2
-        g_pD2DFactory->QueryInterface(&g_pD2DFactory2);
-#endif // ECK_OPT_D2D_V1_2
-#endif // !ECK_OPT_NO_D2D
-
         // D3D设备
-        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
-            pip->uD3DCreateFlags, pip->pD3DFeatureLevel, pip->cD3DFeatureLevel,
-            D3D11_SDK_VERSION, &g_pD3D11Device, nullptr, nullptr);
+        hr = D3D11CreateDevice(
+            nullptr,
+            D3D_DRIVER_TYPE_HARDWARE,
+            nullptr,
+            pip->uD3DCreateFlags,
+            pip->pD3DFeatureLevel,
+            pip->cD3DFeatureLevel,
+            D3D11_SDK_VERSION,
+            &g_pD3D11Device,
+            nullptr,
+            nullptr);
         if (FAILED(hr))
         {
             *puErrCode = hr;
             EckDbgPrintFormatMessage(hr);
-            return StartupStatus::D3DDevice;
+            return Result::CreateD3DDeviceFailed;
         }
         // DXGI设备
-        g_pD3D11Device->QueryInterface(&g_pDxgiDevice);
-        if (FAILED(hr) || !g_pDxgiDevice)
+        hr = g_pD3D11Device->QueryInterface(&g_pDxgiDevice);
+        if (FAILED(hr))
         {
             *puErrCode = hr;
             EckDbgPrintFormatMessage(hr);
-            return StartupStatus::DxgiDevice;
+            return Result::CreateDxgiDeviceFailed;
         }
         // DXGI工厂
         ComPtr<IDXGIAdapter> pDxgiAdapter;
         g_pDxgiDevice->GetAdapter(&pDxgiAdapter);
         pDxgiAdapter->GetParent(IID_PPV_ARGS(&g_pDxgiFactory));
-
-#if !ECK_OPT_NO_D2D
-        // D2D设备
-        hr = g_pD2DFactory->CreateDevice(g_pDxgiDevice, &g_pD2DDevice);
-        if (FAILED(hr))
-        {
-            *puErrCode = hr;
-            EckDbgPrintFormatMessage(hr);
-            return StartupStatus::D2DDevice;
-        }
-#endif // !ECK_OPT_NO_D2D
-
         // DXGI调试
 #ifdef _DEBUG
         const auto hModDxgiDbg = GetModuleHandleW(L"dxgidebug.dll");
@@ -1762,11 +1677,80 @@ StartupStatus Initialize(HINSTANCE hInstance, const INITPARAM* pip, _Out_opt_ UI
         }
 #endif // _DEBUG
     }
-#endif// !ECK_OPT_NO_DX
+    // -- D2D
+#if !ECK_OPT_NO_D2D
+    if (!(pip->uFlags & (EIF_NO_D3D | EIF_NO_D2D)))
+    {
+        // D2D工厂
+#ifdef _DEBUG
+        D2D1_FACTORY_OPTIONS FactoryOptions{};
+        FactoryOptions.debugLevel = D2D1_DEBUG_LEVEL_INFORMATION;
+        hr = D2D1CreateFactory(pip->uD2DFactoryType,
+            __uuidof(ID2D1Factory1), &FactoryOptions, (void**)&g_pD2DFactory);
+#else
+        hr = D2D1CreateFactory(pip->uD2DFactoryType, IID_PPV_ARGS(&g_pD2DFactory));
+#endif // _DEBUG
+        if (FAILED(hr))
+        {
+            *puErrCode = hr;
+            EckDbgPrintFormatMessage(hr);
+            return Result::CreateD2DFactoryFailed;
+        }
+        // D2D设备
+        hr = g_pD2DFactory->CreateDevice(g_pDxgiDevice, &g_pD2DDevice);
+        if (FAILED(hr))
+        {
+            *puErrCode = hr;
+            EckDbgPrintFormatMessage(hr);
+            return Result::CreateD2DDeviceFailed;
+        }
+#if ECK_OPT_D2D_V1_2
+        g_pD2DFactory->QueryInterface(&g_pD2DFactory2);
+#endif // ECK_OPT_D2D_V1_2
+    }
+#endif // !ECK_OPT_NO_D2D
+    // -- DComposition
+#if !ECK_OPT_NO_DCOMP
+    if (!(pip->uFlags & (EIF_NO_D3D | EIF_NO_DCOMP)))
+    {
+        const auto hModDComp = LoadLibraryW(L"dcomp.dll");
+        if (!hModDComp)
+        {
+            *puErrCode = NaGetLastError();
+            EckDbgPrintFormatMessage(*puErrCode);
+            return Result::CreateDCompositionDeviceFailed;
+        }
+        using FCreateDCompositionDevice = HRESULT(WINAPI*)(IDXGIDevice*, REFIID, void**);
+        using FCreateDCompositionDevice2 = HRESULT(WINAPI*)(IUnknown*, REFIID, void**);
+        const auto pfn = (FCreateDCompositionDevice)
+            GetProcAddress(hModDComp, "DCompositionCreateDevice");
+        const auto pfn2 = (FCreateDCompositionDevice2)
+            GetProcAddress(hModDComp, "DCompositionCreateDevice2");
+        hr = E_NOTIMPL;
+        if (pfn2)
+        {
+#if !ECK_OPT_NO_D2D
+            if (g_pD2DDevice)
+                hr = pfn2(g_pD2DDevice, IID_PPV_ARGS(&g_pDCompositionDevice));
+            else
+#endif // !ECK_OPT_NO_D2D
+                hr = pfn2(g_pDxgiDevice, IID_PPV_ARGS(&g_pDCompositionDevice));
+        }
+        if (FAILED(hr) && pfn)
+            hr = pfn(g_pDxgiDevice, IID_PPV_ARGS(&g_pDCompositionDevice));
+        if (FAILED(hr))
+        {
+            *puErrCode = hr;
+            EckDbgPrintFormatMessage(hr);
+            return Result::CreateDCompositionDeviceFailed;
+        }
+    }
+#endif // !ECK_OPT_NO_DCOMP
+#endif// !ECK_OPT_NO_D3D
 
 #if !ECK_OPT_NO_DWRITE
     // DWrite工厂
-    if (!(pip->uFlags & EIF_NOINITDWRITE))
+    if (!(pip->uFlags & EIF_NO_DWRITE))
     {
         hr = DWriteCreateFactory(pip->uDWriteFactoryType,
             __uuidof(IDWriteFactory), (IUnknown**)&g_pDwFactory);
@@ -1774,7 +1758,7 @@ StartupStatus Initialize(HINSTANCE hInstance, const INITPARAM* pip, _Out_opt_ UI
         {
             *puErrCode = hr;
             EckDbgPrintFormatMessage(hr);
-            return StartupStatus::DWriteFactory;
+            return Result::CreateDWriteFactoryFailed;
         }
 #if ECK_OPT_DWRITE_V1
         g_pDwFactory->QueryInterface(&g_pDwFactory1);
@@ -1786,7 +1770,7 @@ StartupStatus Initialize(HINSTANCE hInstance, const INITPARAM* pip, _Out_opt_ UI
 #endif// !ECK_OPT_NO_DWRITE
 
     // WIC工厂
-    if (!(pip->uFlags & EIF_NOINITWIC))
+    if (!(pip->uFlags & EIF_NO_WIC))
     {
         hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr,
             CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&g_pWicFactory));
@@ -1794,12 +1778,12 @@ StartupStatus Initialize(HINSTANCE hInstance, const INITPARAM* pip, _Out_opt_ UI
         {
             *puErrCode = hr;
             EckDbgPrintFormatMessage(hr);
-            return StartupStatus::WicFactory;
+            return Result::CreateWicFactoryFailed;
         }
     }
 
 #if !ECK_OPT_NO_DARKMODE
-    if (!(pip->uFlags & EIF_NODARKMODE) &&
+    if (!(pip->uFlags & EIF_NO_DARKMODE) &&
         g_NtVersion.uMajor >= 10 && g_NtVersion.uBuild >= WINVER_1809)
     {
         SetPreferredAppMode(PreferredAppMode::AllowDark);
@@ -1839,7 +1823,7 @@ StartupStatus Initialize(HINSTANCE hInstance, const INITPARAM* pip, _Out_opt_ UI
     DetourAttach(&s_pfnShowScrollBar, NewShowScrollBar);
     DetourTransactionCommit();
 #endif // ECK_SBHOOK_INCLUDED
-    return StartupStatus::Ok;
+    return Result::Ok;
 }
 
 void Uninitialize() noexcept
@@ -1870,15 +1854,33 @@ void Uninitialize() noexcept
 #endif
 #endif // !ECK_OPT_NO_DWRITE
 
-#if !ECK_OPT_NO_DX
+#if !ECK_OPT_NO_D3D
+
+#if !ECK_OPT_NO_DCOMP
+    SafeRelease(g_pDCompositionDevice);
+#endif // !ECK_OPT_NO_DCOMP
+
 #if !ECK_OPT_NO_D2D
+#if ECK_OPT_D2D_V1_2
+    SafeRelease(g_pD2DFactory2);
+#endif // ECK_OPT_D2D_V1_2
     SafeRelease(g_pD2DFactory);
     SafeRelease(g_pD2DDevice);
 #endif // !ECK_OPT_NO_D2D
+
     SafeRelease(g_pD3D11Device);
     SafeRelease(g_pDxgiDevice);
     SafeRelease(g_pDxgiFactory);
-#endif // !ECK_OPT_NO_DX
+
+#ifdef _DEBUG
+    if (g_pDxgiDebug)
+    {
+        g_pDxgiDebug->ReportLiveObjects(
+            DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_ALL);
+    }
+    SafeRelease(g_pDxgiDebug);
+#endif // _DEBUG
+#endif // !ECK_OPT_NO_D3D
 }
 #pragma endregion Initialize
 
@@ -1887,7 +1889,7 @@ DWORD GetThreadContextTlsSlot() noexcept { return g_dwTlsSlot; }
 
 void ThreadInitialize() noexcept
 {
-    if ((size_t)g_hModCommonControl == MaxSizeT)
+    if ((size_t)g_hModCommonControl == SIZE_MAX)
         g_hModCommonControl = GetModuleHandleW(L"comctl32.dll");
     EckAssert(!TlsGetValue(GetThreadContextTlsSlot()));
     const auto p = new ThreadContext{};
@@ -2319,7 +2321,7 @@ ECK_NAMESPACE_END
 #include "..\ThirdPartyLibrary\SkiaTessellator\GrAATriangulator.h"
 
 ECK_NAMESPACE_BEGIN
-KW2D_NAMESPACE_BEGIN
+ECK_KW2D_NAMESPACE_BEGIN
 HRESULT TessellateGeometry(
     _In_ ITessellationHost* pHost,
     TessellationMode eMode) noexcept
@@ -2338,6 +2340,6 @@ HRESULT TessellateGeometry(
     }
     return Detail::MilTessellator::TessellateGeometry(pHost, eMode);
 }
-KW2D_NAMESPACE_END
+ECK_KW2D_NAMESPACE_END
 ECK_NAMESPACE_END
 #endif // ECK_INCLUDE_KW_TESS
