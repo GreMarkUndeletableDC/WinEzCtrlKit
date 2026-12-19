@@ -62,17 +62,17 @@ public:
                 pos = (int)svNone.size();
             }
 
-            const auto* const ptc = PtcCurrent();
+            const auto* const ptc = TcCurrent();
             const auto iDpi = GetDpi(Handle);
             const auto cxBorder = DaGetSystemMetrics(SM_CXBORDER, iDpi);
             const auto cyBorder = DaGetSystemMetrics(SM_CYBORDER, iDpi);
 
-            SetDCBrushColor(ps.hdc, ptc->crDefBkg);
+            SetDCBrushColor(ps.hdc, ptc->crBack);
             FillRect(ps.hdc, &ps.rcPaint, GetStockBrush(DC_BRUSH));
             const auto hOld = SelectObject(ps.hdc, GetFont());
             SetBkMode(ps.hdc, TRANSPARENT);
             if (IsWindowEnabled(Handle))
-                SetTextColor(ps.hdc, ptc->crDefText);
+                SetTextColor(ps.hdc, ptc->crText);
             else
                 SetTextColor(ps.hdc, ptc->crGray1);
             TextOutW(ps.hdc, cxBorder, cyBorder, szBuf, pos);

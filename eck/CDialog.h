@@ -9,14 +9,10 @@ public:
 protected:
     INT_PTR m_iResult{};
     HWND m_hTop{};
-    COLORREF m_crBkg{ CLR_DEFAULT };
+    COLORREF m_crBack{ CLR_DEFAULT };
 
-    BITBOOL m_bUseDefBkClr : 1{ true };
-#   ifdef _DEBUG
-    BITBOOL m_bDlgProcInit : 1{};
-#   endif
     BITBOOL m_bModal : 1{};
-    BITBOOL m_bClrDisableEdit : 1{};
+    BITBOOL m_bColorDisableEdit : 1{};
 
     EckInline HWND PreModal(HWND hParent) noexcept
     {
@@ -26,9 +22,9 @@ protected:
 
     EckInline void PostModal() noexcept
     {
+        m_bModal = false;
         if (!m_hTop)
             return;
-        m_bModal = false;
         EnableWindow(m_hTop, true);
         m_hTop = nullptr;
     }
@@ -47,8 +43,11 @@ protected:
     }
 
     EckInline INT_PTR InternalCreateModalDialog(
-        HINSTANCE hInst, PCWSTR pszTemplate, HWND hParent,
-        LPARAM lParam = 0, FWindowCreating pfnCreatingProc = nullptr) noexcept
+        HINSTANCE hInst,
+        PCWSTR pszTemplate,
+        HWND hParent,
+        LPARAM lParam = 0,
+        FWindowCreating pfnCreatingProc = nullptr) noexcept
     {
         m_bModal = true;
 
@@ -62,9 +61,15 @@ protected:
         else
             bNeedEnableOwner = false;
 
-        BeginCbtHook(this, pfnCreatingProc);
+        TcPreCreateWindow(this, pfnCreatingProc);
         CreateDialogParamW(hInst, pszTemplate, hParent, EckDialogProcedure, lParam);
-        EckAssert(m_bDlgProcInit);
+        if (TcPostCreateWindow())
+        {
+            if (bNeedEnableOwner)
+                EnableWindow(hOwner, true);
+            PostModal();
+            return 0;
+        }
 
         MessageLoop();
         if (bNeedEnableOwner)
@@ -77,14 +82,18 @@ protected:
     }
 
     EckInline HWND InternalCreateModelessDialog(
-        HINSTANCE hInst, PCWSTR pszTemplate, HWND hParent,
-        LPARAM lParam = 0, FWindowCreating pfnCreatingProc = nullptr) noexcept
+        HINSTANCE hInst,
+        PCWSTR pszTemplate,
+        HWND hParent,
+        LPARAM lParam = 0,
+        FWindowCreating pfnCreatingProc = nullptr) noexcept
     {
         m_bModal = false;
-        BeginCbtHook(this, pfnCreatingProc);
-        const auto h = CreateDialogParamW(hInst, pszTemplate, hParent, EckDialogProcedure, lParam);
-        EckAssert(m_bDlgProcInit);
-        return h;
+        TcPreCreateWindow(this, pfnCreatingProc);
+        const auto r = CreateDialogParamW(hInst, pszTemplate, hParent, EckDialogProcedure, lParam);
+        if (TcPostCreateWindow())
+            return 0;
+        return r;
     }
 public:
     static INT_PTR CALLBACK EckDialogProcedure(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept
@@ -105,17 +114,19 @@ public:
 
     LRESULT OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept override
     {
+        {
+            bool bHandled;
+            const auto lResult = TcColorControl(
+                bHandled, uMsg, wParam, lParam, m_bColorDisableEdit, m_crBack);
+            if (bHandled)
+                return lResult;
+        }
+
         switch (uMsg)
         {
         case WM_NCCREATE:
             m_iResult = 0;
             SetWindowLongPtrW(Handle, DWLP_DLGPROC, (LONG_PTR)EckDialogProcedure);
-#ifdef _DEBUG
-            m_bDlgProcInit = true;
-            break;
-        case WM_NCDESTROY:
-            m_bDlgProcInit = false;
-#endif // _DEBUG
             break;
         case WM_DESTROY:
             m_bModal = false;
@@ -132,29 +143,6 @@ public:
                     OnCancel((HWND)lParam);
                     break;
                 }
-        }
-        break;
-        case WM_CTLCOLORSTATIC:
-        {
-            if (!m_bClrDisableEdit)
-            {
-                WCHAR szCls[ARRAYSIZE(WC_EDITW) + 1];
-                if (GetClassNameW((HWND)lParam, szCls, ARRAYSIZE(szCls)) &&
-                    _wcsicmp(szCls, WC_EDITW) == 0)
-                    break;
-            }
-        }
-        [[fallthrough]];
-        case WM_CTLCOLORBTN:
-        case WM_CTLCOLORDLG:
-        case WM_CTLCOLOREDIT:
-        case WM_CTLCOLORLISTBOX:
-        {
-            const auto* const ptc = PtcCurrent();
-            SetTextColor((HDC)wParam, ptc->crDefText);
-            SetBkColor((HDC)wParam, m_crBkg != CLR_DEFAULT ? m_crBkg : ptc->crDefBkg);
-            SetDCBrushColor((HDC)wParam, m_crBkg != CLR_DEFAULT ? m_crBkg : ptc->crDefBkg);
-            return (LRESULT)GetStockBrush(DC_BRUSH);
         }
         break;
         }
@@ -196,9 +184,8 @@ public:
         EndDialog(0);
     }
 
-    EckInline void SetBackgroundColor(COLORREF cr) noexcept { m_crBkg = cr; }
-    EckInline void SetAllowColorDisableEdit(bool b) noexcept { m_bClrDisableEdit = b; }
-    EckInline void SetUseDefaultBackgroundColor(bool b) noexcept { m_bUseDefBkClr = b; }
+    EckInline void SetBackgroundColor(COLORREF cr) noexcept { m_crBack = cr; }
+    EckInline void SetAllowColorDisableEdit(bool b) noexcept { m_bColorDisableEdit = b; }
 };
 
 enum : UINT
@@ -207,16 +194,25 @@ enum : UINT
     DLGNCF_CENTERPARENT = (1u << 1),
 };
 
-class CDialogNew : public CDialog
+class CDialogExt : public CDialog
 {
 public:
-    ECK_RTTI(CDialogNew, CDialog);
+    ECK_RTTI(CDialogExt, CDialog);
 
     constexpr static LONG_PTR ExtraOffset = DLGWINDOWEXTRA;
 protected:
-    INT_PTR InternalCreateModalDialog(DWORD dwExStyle, PCWSTR pszClass, PCWSTR pszText, DWORD dwStyle,
-        int x, int y, int cx, int cy, HWND hParent, HMENU hMenu, HINSTANCE hInst, void* pParam,
-        UINT uDlgFlags = 0u, FWindowCreating pfnCreatingProc = nullptr) noexcept
+    INT_PTR InternalCreateModalDialog(
+        DWORD dwExStyle,
+        PCWSTR pszClass,
+        PCWSTR pszText,
+        DWORD dwStyle,
+        int x, int y, int cx, int cy,
+        HWND hParent,
+        HMENU hMenu,
+        HINSTANCE hInst,
+        void* pParam,
+        UINT uDlgFlags = 0u,
+        FWindowCreating pfnCreatingProc = nullptr) noexcept
     {
         const HWND hOwner = PreModal(hParent);
         bool bNeedEnableOwner;
@@ -228,8 +224,14 @@ protected:
         else
             bNeedEnableOwner = false;
 
-        InternalCreateModelessDialog(dwExStyle, pszClass, pszText, dwStyle,
-            x, y, cx, cy, hParent, hMenu, hInst, pParam, uDlgFlags, pfnCreatingProc);
+        if (!InternalCreateModelessDialog(dwExStyle, pszClass, pszText, dwStyle,
+            x, y, cx, cy, hParent, hMenu, hInst, pParam, uDlgFlags, pfnCreatingProc))
+        {
+            if (bNeedEnableOwner)
+                EnableWindow(hOwner, true);
+            PostModal();
+            return 0;
+        }
 
         MessageLoop();
         if (bNeedEnableOwner)
@@ -241,9 +243,18 @@ protected:
         return m_iResult;
     }
 
-    HWND InternalCreateModelessDialog(DWORD dwExStyle, PCWSTR pszClass, PCWSTR pszText, DWORD dwStyle,
-        int x, int y, int cx, int cy, HWND hParent, HMENU hMenu, HINSTANCE hInst, void* pParam,
-        UINT uDlgFlags = 0u, FWindowCreating pfnCreatingProc = nullptr) noexcept
+    HWND InternalCreateModelessDialog(
+        DWORD dwExStyle,
+        PCWSTR pszClass,
+        PCWSTR pszText,
+        DWORD dwStyle,
+        int x, int y, int cx, int cy,
+        HWND hParent,
+        HMENU hMenu,
+        HINSTANCE hInst,
+        void* pParam,
+        UINT uDlgFlags = 0u,
+        FWindowCreating pfnCreatingProc = nullptr) noexcept
     {
         POINT pt;
         if (IsBitSet(uDlgFlags, DLGNCF_CENTERPARENT))
@@ -253,11 +264,8 @@ protected:
         else
             pt = { x,y };
 
-        NativeCreate(dwExStyle, pszClass, pszText, dwStyle,
-            pt.x, pt.y, cx, cy, hParent, hMenu, hInst, pParam, pfnCreatingProc);
-        EckAssert(m_bDlgProcInit);
-
-        if (m_hWnd)
+        if (NativeCreate(dwExStyle, pszClass, pszText, dwStyle,
+            pt.x, pt.y, cx, cy, hParent, hMenu, hInst, pParam, pfnCreatingProc))
         {
             HWND hFirstCtrl = GetNextDlgTabItem(m_hWnd, nullptr, false);
             if (SendMessageW(WM_INITDIALOG, (WPARAM)hFirstCtrl, (LPARAM)pParam))

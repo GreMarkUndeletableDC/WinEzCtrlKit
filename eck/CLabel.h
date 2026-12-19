@@ -69,7 +69,7 @@ private:
 
     COLORREF m_crText{ CLR_DEFAULT };   // 文本颜色
     COLORREF m_crTextBk{ CLR_DEFAULT }; // 文本背景颜色
-    COLORREF m_crBk{ CLR_DEFAULT };     // 背景颜色
+    COLORREF m_crBack{ CLR_DEFAULT };     // 背景颜色
     std::array<COLORREF, 3> m_crGradient{ DefaultGradient };
 
     int m_cxClient{},
@@ -266,10 +266,10 @@ private:
 
     void SetDcAttributes(HDC hDC) noexcept
     {
-        const auto* const ptc = PtcCurrent();
+        const auto* const ptc = TcCurrent();
         SelectObject(hDC, m_hFont);
-        SetTextColor(hDC, m_crText == CLR_DEFAULT ? ptc->crDefText : m_crText);
-        SetDCBrushColor(hDC, m_crBk == CLR_DEFAULT ? ptc->crDefBkg : m_crBk);
+        SetTextColor(hDC, m_crText == CLR_DEFAULT ? ptc->crText : m_crText);
+        SetDCBrushColor(hDC, m_crBack == CLR_DEFAULT ? ptc->crBack : m_crBack);
         if (m_crTextBk == CLR_DEFAULT)
             SetBkMode(hDC, TRANSPARENT);
         else
@@ -415,7 +415,7 @@ public:
             m_bAutoWrap = m_bTransparent =
                 m_bImgAlpha = m_bBkImgAlpha = false;
             m_bPartMetricsDirty = true;
-            m_crText = m_crTextBk = m_crBk = CLR_DEFAULT;
+            m_crText = m_crTextBk = m_crBack = CLR_DEFAULT;
             m_crGradient = DefaultGradient;
         }
         break;
@@ -509,7 +509,7 @@ public:
             SetTextColor(m_DC.GetDC(), cr);
             break;
         case ColorPart::Back:
-            m_crBk = cr;
+            m_crBack = cr;
             if (cr == CLR_DEFAULT)
                 cr = GetSysColor(COLOR_BTNFACE);
             SetDCBrushColor(m_DC.GetDC(), cr);
@@ -535,7 +535,7 @@ public:
         switch (ePart)
         {
         case ColorPart::Text:       return m_crText;
-        case ColorPart::Back:       return m_crBk;
+        case ColorPart::Back:       return m_crBack;
         case ColorPart::TextBack:   return m_crTextBk;
         }
         ECK_UNREACHABLE;

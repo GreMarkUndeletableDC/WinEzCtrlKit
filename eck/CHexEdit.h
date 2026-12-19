@@ -165,10 +165,10 @@ private:
         // 画列头
         int xStart = -ScbGetPosition(SB_HORZ);
 
-        const auto* const ptc = PtcCurrent();
-        SetDCBrushColor(hDC, ptc->crDefBkg);
+        const auto* const ptc = TcCurrent();
+        SetDCBrushColor(hDC, ptc->crBack);
         FillRect(hDC, &rcPaint, GetStockBrush(DC_BRUSH));
-        SetTextColor(hDC, ptc->crDefText);
+        SetTextColor(hDC, ptc->crText);
         RECT rcT{ xStart + D.cxGap, 0, xStart + m_cxAddress, m_cyChar };
         DrawTextW(hDC, L"Offset", -1, &rcT,
             DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_NOPREFIX);

@@ -69,9 +69,9 @@ public:
             if (m_bAutoDarkMode)
             {
                 const auto lResult = __super::OnMessage(uMsg, wParam, lParam);
-                const auto* const ptc = PtcCurrent();
-                SetTextForegroundColor(ptc->crDefText);
-                SetBackgroundColor(ptc->crDefBkg);
+                const auto* const ptc = TcCurrent();
+                SetTextForegroundColor(ptc->crText);
+                SetBackgroundColor(ptc->crBack);
                 return lResult;
             }
         }

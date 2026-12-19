@@ -91,7 +91,7 @@ private:
     int m_cxClient{},
         m_cyClient{};
 
-    COLORREF m_crBkg{ CLR_DEFAULT };
+    COLORREF m_crBack{ CLR_DEFAULT };
     int m_idxSel{ -1 };
     int m_idxHot{ -1 };
     int m_idxTop{ -1 };
@@ -167,7 +167,7 @@ private:
 
     void OnPaint(HWND hWnd, WPARAM wParam) noexcept
     {
-        const auto* const ptc = PtcCurrent();
+        const auto* const ptc = TcCurrent();
         PAINTSTRUCT ps;
         BeginPaint(hWnd, wParam, ps);
 
@@ -193,7 +193,7 @@ private:
                 SetDCBrushColor(ne.hdc, ne.crBk);
             else
                 SetDCBrushColor(ne.hdc,
-                    (m_crBkg == CLR_DEFAULT) ? ptc->crDefBkg : m_crBkg);
+                    (m_crBack == CLR_DEFAULT) ? ptc->crBack : m_crBack);
             FillRect(ne.hdc, &ps.rcPaint, GetStockBrush(DC_BRUSH));
         }
         if (lRet & CDRF_NOTIFYPOSTERASE)
@@ -672,15 +672,15 @@ private:
 
     void PaintItem(NMCUSTOMDRAWEXT& ne, bool bNotifyItemDraw) noexcept
     {
-        const auto* const ptc = PtcCurrent();
+        const auto* const ptc = TcCurrent();
         const int idx = (int)ne.dwItemSpec;
         int iState{};
-        ne.crText = ptc->crDefText;
+        ne.crText = ptc->crText;
         if (m_idxHot == idx)
             if (IsItemSelected(idx))
             {
                 iState = LISS_HOTSELECTED;
-                ne.crText = ptc->crHiLightText;
+                ne.crText = ptc->crHighlightText;
             }
             else
                 iState = LISS_HOT;
@@ -688,7 +688,7 @@ private:
             if (IsItemSelected(idx))
             {
                 iState = LISS_SELECTED;
-                ne.crText = ptc->crHiLightText;
+                ne.crText = ptc->crHighlightText;
             }
 
         ne.dwDrawStage = CDDS_ITEMPREPAINT;

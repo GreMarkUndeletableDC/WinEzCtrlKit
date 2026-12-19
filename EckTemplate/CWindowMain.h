@@ -24,7 +24,7 @@ private:
     void DmNewDpi(int iDpi) noexcept;
     void DmUpdateFixedSize() noexcept;
 
-    void OnDestory() noexcept;
+    void OnDestroy() noexcept;
     LRESULT OnCreate(CREATESTRUCT* pcs) noexcept;
 public:
     ECK_W_NONATTACHABLE(CWindowMain);

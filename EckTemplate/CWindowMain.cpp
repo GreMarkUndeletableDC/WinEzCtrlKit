@@ -14,7 +14,7 @@ void CWindowMain::DmUpdateFixedSize() noexcept
 {
 }
 
-void CWindowMain::OnDestory() noexcept
+void CWindowMain::OnDestroy() noexcept
 {
     DeleteObject(m_hFont);
     m_hFont = nullptr;
@@ -22,7 +22,7 @@ void CWindowMain::OnDestory() noexcept
 
 LRESULT CWindowMain::OnCreate(CREATESTRUCT* pcs) noexcept
 {
-    eck::PtcCurrent()->UpdateDefaultColor();
+    eck::TcCurrent()->UpdateDefaultColor();
 
     m_iDpi = eck::GetDpi(Handle);
     m_hFont = eck::DftCreate(m_iDpi);
@@ -119,15 +119,15 @@ LRESULT CWindowMain::OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept
     case WM_CREATE:
         return OnCreate((CREATESTRUCT*)lParam);
     case WM_DESTROY:
-        OnDestory();
+        OnDestroy();
         PostQuitMessage(0);
         return 0;
 
     case WM_SYSCOLORCHANGE:
-        eck::MsgOnSystemColorChangeMainWindow(Handle, wParam, lParam);
+        eck::TcUpdateSystemColor(Handle, wParam, lParam);
         break;
     case WM_SETTINGCHANGE:
-        eck::MsgOnSettingChangeMainWindow(Handle, wParam, lParam);
+        eck::TcUpdateImmersiveColor(Handle, wParam, lParam);
         break;
     case WM_DPICHANGED:
         DmNewDpi(HIWORD(wParam));

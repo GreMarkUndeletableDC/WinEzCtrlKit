@@ -59,7 +59,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     }
     delete pWnd;
     delete App;
-    eck::ThreadUninitialize();
+    eck::TcUninitialize();
     eck::Uninitialize();
     CoUninitialize();
     return (int)msg.wParam;

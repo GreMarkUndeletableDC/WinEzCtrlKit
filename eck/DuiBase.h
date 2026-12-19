@@ -1120,7 +1120,7 @@ public:
             return 0;
 
         case WM_SETTINGCHANGE:
-            if (m_bAutoTheme && IsColorSchemeChangeMessage(lParam))
+            if (m_bAutoTheme && IsImmersiveColorChangeMessage(lParam))
             {
                 RdLockUpdate();
                 TmSwitchTheme(ShouldAppsUseDarkMode());

@@ -1,8 +1,8 @@
 ﻿#pragma once
-#include "WindowHelper.h"
 #include "ILayout.h"
 #include "CEventChain.h"
 #include "CString.h"
+#include "ThreadContext.h"
 
 ECK_NAMESPACE_BEGIN
 enum class FrameType
@@ -133,11 +133,11 @@ struct BBMSG
     LRESULT lResult;
 };
 
-EckInline CWindow* CWindowFromHandle(HWND hWnd) noexcept { return PtcCurrent()->WmAt(hWnd); }
+EckInline CWindow* CWindowFromHandle(HWND hWnd) noexcept { return TcCurrent()->WmAt(hWnd); }
 
 class CWindow : public ILayout
 {
-    friend HHOOK BeginCbtHook(CWindow*, FWindowCreating) noexcept;
+    friend LRESULT CALLBACK Detail::HookCbtCreateWindow(int, WPARAM, LPARAM) noexcept;
 public:
     ECK_RTTI(CWindow, ILayout);
 protected:
@@ -146,6 +146,14 @@ protected:
     CEventChain<InterceptDelete_T, LRESULT, CWindow*, UINT, WPARAM, LPARAM> m_ec{};
 public:
     using HSlot = decltype(m_ec)::HSlot;
+private:
+    void OnCbtCreateWindow(HWND hWnd, CBT_CREATEWNDW* pcw) noexcept
+    {
+        EckAssert(!m_hWnd);
+        m_pfnRealProc = (WNDPROC)SetWindowLongPtrW(
+            hWnd, GWLP_WNDPROC, (LONG_PTR)&CWindow::EckWindowProcedure);
+        m_hWnd = hWnd;
+    }
 protected:
     template<class T>
     EckInline void NmFillHeader(T& nm, UINT uCode) const noexcept
@@ -193,7 +201,7 @@ public:
 
     static LRESULT CALLBACK EckWindowProcedure(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept
     {
-        const auto pCtx = PtcCurrent();
+        const auto pCtx = TcCurrent();
         const auto e = pCtx->WmAtInternal(hWnd);
         EckAssert(e);
 
@@ -304,7 +312,7 @@ public:
 #ifdef _DEBUG
         // 对于已添加进映射的窗口，CWindow的生命周期必须在窗口生命周期之内
         if (m_hWnd)
-            EckAssert(((PtcCurrent()->WmAt(m_hWnd) == this) ? (!m_hWnd) : true));
+            EckAssert(((TcCurrent()->WmAt(m_hWnd) == this) ? (!m_hWnd) : true));
 #endif // _DEBUG
     }
 
@@ -312,7 +320,7 @@ public:
     virtual void Attach(HWND hWnd) noexcept
     {
         EckAssert(!m_hWnd);// 当前类必须未持有句柄
-        const auto ptc = PtcCurrent();
+        const auto ptc = TcCurrent();
         EckAssert(!ptc->WmAt(hWnd));// 新句柄必须未被CWindow持有
         m_hWnd = hWnd;
         ptc->WmAdd(hWnd, this, !(GetStyle() & WS_CHILD));
@@ -321,7 +329,7 @@ public:
     {
         HWND hWnd{};
         std::swap(hWnd, m_hWnd);
-        const auto ptc = PtcCurrent();
+        const auto ptc = TcCurrent();
         EckAssert(ptc->WmAt(hWnd) == this);// 检查匹配性
         ptc->WmRemove(hWnd);
         return hWnd;
@@ -341,10 +349,10 @@ public:
         int x, int y, int cx, int cy, HWND hParent, HMENU hMenu, HINSTANCE hInst, void* pParam,
         FWindowCreating pfnCreatingProc = nullptr) noexcept
     {
-        BeginCbtHook(this, pfnCreatingProc);
+        TcPreCreateWindow(this, pfnCreatingProc);
         CreateWindowExW(dwExStyle, pszClass, pszText, dwStyle,
             x, y, cx, cy, hParent, hMenu, hInst, pParam);
-        EndCbtHook();
+        TcPostCreateWindow();
         return m_hWnd;
     }
 
@@ -390,7 +398,7 @@ public:
         auto hParent = GetParent(Handle);
         if (!hParent)
             return 0;
-        const auto pCtx = PtcCurrent();
+        const auto pCtx = TcCurrent();
         BBMSG Msg{ this, uMsg, wParam, lParam };
         while (hParent)
         {

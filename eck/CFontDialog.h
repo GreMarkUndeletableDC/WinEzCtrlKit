@@ -13,10 +13,12 @@ public:
         HWND hParent,
         _In_reads_bytes_(sizeof(CHOOSEFONTW)) void* pData = nullptr) noexcept override
     {
-        BeginCbtHook(this);
+        TcPreCreateWindow(this);
         const auto p = (CHOOSEFONTW*)pData;
         p->hwndOwner = hParent;
-        return ChooseFontW(p);
+        const auto r = ChooseFontW(p);
+        TcPostCreateWindow();
+        return r;
     }
 
 #if !ECK_OPT_NO_DWRITE && !ECK_OPT_NO_DARKMODE
@@ -47,7 +49,7 @@ public:
                 const auto pszBuf = (PWSTR)_malloca((cch + 1) * sizeof(WCHAR));
                 ::SendMessageW(pdis->hwndItem, CB_GETLBTEXT,
                     pdis->itemID, (LPARAM)pszBuf);
-                const auto* const ptc = PtcCurrent();
+                const auto* const ptc = TcCurrent();
 
                 bool bDelFont{};
                 HFONT hFont{};
@@ -80,8 +82,8 @@ public:
                 }
                 else
                 {
-                    SetTextColor(pdis->hDC, ptc->crDefText);
-                    SetDCBrushColor(pdis->hDC, ptc->crDefBkg);
+                    SetTextColor(pdis->hDC, ptc->crText);
+                    SetDCBrushColor(pdis->hDC, ptc->crBack);
                 }
                 SetBkMode(pdis->hDC, TRANSPARENT);
                 const auto iDpi = GetDeviceCaps(pdis->hDC, LOGPIXELSX);
@@ -97,7 +99,7 @@ public:
                 if (pdis->CtlID == 0x473)// 画颜色块
                 {
                     const auto cyBorder = DaGetSystemMetrics(SM_CYBORDER, iDpi);
-                    SetDCPenColor(pdis->hDC, ptc->crDefText);
+                    SetDCPenColor(pdis->hDC, ptc->crText);
                     SetDCBrushColor(pdis->hDC, (COLORREF)
                         ::SendMessageW(pdis->hwndItem, CB_GETITEMDATA,
                             pdis->itemID, 0));
@@ -131,7 +133,7 @@ public:
             ScreenToClient(Handle, &rc);
             if (IsRectsIntersect(ps.rcPaint, rc))
             {
-                const auto* const ptc = PtcCurrent();
+                const auto* const ptc = TcCurrent();
                 const auto hCBBColor = GetDlgItem(Handle, 0x473);
                 COLORREF cr{ CLR_INVALID };
                 if (GetWindowLongPtrW(hCBBColor, GWL_STYLE) & WS_VISIBLE)
@@ -142,9 +144,9 @@ public:
                             ::SendMessageW(hCBBColor, CB_GETCURSEL, 0, 0), 0);
                 }
                 if (cr == CLR_INVALID)
-                    cr = ptc->crDefText;
+                    cr = ptc->crText;
                 SetTextColor(ps.hdc, cr);
-                SetDCBrushColor(ps.hdc, ptc->crDefBkg);
+                SetDCBrushColor(ps.hdc, ptc->crBack);
                 FillRect(ps.hdc, &rc, GetStockBrush(DC_BRUSH));
                 SetBkMode(ps.hdc, TRANSPARENT);
 

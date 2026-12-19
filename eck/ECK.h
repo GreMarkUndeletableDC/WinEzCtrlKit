@@ -90,6 +90,7 @@ __pragma(warning(disable : 5260))
 #include <concepts>
 #include <numeric>
 #include <any>
+#include <deque>
 
 #include "../ThirdPartyLibrary/Detours/detours.h"
 
@@ -795,17 +796,6 @@ enum class RegistryRoot : BYTE
 };
 EckInline HKEY RegistryRootToKey(RegistryRoot e) noexcept { return HKEY(ULONG_PTR((ULONG)e | 0x80000000ul)); }
 
-// 冒泡消息类别
-enum : BYTE
-{
-    BBWM_INPUT = 1u << 0,   // 冒泡输入消息
-    BBWM_NOTIFY = 1u << 1,  // 冒泡通知消息
-    BBWM_ALL = 1u << 2,     // 冒泡所有消息，一般不使用
-    // EckWindowProcedure不应调用CWindow::BubbleMessage，由应用程序自行处理
-    // 此时上述所有标志失效
-    BBWM_DEF_NO_BUBBLE = 1u << 3,
-};
-
 enum class ImageMode : BYTE
 {
     TopLeft,
@@ -953,144 +943,9 @@ Result Initialize(
 void Uninitialize() noexcept;
 #pragma endregion Initialize
 
-#pragma region Thread
-class CWindow;
-struct ThreadContext;
-
-using FQueueCallback = void(*)(void* pCtx);
-namespace Detail
-{
-    struct QueuedCallback
-    {
-        UINT nPriority; // 值越小优先级越高
-        std::variant<std::function<void()>, void*> Callback;
-        ULONGLONG Tag;
-
-        EckInlineNdCe std::weak_ordering operator<=>(const QueuedCallback& x) const
-        {
-            return nPriority <=> x.nPriority;
-        }
-    };
-
-    struct QueuedCallbackQueue
-    {
-        DWORD dwTid{};
-        std::vector<QueuedCallback> q{};
-        RTL_SRWLOCK Lk{};
-
-        QueuedCallbackQueue() noexcept;
-
-        template<class F>
-        void EnQueueCallback(F&& fnCallback, UINT nPriority = UINT_MAX,
-            bool bWakeUiThread = true, ULONGLONG Tag = 0ull,
-            bool bClearExistingTag = false) noexcept
-        {
-            RtlAcquireSRWLockExclusive(&Lk);
-            if (bClearExistingTag && !q.empty())
-            {
-                for (size_t i{ q.size() - 1 }; i; --i)
-                {
-                    if (q[i].Tag == Tag)
-                        q.erase(q.begin() + i);
-                }
-            }
-            q.emplace_back(nPriority,
-                std::function<void()>{ std::forward<F>(fnCallback) }, Tag);
-            std::push_heap(q.begin(), q.end());
-            RtlReleaseSRWLockExclusive(&Lk);
-            if (bWakeUiThread)
-                PostThreadMessageW(dwTid, WM_NULL, 0, 0);
-        }
-
-        void EnQueueCoroutine(void* pCoroutine, UINT nPriority = UINT_MAX,
-            bool bWakeUiThread = true, ULONGLONG Tag = 0ull,
-            bool bClearExistingTag = false) noexcept;
-
-        void UnlockedDeQueue() noexcept;
-    };
-}
-
-using FWindowCreating = void(*)(HWND hWnd, CBT_CREATEWNDW* pcs, ThreadContext* ptc);
-struct ThreadContext
-{
-    struct WINDOW
-    {
-        CWindow* pWnd;
-        bool bTopLevel;
-        BYTE uBubbleFlags;
-    };
-    //-------窗口映射
-    std::unordered_map<HWND, WINDOW> hmWnd{};
-    HHOOK hhkCbtCreate{};
-    CWindow* pCurrWnd{};                    // 当前正在创建窗口所属的CWindow指针
-    FWindowCreating pfnWndCreatingProc{};   // 当前创建窗口时要调用的过程
-    //-------暗色处理
-    // 不钩取GetSysColorBrush，因为它的返回值可以被删除，
-    // 因此也不钩取GetSysColor，以免两个应得到相同结果函数的行为不同
-    // 所有绘图操作显式使用下面的颜色字段，若某标准控件使用GetSysColor(Brush)，
-    // 则通过子类化或其他方式修改
-    HHOOK hhkCbtDarkMode{};     // 启用暗色支持CBT钩子句柄
-    COLORREF crDefText{};       // 默认前景色
-    COLORREF crDefBkg{};        // 默认背景色
-    COLORREF crDefBtnFace{};    // 默认BtnFace颜色
-    COLORREF crBlue1{};         // 蓝色
-    COLORREF crGray1{};         // 灰色
-    COLORREF crTip1{};          // 提示颜色
-    COLORREF crHiLightText{};   // 高亮文本颜色，用于适配高对比度主题
-
-    // 是否允许暗色CBT钩子设置窗口，设为FALSE可暂停Hook。
-    // 注意：务必在打开文件对话框前暂停Hook
-    bool bEnableDarkModeHook{ true };
-    bool bAutoNcDark{ true };// 自动调整非客户区暗色
-    bool bEnterCallback{};   // 当前是否在回调中
-    bool bAppDarkMode{};     // 当前是否处于暗色模式
-    //-------回调队列
-    HHOOK hhkMsgFilter{};       // 在菜单、模态对话框、拖动选择等的消息循环中保持处理UI线程的回调
-    Detail::QueuedCallbackQueue Callback{};
-    //
-    HWND hGhost{};
-
-    void WmAdd(HWND hWnd, CWindow* pWnd, bool bTopLevel) noexcept;
-    void WmRemove(HWND hWnd) noexcept;
-    CWindow* WmAt(HWND hWnd) const noexcept;
-    WINDOW* WmAtInternal(HWND hWnd) noexcept;
-    // BBWM_*
-    void WmSetBubbleFlags(HWND hWnd, BYTE uFlags) noexcept;
-
-    void TwmMarkTopLevel(HWND hWnd, bool bTopLevel) noexcept;
-    WINDOW TwmAt(HWND hWnd) noexcept;
-    void TwmEnableNcDarkMode(bool bDark) noexcept;
-    void TwmBroadcastThemeChanged() noexcept;
-
-    void UpdateDefaultColor() noexcept;
-    void DoCallback() noexcept;
-
-    HWND CreateGhostWindow(bool bMsgOnly = false) noexcept;
-};
-
-DWORD GetThreadContextTlsSlot() noexcept;
-// 初始化线程上下文。
-// 在调用线程上初始化线程上下文，在使用任何ECK窗口功能前必须调用此函数
-void ThreadInitialize() noexcept;
-// 反初始化线程上下文。
-// 调用此函数后不允许使用任何ECK窗口对象
-void ThreadUninitialize() noexcept;
-
-EckInlineNd ThreadContext* PtcCurrent() noexcept { return (ThreadContext*)TlsGetValue(GetThreadContextTlsSlot()); }
-
-HHOOK BeginCbtHook(CWindow* pCurrWnd, FWindowCreating pfnCreatingProc = nullptr) noexcept;
-bool EndCbtHook() noexcept;
-
-/// <summary>
-/// 过滤消息。
-/// 若使用了任何ECK窗口对象，则必须在翻译按键和派发消息之前调用此函数
-/// </summary>
-/// <param name="Msg">即将处理的消息</param>
-/// <returns>若返回值为TRUE，则不应继续处理消息；否则应正常进行剩余步骤</returns>
-bool PreTranslateMessage(const MSG& Msg) noexcept;
-#pragma endregion Thread
-
 void InitializePrivateApi() noexcept;
+
+class CWindow;
 
 #if ECK_OPT_NO_DARKMODE
 EckInlineCe HRESULT UxfMenuInitialize(CWindow* pWnd) { return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED); }

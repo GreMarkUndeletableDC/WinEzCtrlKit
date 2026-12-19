@@ -26,7 +26,7 @@ private:
     int m_xyMin{},
         m_xyMax{};
 
-    COLORREF m_crBk = CLR_DEFAULT;
+    COLORREF m_crBack = CLR_DEFAULT;
     COLORREF m_crMark = 0xFFCC66;
     BYTE m_byMarkAlpha = 0xA0;
 
@@ -173,7 +173,7 @@ public:
         {
             PAINTSTRUCT ps;
             BeginPaint(Handle, &ps);
-            SetDCBrushColor(ps.hdc, m_crBk == CLR_DEFAULT ? PtcCurrent()->crDefBkg : m_crBk);
+            SetDCBrushColor(ps.hdc, m_crBack == CLR_DEFAULT ? TcCurrent()->crBack : m_crBack);
             FillRect(ps.hdc, &ps.rcPaint, GetStockBrush(DC_BRUSH));
             EndPaint(Handle, &ps);
         }
@@ -251,7 +251,7 @@ public:
     {
         if (i == 0)
         {
-            m_crBk = cr;
+            m_crBack = cr;
             Redraw();
         }
         else if (i == 1)
@@ -272,7 +272,7 @@ public:
     EckInline COLORREF GetColor(int i) const noexcept
     {
         if (i == 0)
-            return m_crBk;
+            return m_crBack;
         else if (i == 1)
             return m_crMark;
         else

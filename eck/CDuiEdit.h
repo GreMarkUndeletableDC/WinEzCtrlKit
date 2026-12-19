@@ -1406,12 +1406,12 @@ inline COLORREF CEditTextHost::TxGetSysColor(int nIndex)
     case COLOR_WINDOWTEXT:
     {
         const auto v = m_pEdit->GetTheme()->GetColorOptional(IdCrFore);
-        return v ? ArgbToColorref(v.value()) : PtcCurrent()->crDefText;
+        return v ? ArgbToColorref(v.value()) : TcCurrent()->crText;
     }
     case COLOR_WINDOW:
     {
         const auto v = m_pEdit->GetTheme()->GetColorOptional(IdCrBack);
-        return v ? ArgbToColorref(v.value()) : PtcCurrent()->crDefBkg;
+        return v ? ArgbToColorref(v.value()) : TcCurrent()->crBack;
     }
     }
     return GetSysColor(nIndex);

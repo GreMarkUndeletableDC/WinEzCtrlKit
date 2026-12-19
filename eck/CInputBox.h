@@ -36,11 +36,17 @@ struct INPUTBOXOPT
     CEditExt::InputMode eInputMode;
 };
 
-class CInputBox : public CDialogNew
+class CInputBox : public CDialogExt
 {
 public:
-    ECK_RTTI(CInputBox, CDialogNew);
+    ECK_RTTI(CInputBox, CDialogExt);
     ECK_W_NONATTACHABLE(CInputBox);
+public:
+    static constexpr int TextPadding = 6;
+    static constexpr int Margin = 10;
+    static constexpr int ButtonWidth = 80;
+    static constexpr int ButtonHeight = 32;
+    static constexpr int MultiLineEditHeight = 100;
 private:
     INPUTBOXOPT* m_pOpt{};
 
@@ -59,13 +65,11 @@ private:
     int m_cySingleLineText{};
 
     int m_iDpi{ USER_DEFAULT_SCREEN_DPI };
-    ECK_DS_BEGIN(DPIS)
-        ECK_DS_ENTRY(TextPadding, 6)
-        ECK_DS_ENTRY(Margin, 10)
-        ECK_DS_ENTRY(cxBT, 80)
-        ECK_DS_ENTRY(cyBT, 32)
-        ;
-    ECK_DS_END_VAR(m_Ds);
+
+    EckInlineNdCe int DpiSize(int i) const noexcept
+    {
+        return DpiScale(i, m_iDpi);
+    }
 
     void UpdateTextMetrics() noexcept
     {
@@ -73,41 +77,47 @@ private:
         SelectObject(hCDC, m_hFont);
         TEXTMETRICW tm;
         GetTextMetricsW(hCDC, &tm);
-        m_cySingleLineText = tm.tmHeight + m_Ds.TextPadding * 2;
+        m_cySingleLineText = tm.tmHeight + DpiSize(TextPadding) * 2;
         DeleteDC(hCDC);
     }
 
     void UpdateDpi(int iDpi) noexcept
     {
         m_iDpi = iDpi;
-        UpdateDpiSize(m_Ds, iDpi);
     }
 
     void UpdateDpiControlSize() noexcept
     {
-        HDWP hDwp = BeginDeferWindowPos(3);
-        int y = m_Ds.Margin + m_Ds.TextPadding * 2 + m_cyMainTip + m_cyTip;
-        const int cyED = ((m_pOpt->uFlags & IPBF_MULTILINE) ?
-            m_cyClient - y - m_Ds.TextPadding - m_Ds.cyBT - m_Ds.Margin :
-            m_cySingleLineText);
+        const auto dMargin = DpiSize(Margin);
+        const auto dTextPadding = DpiSize(TextPadding);
+        const auto cxButton = DpiSize(ButtonWidth);
+        const auto cyButton = DpiSize(ButtonHeight);
+
+        auto hDwp = BeginDeferWindowPos(3);
+
+        int y = dMargin + dTextPadding * 2 + m_cyMainTip + m_cyTip;
+        const int cyEdit =
+            (m_pOpt->uFlags & IPBF_MULTILINE) ?
+            (m_cyClient - y - dTextPadding - cyButton - dMargin) :
+            m_cySingleLineText;
         hDwp = DeferWindowPos(hDwp, m_ED.Handle, nullptr,
-            m_Ds.Margin,
+            dMargin,
             y,
-            m_cxClient - m_Ds.Margin * 2,
-            cyED,
+            m_cxClient - dMargin * 2,
+            cyEdit,
             SWP_NOZORDER | SWP_NOACTIVATE);
-        y = m_cyClient - m_Ds.Margin - m_Ds.cyBT;
+        y = m_cyClient - dMargin - cyButton;
         hDwp = DeferWindowPos(hDwp, m_BTCancel.Handle, nullptr,
-            m_cxClient - m_Ds.Margin - m_Ds.cxBT,
+            m_cxClient - dMargin - cxButton,
             y,
-            m_Ds.cxBT,
-            m_Ds.cyBT,
+            cxButton,
+            cyButton,
             SWP_NOZORDER | SWP_NOACTIVATE);
         hDwp = DeferWindowPos(hDwp, m_BTOk.Handle, nullptr,
-            m_cxClient - m_Ds.Margin - m_Ds.cxBT * 2 - m_Ds.TextPadding,
+            m_cxClient - dMargin - cxButton * 2 - dTextPadding,
             y,
-            m_Ds.cxBT,
-            m_Ds.cyBT,
+            cxButton,
+            cyButton,
             SWP_NOZORDER | SWP_NOACTIVATE);
 
         EndDeferWindowPos(hDwp);
@@ -115,16 +125,36 @@ private:
 
     void UpdateThemeSize() noexcept
     {
-        HDC hCDC = CreateCompatibleDC(nullptr);
-        RECT rc{ 0,0,m_cxClient - m_Ds.Margin * 2,m_cyClient };
-        DTTOPTS Opt{ sizeof(DTTOPTS),DTT_CALCRECT };
-        DrawThemeTextEx(m_hTheme, hCDC, TEXT_MAININSTRUCTION, 0, m_pOpt->pszMainTip, -1,
-            DT_NOPREFIX | DT_EDITCONTROL | DT_WORDBREAK | DT_CALCRECT, &rc, &Opt);
+        RECT rc;
+        DTTOPTS Opt{ sizeof(DTTOPTS), DTT_CALCRECT };
+        const auto dMargin = DpiSize(Margin);
+
+        const auto hCDC = CreateCompatibleDC(nullptr);
+
+        rc = { 0, 0, m_cxClient - dMargin * 2, m_cyClient };
+        DrawThemeTextEx(
+            m_hTheme,
+            hCDC,
+            TEXT_MAININSTRUCTION,
+            0,
+            m_pOpt->pszMainTip,
+            -1,
+            DT_NOPREFIX | DT_EDITCONTROL | DT_WORDBREAK | DT_CALCRECT,
+            &rc,
+            &Opt);
         m_cyMainTip = rc.bottom;
 
-        rc = { 0,0,m_cxClient - m_Ds.Margin * 2,m_cyClient };
-        DrawThemeTextEx(m_hTheme, hCDC, TEXT_BODYTEXT, 0, m_pOpt->pszTip, -1,
-            DT_NOPREFIX | DT_EDITCONTROL | DT_WORDBREAK | DT_CALCRECT, &rc, &Opt);
+        rc = { 0, 0, m_cxClient - dMargin * 2, m_cyClient };
+        DrawThemeTextEx(
+            m_hTheme,
+            hCDC,
+            TEXT_BODYTEXT,
+            0,
+            m_pOpt->pszTip,
+            -1,
+            DT_NOPREFIX | DT_EDITCONTROL | DT_WORDBREAK | DT_CALCRECT,
+            &rc,
+            &Opt);
         m_cyTip = rc.bottom;
         DeleteDC(hCDC);
     }
@@ -158,21 +188,20 @@ private:
 public:
     bool PreTranslateMessage(const MSG& Msg) noexcept override
     {
-        if (Msg.message == WM_KEYDOWN)
+        if (Msg.message == WM_KEYDOWN &&
+            Msg.wParam == 'C' &&
+            (GetAsyncKeyState(VK_CONTROL) & 0x8000))
         {
-            if (Msg.wParam == 'C' && (GetAsyncKeyState(VK_CONTROL) & 0x8000))
+            if (GetFocus() == m_ED.Handle)
             {
-                if (GetFocus() == m_ED.Handle)
-                {
-                    int iSelBegin, iSelEnd;
-                    m_ED.GetSelection(&iSelBegin, &iSelEnd);
-                    if (iSelBegin != iSelEnd)
-                        goto NoCopy;
-                }
-                OnCopy();
-                MessageBeep(MB_OK);
-            NoCopy:;
+                int iSelBegin, iSelEnd;
+                m_ED.GetSelection(&iSelBegin, &iSelEnd);
+                if (iSelBegin != iSelEnd)
+                    goto NoCopy;
             }
+            OnCopy();
+            MessageBeep(MB_OK);
+        NoCopy:;
         }
         return __super::PreTranslateMessage(Msg);
     }
@@ -215,21 +244,27 @@ public:
         UpdateThemeSize();
         if (m_pOpt->uFlags & IPBF_FIXWIDTH)
         {
-            RECT rc{ 0,0, rcClient.right,
-                m_cyMainTip + m_cyTip + m_Ds.TextPadding * 3 + m_Ds.cyBT + m_Ds.Margin * 2 +
-                (IsBitSet(m_pOpt->uFlags,IPBF_MULTILINE) ?
-                    DpiScale(100, m_iDpi) : m_cySingleLineText)
-            };
+            RECT rc{ 0, 0, rcClient.right, 0 };
+            rc.bottom =
+                m_cyMainTip + m_cyTip + DpiSize(TextPadding) * 3 +
+                DpiSize(ButtonHeight) + DpiSize(Margin) * 2 +
+                (IsBitSet(m_pOpt->uFlags, IPBF_MULTILINE) ?
+                    DpiSize(MultiLineEditHeight) : m_cySingleLineText);
+
             DaAdjustWindowRectEx(&rc, GetStyle(), false, GetExStyle(), m_iDpi);
 
             POINT pt;
             if (IsBitSet(m_pOpt->uFlags, IPBF_CENTERPARENT))
-                pt = CalculateCenterWindowPosition(HWND(lParam), rc.right - rc.left, rc.bottom - rc.top);
+                pt = CalculateCenterWindowPosition(
+                    (HWND)lParam, rc.right - rc.left, rc.bottom - rc.top);
             else if (IsBitSet(m_pOpt->uFlags, IPBF_CENTERSCREEN))
-                pt = CalculateCenterWindowPosition(nullptr, rc.right - rc.left, rc.bottom - rc.top);
+                pt = CalculateCenterWindowPosition(
+                    nullptr, rc.right - rc.left, rc.bottom - rc.top);
             else
-                pt = { m_pOpt->x,m_pOpt->y };
-            SetWindowPos(Handle, nullptr, pt.x, pt.y, rc.right - rc.left, rc.bottom - rc.top,
+                pt = { m_pOpt->x, m_pOpt->y };
+            SetWindowPos(
+                Handle, nullptr,
+                pt.x, pt.y, rc.right - rc.left, rc.bottom - rc.top,
                 SWP_NOZORDER | SWP_NOACTIVATE);
         }
         m_ED.SelectAll();
@@ -250,22 +285,34 @@ public:
         {
             PAINTSTRUCT ps;
             BeginPaint(Handle, wParam, ps);
-            const auto* const ptc = PtcCurrent();
-            SetDCBrushColor(ps.hdc, ptc->crDefBkg);
+            const auto* const ptc = TcCurrent();
+            SetDCBrushColor(ps.hdc, ptc->crBack);
             FillRect(ps.hdc, &ps.rcPaint, GetStockBrush(DC_BRUSH));
-            RECT rc
-            {
-                m_Ds.Margin,
-                m_Ds.Margin,
-                m_cxClient - m_Ds.Margin,
-                m_cyClient
-            };
-            DrawThemeTextEx(m_hTheme, ps.hdc, TEXT_MAININSTRUCTION, 0, m_pOpt->pszMainTip, -1,
-                DT_NOPREFIX | DT_EDITCONTROL | DT_WORDBREAK | DT_NOCLIP, &rc, nullptr);
 
-            rc.top += (m_cyMainTip + m_Ds.TextPadding);
-            DrawThemeTextEx(m_hTheme, ps.hdc, TEXT_BODYTEXT, 0, m_pOpt->pszTip, -1,
-                DT_NOPREFIX | DT_EDITCONTROL | DT_WORDBREAK | DT_NOCLIP, &rc, nullptr);
+            const auto dMargin = DpiSize(Margin);
+            RECT rc{ dMargin, dMargin, m_cxClient - dMargin, m_cyClient };
+            DrawThemeTextEx(
+                m_hTheme,
+                ps.hdc,
+                TEXT_MAININSTRUCTION,
+                0,
+                m_pOpt->pszMainTip,
+                -1,
+                DT_NOPREFIX | DT_EDITCONTROL | DT_WORDBREAK | DT_NOCLIP,
+                &rc,
+                nullptr);
+
+            rc.top += (m_cyMainTip + DpiSize(TextPadding));
+            DrawThemeTextEx(
+                m_hTheme,
+                ps.hdc,
+                TEXT_BODYTEXT,
+                0,
+                m_pOpt->pszTip,
+                -1,
+                DT_NOPREFIX | DT_EDITCONTROL | DT_WORDBREAK | DT_NOCLIP,
+                &rc,
+                nullptr);
             EndPaint(Handle, wParam, ps);
         }
         return 0;

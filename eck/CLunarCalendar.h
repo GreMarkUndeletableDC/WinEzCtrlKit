@@ -23,7 +23,7 @@ public:
     WCHAR m_szWeek[7][5]{};
 
     COLORREF m_crText{ CLR_DEFAULT };
-    COLORREF m_crBkg{ CLR_DEFAULT };
+    COLORREF m_crBack{ CLR_DEFAULT };
 
     BITBOOL m_bShowBorder : 1{ false };
 
@@ -39,11 +39,11 @@ public:
     void Paint(HDC hDC, const RECT& rcPaint) noexcept
     {
         const RECT rcClient{ 0, 0, m_cxClient, m_cyClient };
-        if (m_crBkg == CLR_DEFAULT)
+        if (m_crBack == CLR_DEFAULT)
             DrawThemeBackground(m_hTheme, hDC, MC_BACKGROUND, 0, &rcClient, nullptr);
         else
         {
-            SetDCBrushColor(hDC, m_crBkg);
+            SetDCBrushColor(hDC, m_crBack);
             FillRect(hDC, &rcClient, GetStockBrush(DC_BRUSH));
         }
         if (m_bShowBorder)

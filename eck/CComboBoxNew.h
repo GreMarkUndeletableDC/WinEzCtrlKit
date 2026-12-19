@@ -62,7 +62,7 @@ protected:
 
     void OnPaint(HWND hWnd, WPARAM wParam) noexcept
     {
-        const auto* const ptc = PtcCurrent();
+        const auto* const ptc = TcCurrent();
         PAINTSTRUCT ps;
         BeginPaint(hWnd, wParam, ps);
 
@@ -75,7 +75,7 @@ protected:
         ne.lItemlParam = 0;
         ne.crBk = CLR_DEFAULT;
         ne.iPartId = 0;
-        ne.crText = ptc->crDefText;
+        ne.crText = ptc->crText;
         if (m_bDisabled)
         {
             ne.iStateId = CBRO_DISABLED;
@@ -103,7 +103,7 @@ protected:
         if (lRet & CDRF_SKIPDEFAULT)
             goto SkipDef;
 
-        SetDCBrushColor(ne.hdc, ptc->crDefBkg);
+        SetDCBrushColor(ne.hdc, ptc->crBack);
         FillRect(ne.hdc, &ps.rcPaint, GetStockBrush(DC_BRUSH));
 
         switch (m_eView)

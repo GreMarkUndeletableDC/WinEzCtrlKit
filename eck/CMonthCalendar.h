@@ -230,7 +230,7 @@ public:
 
     EckInline void SetCorrectColor() const noexcept
     {
-        SetColor(MCSC_BACKGROUND, PtcCurrent()->crDefBkg);
+        SetColor(MCSC_BACKGROUND, TcCurrent()->crBack);
     }
 };
 ECK_NAMESPACE_END

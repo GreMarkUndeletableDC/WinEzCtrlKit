@@ -59,7 +59,7 @@ public:
         {
             PAINTSTRUCT ps;
             BeginPaint(Handle, &ps);
-            SetDCBrushColor(ps.hdc, PtcCurrent()->crDefBkg);
+            SetDCBrushColor(ps.hdc, TcCurrent()->crBack);
             FillRect(ps.hdc, &ps.rcPaint, GetStockBrush(DC_BRUSH));
             if (!m_bCaptured)
                 DrawIcon(ps.hdc, 0, 0, (HICON)(m_hcNormal ? m_hcNormal : m_hcDef));

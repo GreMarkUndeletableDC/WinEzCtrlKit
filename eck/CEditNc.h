@@ -189,10 +189,10 @@ public:
         }
         else
         {
-            const auto* const ptc = PtcCurrent();
-            SetDCBrushColor(hDC, m_crBk != CLR_DEFAULT ? m_crBk : ptc->crDefBkg);
+            const auto* const ptc = TcCurrent();
+            SetDCBrushColor(hDC, m_crBack != CLR_DEFAULT ? m_crBack : ptc->crBack);
             FillRect(hDC, &m_rcBtn, GetStockBrush(DC_BRUSH));
-            crOld = SetTextColor(hDC, m_crText != CLR_DEFAULT ? m_crText : ptc->crDefText);
+            crOld = SetTextColor(hDC, m_crText != CLR_DEFAULT ? m_crText : ptc->crText);
         }
 
         const int iOldMode = SetBkMode(hDC, TRANSPARENT);
