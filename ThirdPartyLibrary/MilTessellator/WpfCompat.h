@@ -11,7 +11,7 @@
 #define NOMINMAX 1
 #endif
 
-#include "../../eck/ITessellationHost.h"
+#include "../../eck/KwTessellation.h"
 #include "../../eck/CMemorySet.h"
 
 

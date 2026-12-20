@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "../../eck/ITessellationHost.h"
+#include "../../eck/KwTessellation.h"
 #include "WpfCompat.h"
 
 ECK_MIL_TESS_NAMESPACE_BEGIN

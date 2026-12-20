@@ -1,5 +1,6 @@
 ﻿#pragma once
-#ifndef ECK_INCLUDE_KW_TESS
+#if !ECK_INCLUDE_KW_TESS
+#undef ECK_INCLUDE_KW_TESS
 #define ECK_INCLUDE_KW_TESS 1
 #endif
 

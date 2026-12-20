@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "CDuiScrollBar.h"
+#include "DuiScrollBar.h"
 #include "TextServicesDefine.h"
 
 #include <RichOle.h>

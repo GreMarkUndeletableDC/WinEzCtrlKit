@@ -185,7 +185,7 @@ void InitializeNewApi() noexcept
 const CStringW& GetRunningPath() noexcept { return g_rsRunningDir; }
 
 #pragma region ScrollBarHook
-#if ECK_SBHOOK_INCLUDED
+#if ECK_INCLUDE_SB_HOOK
 using FSetScrollInfo = int(WINAPI*)(HWND, int, const SCROLLINFO*, BOOL);
 using FGetScrollInfo = BOOL(WINAPI*)(HWND, int, SCROLLINFO*);
 using FShowScrollBar = BOOL(WINAPI*)(HWND, int, BOOL);
@@ -215,7 +215,7 @@ static BOOL WINAPI NewShowScrollBar(HWND hWnd, int nBar, BOOL bShow)
         return pThis->HkShowScrollBar(hWnd, nBar, bShow);
     return s_pfnShowScrollBar(hWnd, nBar, bShow);
 }
-#endif// ECK_SBHOOK_INCLUDED
+#endif// ECK_INCLUDE_SB_HOOK
 #pragma endregion ScrollBarHook
 
 void UxfInitialize() noexcept;
@@ -450,13 +450,13 @@ Result Initialize(
         UxfInitialize();
 #endif// !ECK_OPT_NO_DARKMODE
 
-#if ECK_SBHOOK_INCLUDED
+#if ECK_INCLUDE_SB_HOOK
     DetourTransactionBegin();
     DetourAttach(&s_pfnSetScrollInfo, NewSetScrollInfo);
     DetourAttach(&s_pfnGetScrollInfo, NewGetScrollInfo);
     DetourAttach(&s_pfnShowScrollBar, NewShowScrollBar);
     DetourTransactionCommit();
-#endif // ECK_SBHOOK_INCLUDED
+#endif // ECK_INCLUDE_SB_HOOK
     return Result::Ok;
 }
 

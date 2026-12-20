@@ -4,7 +4,7 @@
 #include "CTrivialBuffer.h"
 #include "KwFlatten.h"
 #include "IGeometrySinkTransformer.h"
-#include "ITessellationHost.h"
+#include "KwTessellation.h"
 
 ECK_NAMESPACE_BEGIN
 ECK_KW2D_NAMESPACE_BEGIN

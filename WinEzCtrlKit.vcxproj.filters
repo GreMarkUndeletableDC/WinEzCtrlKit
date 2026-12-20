@@ -92,7 +92,7 @@
     <ClCompile Include="eck\CDrawPanel.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
-    <ClCompile Include="eck\CDuiButton.h">
+    <ClCompile Include="eck\DuiButton.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
     <ClCompile Include="eck\CDummyWindow.h">
@@ -623,7 +623,7 @@
     <ClCompile Include="eck\CEasyD2D.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
-    <ClCompile Include="eck\CEuiButton.h">
+    <ClCompile Include="eck\EuiButton.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
     <ClCompile Include="eck\CIcoFileReader.h">
@@ -674,16 +674,16 @@
     <ClCompile Include="eck\CCowByteBuffer.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
-    <ClCompile Include="eck\CDuiEdit.h">
+    <ClCompile Include="eck\DuiEdit.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
-    <ClCompile Include="eck\CDuiListView.h">
+    <ClCompile Include="eck\DuiListView.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
-    <ClCompile Include="eck\CDuiScrollBar.h">
+    <ClCompile Include="eck\DuiScrollBar.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
-    <ClCompile Include="eck\CDuiTrackBar.h">
+    <ClCompile Include="eck\DuiTrackBar.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
     <ClCompile Include="eck\DuiBase.h">
@@ -713,13 +713,13 @@
     <ClCompile Include="eck\UiScroll.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
-    <ClCompile Include="eck\CDuiHeader.h">
+    <ClCompile Include="eck\DuiHeader.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
-    <ClCompile Include="eck\CDuiLabel.h">
+    <ClCompile Include="eck\DuiLabel.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
-    <ClCompile Include="eck\CDuiTitleBar.h">
+    <ClCompile Include="eck\DuiTitleBar.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
     <ClCompile Include="eck\HttpStatus.h">
@@ -764,7 +764,7 @@
     <ClCompile Include="eck\UnicodeStringUtility.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
-    <ClCompile Include="eck\ITessellationHost.h">
+    <ClCompile Include="eck\KwTessellation.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
     <ClCompile Include="eck\ThreadContext.h">

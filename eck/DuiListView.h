@@ -1,6 +1,6 @@
 ﻿#pragma once
-#include "CDuiScrollBar.h"
-#include "CDuiHeader.h"
+#include "DuiScrollBar.h"
+#include "DuiHeader.h"
 #include "CD2DImageList.h"
 #include "RefPtr.h"
 #include "UiListController.h"
