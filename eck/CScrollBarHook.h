@@ -1,5 +1,9 @@
 ﻿#pragma once
-#define ECK_SBHOOK_INCLUDED 1
+#if !ECK_INCLUDE_SB_HOOK
+#undef ECK_INCLUDE_SB_HOOK
+#define ECK_INCLUDE_SB_HOOK 1
+#endif
+
 #include "CWindow.h"
 #include "CScrollView.h"
 

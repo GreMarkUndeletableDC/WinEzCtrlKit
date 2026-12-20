@@ -13,7 +13,7 @@
 #include <utility>
 
 #include "SkTypes.h"
-#include "../../eck/ITessellationHost.h"
+#include "../../eck/KwTessellation.h"
 
 ECK_SKIA_TESS_NAMESPACE_BEGIN
 class SkArenaAlloc {

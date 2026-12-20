@@ -1,5 +1,5 @@
 ﻿#include "pch.h"
 #include "..\eck\AutoLink.h"
 #include "..\eck\PchInclude.h"
-#include "..\eck\ITessellationHost.h"
+#include "..\eck\KwTessellation.h"
 #include "..\eck\ECK.cpp"

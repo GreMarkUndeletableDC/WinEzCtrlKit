@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "../../eck/ITessellationHost.h"
+#include "../../eck/KwTessellation.h"
 #include "WpfCompat.h"
 
 #include <span>
