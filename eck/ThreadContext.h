@@ -2,9 +2,29 @@
 #include "CSrwLock.h"
 #include "WindowHelper.h"
 
+#define ECK_OPT_DCOMP_WIN10 1
+#define ECK_OPT_DISPATCHER_QUEUE 1
+
+#if !ECK_OPT_NO_DCOMP
+#  include <dcomp.h>
+#if ECK_OPT_DCOMP_WIN10
+#  include <roapi.h>
+#  include <windows.ui.composition.desktop.h>
+#  include <windows.ui.composition.interop.h>
+#endif // ECK_OPT_DCOMP_WIN10
+#endif // !ECK_OPT_NO_DCOMP
+
+#if ECK_OPT_DISPATCHER_QUEUE
+#include <DispatcherQueue.h>
+#endif // ECK_OPT_DISPATCHER_QUEUE
+
 #include <coroutine>
 
 ECK_NAMESPACE_BEGIN
+#if ECK_OPT_DCOMP_WIN10
+namespace wuc = ABI::Windows::UI::Composition;
+#endif // ECK_OPT_DCOMP_WIN10
+
 namespace Detail
 {
     struct QueuedCallback
@@ -79,6 +99,21 @@ struct ThreadContext
     // --
     // 当前线程的不可见幽灵窗口，ECK不使用此字段，此字段放置于此以便应用程序使用
     HWND hGhost{};
+    // --
+#if ECK_OPT_DISPATCHER_QUEUE
+    ComPtr<ABI::Windows::System::IDispatcherQueue> pDispatcherQueue{};
+    ComPtr<ABI::Windows::System::IDispatcherQueueController> pDispatcherQueueController{};
+#endif // ECK_OPT_DISPATCHER_QUEUE
+    // -- DirectComposition
+#if !ECK_OPT_NO_DCOMP
+    ComPtr<IDCompositionDevice> pDCompositionDevice{};
+#  if ECK_OPT_DCOMP_WIN10
+    ComPtr<wuc::ICompositor> pCompositor{};
+    ComPtr<wuc::ICompositorInterop> pCompositorInterop{};
+    ComPtr<wuc::Desktop::ICompositorDesktopInterop> pCompositorDesktopInterop{};
+    ComPtr<wuc::ICompositionGraphicsDevice> pCompositionGraphicsDevice{};
+#endif // ECK_OPT_DCOMP_WIN10
+#endif // !ECK_OPT_NO_DCOMP
 
     void WmAdd(HWND hWnd, CWindow* pWnd, bool bTopLevel) noexcept
     {
@@ -206,7 +241,7 @@ struct ThreadContext
     {
         {
             const CSrwWriteGuard _{ Lock };
-            qCallback.emplace_back(std::forward<F>(Fn));
+            qCallback.emplace_back(std::function<void()>{ std::forward<F>(Fn) });
         }
         if (bWake)
             PostThreadMessageW(dwTid, WM_NULL, 0, 0);
@@ -251,6 +286,100 @@ struct ThreadContext
             bMsgOnly ? HWND_MESSAGE : nullptr,
             nullptr, g_hInstance, nullptr);
         return hGhost;
+    }
+
+    HRESULT InitializeDispatcherQueue() noexcept
+    {
+        if (pDispatcherQueueController)
+            return S_FALSE;
+        DispatcherQueueOptions Options{ sizeof(Options) };
+        Options.apartmentType = DQTAT_COM_STA;
+        Options.threadType = DQTYPE_THREAD_CURRENT;
+        const auto hr = CreateDispatcherQueueController(
+            Options, &pDispatcherQueueController);
+        if (SUCCEEDED(hr))
+            pDispatcherQueueController->get_DispatcherQueue(&pDispatcherQueue);
+        return hr;
+    }
+
+    // 为本线程创建Win8风格DirectComposition设备。
+    // 函数首先尝试调用DCompositionCreateDevice2，
+    // 若不可用或失败则回退调用DCompositionCreateDevice
+    HRESULT CreateDCompositionDevice() noexcept
+    {
+#if !ECK_OPT_NO_DCOMP
+        const auto hModDComp = LoadLibraryW(L"dcomp.dll");
+        if (!hModDComp)
+            return HRESULT_FROM_WIN32(NaGetLastError());
+        using FCreateDCompositionDevice = HRESULT(WINAPI*)(IDXGIDevice*, REFIID, void**);
+        using FCreateDCompositionDevice2 = HRESULT(WINAPI*)(IUnknown*, REFIID, void**);
+        const auto pfn = (FCreateDCompositionDevice)
+            GetProcAddress(hModDComp, "DCompositionCreateDevice");
+        const auto pfn2 = (FCreateDCompositionDevice2)
+            GetProcAddress(hModDComp, "DCompositionCreateDevice2");
+
+        HRESULT hr = E_NOTIMPL;
+        if (pfn2)
+        {
+#if !ECK_OPT_NO_D2D
+            if (g_pD2DDevice)
+                hr = pfn2(g_pD2DDevice, IID_PPV_ARGS(&pDCompositionDevice));
+            else
+#endif // !ECK_OPT_NO_D2D
+                hr = pfn2(g_pDxgiDevice, IID_PPV_ARGS(&pDCompositionDevice));
+        }
+        if (FAILED(hr) && pfn)
+            hr = pfn(g_pDxgiDevice, IID_PPV_ARGS(&pDCompositionDevice));
+        return hr;
+#else
+        return E_NOTIMPL;
+#endif // !ECK_OPT_NO_DCOMP
+    }
+
+    // 为本线程创建Win10风格DirectComposition合成器。
+    // 当前线程必须已初始化DispatcherQueue，DirectComposition使用其完成自动批提交
+    HRESULT CreateDCompositionCompositor() noexcept
+    {
+        HRESULT hr;
+
+        HSTRING ClassName;
+        HSTRING_HEADER Dummy;
+        hr = WindowsCreateStringReference(
+            EckArgString(L"Windows.UI.Composition.Compositor"),
+            &Dummy,
+            &ClassName);
+        if (FAILED(hr))
+            return hr;
+        if (!ClassName)// IntelliSense
+            return E_UNEXPECTED;
+
+        ComPtr<IInspectable> pObject;
+        hr = RoActivateInstance(ClassName, &pObject);
+        if (FAILED(hr))
+            return hr;
+
+        hr = pObject.As(pCompositor);
+        if (FAILED(hr))
+            return hr;
+
+        hr = pObject.As(pCompositorInterop);
+        if (FAILED(hr))
+            return hr;
+        
+        hr = pObject.As(pCompositorDesktopInterop);
+        if (FAILED(hr))
+            return hr;
+
+#if !ECK_OPT_NO_D2D
+        if (g_pD2DDevice)
+            hr = pCompositorInterop->CreateGraphicsDevice(
+                g_pD2DDevice, &pCompositionGraphicsDevice);
+        else
+#endif // !ECK_OPT_NO_D2D
+            hr = pCompositorInterop->CreateGraphicsDevice(
+                g_pDxgiDevice, &pCompositionGraphicsDevice);
+        
+        return hr;
     }
 };
 

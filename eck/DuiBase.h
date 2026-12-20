@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include "DuiCompositor.h"
 #include "DuiTheme.h"
-#include "CEasyD2D.h"
+#include "DuiRenderContext.h"
 #include "EasingCurve.h"
 #include "CMessageTimer.h"
 #ifdef _DEBUG
@@ -380,24 +380,14 @@ private:
     CMessageTimer m_MsgTimer{};
 
     Kw::Rect m_rcInvalid{};// 注意可能超出客户区
-    CEasyD2D m_D2D{};
 
-    ComPtr<IDCompositionTarget> m_pDcTarget{};
-    ComPtr<IDCompositionVisual> m_pDcVisual{};
-    ComPtr<IDCompositionSurface> m_pDcSurface{};
-    ComPtr<ID2D1HwndRenderTarget> m_pRtHwnd{};
-    ComPtr<ID2D1GdiInteropRenderTarget> m_pGdiInterop{};
-    CWaitableObject m_EventSwapChain{};
-
+    CRenderContext m_Render{};
     RENDER_STOCK m_Stock{};
 
     ARGB m_argbAccent{ 0xFF'66CCFF };
     ARGB m_argbBack{ 0xFF'000000 };
 
     USHORT m_cLockUpdate{};
-
-    PresentMode m_ePresentMode{ PresentMode::FlipSwapChain };
-    BYTE m_cFlipBuffer{ 2 };
 
     BITBOOL m_bAutoTheme : 1{ true };
     BITBOOL m_bAutoThemeAccent : 1{ true };
@@ -598,9 +588,6 @@ private:
 
     void RdpRender_DComposition(const Kw::Rect& rc) noexcept
     {
-        EckAssert(m_ePresentMode == PresentMode::DCompositionSurface ||
-            m_ePresentMode == PresentMode::DCompositionVisual);
-
         const auto pDC = RdGetDC();
 
         RENDER_EVENT Evt;
@@ -628,9 +615,9 @@ private:
         }
         else
         {
-            m_pDcSurface->BeginDraw(
+            m_Render.DcBeginDrawSurface(
                 m_bFullUpdate ? nullptr : &rcDirtyPixel,
-                IID_PPV_ARGS(&pDxgiSurface),
+                pDxgiSurface.SelfClear(),
                 &Evt.PreRender.ptOffset);
         }
 
@@ -716,25 +703,31 @@ private:
             OnRenderEvent(RE_POSTRENDER, Evt);
         pDC->EndDraw();
         if (!bRedirection)
-            m_pDcSurface->EndDraw();
+            m_Render.DcEndDrawSurface();
         pDC->SetTarget(nullptr);
 
-        if (m_ePresentMode == PresentMode::DCompositionVisual)
+        switch (RdGetPresentMode())
+        {
+        case PresentMode::DCompositionVisual:
             OnRenderEvent(RE_COMMIT, Evt);
-        else
-            g_pDCompositionDevice->Commit();
+            break;
+        case PresentMode::DCompositionSurface:
+            TcCurrent()->pDCompositionDevice->Commit();
+            break;
+        }
     }
 
     void RdpRender(const Kw::Rect& rc, _Out_opt_ RECT* prcPixel = nullptr) noexcept
     {
         const auto pDC = RdGetDC();
-        switch (m_ePresentMode)
+        switch (RdGetPresentMode())
         {
-        case PresentMode::BitBltSwapChain:
+        case PresentMode::BitBlitSwapChain:
         case PresentMode::FlipSwapChain:
         case PresentMode::WindowRenderTarget:
         case PresentMode::UpdateLayeredWindow:
         case PresentMode::DCompositionSwapChain:
+        case PresentMode::UiCompositionSwapChain:
         {
             pDC->BeginDraw();
             pDC->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -777,10 +770,10 @@ private:
             RdpRenderTree(EtFirstChild(), rcDirty, &Extra);
             pDC->PopAxisAlignedClip();
 
-            if (m_ePresentMode == PresentMode::UpdateLayeredWindow)
+            if (RdGetPresentMode() == PresentMode::UpdateLayeredWindow)
             {
                 HDC hDC;
-                auto hr = m_pGdiInterop->GetDC(D2D1_DC_INITIALIZE_MODE_COPY, &hDC);
+                auto hr = m_Render.GetGdiInterop()->GetDC(D2D1_DC_INITIALIZE_MODE_COPY, &hDC);
 #ifdef _DEBUG
                 if (FAILED(hr))
                 {
@@ -802,7 +795,7 @@ private:
                 };
                 UpdateLayeredWindowIndirect(Handle, &ulwi);
                 constexpr RECT rcEmpty{};
-                hr = m_pGdiInterop->ReleaseDC(&rcEmpty);
+                hr = m_Render.GetGdiInterop()->ReleaseDC(&rcEmpty);
 #ifdef _DEBUG
                 if (FAILED(hr))
                 {
@@ -818,6 +811,8 @@ private:
         return;
         case PresentMode::DCompositionSurface:
         case PresentMode::DCompositionVisual:
+        case PresentMode::UiCompositionSurface:
+        case PresentMode::UiCompositionVisual:
             RdpRender_DComposition(rc);
             break;
         }
@@ -825,67 +820,10 @@ private:
             *prcPixel = {};
     }
 
-    void RdpCreateGdiInteropBitmap(UINT cx, UINT cy, float fDpi) noexcept
-    {
-        EckAssert(m_ePresentMode == PresentMode::UpdateLayeredWindow);
-        const D2D1_BITMAP_PROPERTIES1 BitmapProp
-        {
-            { DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED },
-            fDpi, fDpi,
-            EZD2D_PARAM::DefaultBitmapOptions | D2D1_BITMAP_OPTIONS_GDI_COMPATIBLE,
-        };
-        RdGetDC()->CreateBitmap(
-            { cx, cy },
-            nullptr, 0, BitmapProp,
-            m_D2D.GetBitmap().AtClear());
-        RdGetDC()->SetTarget(m_D2D.GetBitmap().Get());
-    }
-
     void RdReSize() noexcept
     {
         m_bFullUpdate = true;
-        const auto cx = (UINT)std::max(GetClientWidth(), 8);
-        const auto cy = (UINT)std::max(GetClientHeight(), 8);
-        const auto fDpi = (float)GetUserDpi();
-        switch (m_ePresentMode)
-        {
-        case PresentMode::BitBltSwapChain:
-            m_D2D.ReSizeSwapChain(
-                1,
-                cx, cy,
-                fDpi,
-                0,
-                D2D1_ALPHA_MODE_PREMULTIPLIED);
-            break;
-        case PresentMode::FlipSwapChain:
-        case PresentMode::DCompositionSwapChain:
-            m_D2D.ReSizeSwapChain(
-                m_cFlipBuffer,
-                cx, cy,
-                fDpi,
-                DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT,
-                D2D1_ALPHA_MODE_PREMULTIPLIED);
-            break;
-        case PresentMode::DCompositionSurface:
-        case PresentMode::DCompositionVisual:
-        {
-            g_pDCompositionDevice->CreateSurface(
-                cx, cy,
-                DXGI_FORMAT_B8G8R8A8_UNORM,
-                DXGI_ALPHA_MODE_PREMULTIPLIED,
-                m_pDcSurface.AtClear());
-            m_pDcVisual->SetContent(m_pDcSurface.Get());
-        }
-        break;
-        case PresentMode::WindowRenderTarget:
-            m_pRtHwnd->Resize({ cx, cy });
-            break;
-        case PresentMode::UpdateLayeredWindow:
-            RdpCreateGdiInteropBitmap(cx, cy, fDpi);
-            break;
-        default:
-            ECK_UNREACHABLE;
-        }
+        m_Render.ReSize(GetClientWidth(), GetClientHeight(), (float)GetUserDpi());
     }
 
     void RdSetUserDpi() noexcept
@@ -897,137 +835,25 @@ private:
 
     void RdInitialize() noexcept
     {
-        const auto cx = (UINT)std::max(GetClientWidth(), 8);
-        const auto cy = (UINT)std::max(GetClientHeight(), 8);
-        const auto fDpi = (float)GetUserDpi();
-        switch (m_ePresentMode)
+        m_Render.Create(
+            Handle,
+            GetClientWidth(),
+            GetClientHeight(),
+            (float)GetUserDpi());
+        if (RdGetPresentMode() == PresentMode::DCompositionVisual)
         {
-        case PresentMode::BitBltSwapChain:
-        {
-            auto Param = EZD2D_PARAM::MakeBitBlit(Handle, cx, cy, fDpi);
-            Param.eBitmapAlphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
-            m_D2D.Create(Param);
-        }
-        break;
-        case PresentMode::FlipSwapChain:
-        {
-            auto Param = EZD2D_PARAM::MakeFlip(Handle, cx, cy, fDpi);
-            Param.eBitmapAlphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
-            Param.uFlags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
-            Param.cBuffer = m_cFlipBuffer;
-            m_D2D.Create(Param);
-            ComPtr<IDXGISwapChain2> pSwapChain2;
-            m_D2D.GetSwapChain().As(pSwapChain2);
-            if (pSwapChain2)
-            {
-                pSwapChain2->SetMaximumFrameLatency(1);
-                m_EventSwapChain.Attach(pSwapChain2->GetFrameLatencyWaitableObject());
-            }
-        }
-        break;
-        case PresentMode::DCompositionSurface:
-        {
-            m_D2D.CreateDeviceContext();
-            g_pDCompositionDevice->CreateTargetForHwnd(Handle, true, m_pDcTarget.AtClear());
-            g_pDCompositionDevice->CreateVisual(m_pDcVisual.AtClear());
-            g_pDCompositionDevice->CreateSurface(
-                cx, cy,
-                DXGI_FORMAT_B8G8R8A8_UNORM,
-                DXGI_ALPHA_MODE_PREMULTIPLIED,
-                m_pDcSurface.AtClear());
-            m_pDcVisual->SetContent(m_pDcSurface.Get());
-            m_pDcTarget->SetRoot(m_pDcVisual.Get());
-            m_pDcVisual->SetOffsetX(0.f);
-            m_pDcVisual->SetOffsetY(0.f);
-            g_pDCompositionDevice->Commit();
-        }
-        break;
-        case PresentMode::WindowRenderTarget:
-        {
-            D2D1_RENDER_TARGET_PROPERTIES RtProp;
-            RtProp.type = D2D1_RENDER_TARGET_TYPE_DEFAULT;
-            RtProp.pixelFormat = { DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED };
-            RtProp.dpiX = RtProp.dpiY = fDpi;
-            RtProp.usage = D2D1_RENDER_TARGET_USAGE_NONE;
-            RtProp.minLevel = D2D1_FEATURE_LEVEL_DEFAULT;
-            D2D1_HWND_RENDER_TARGET_PROPERTIES HwRtProp;
-            HwRtProp.hwnd = Handle;
-            HwRtProp.pixelSize = { cx, cy };
-            HwRtProp.presentOptions = D2D1_PRESENT_OPTIONS_IMMEDIATELY;
-            g_pD2DFactory->CreateHwndRenderTarget(RtProp, HwRtProp, m_pRtHwnd.AtClear());
-            const auto hr = m_pRtHwnd->QueryInterface(m_D2D.GetDC().AtClear());
-            EckCheckHResult(hr);
-        }
-        break;
-        case PresentMode::DCompositionVisual:
-        {
-            m_D2D.CreateDeviceContext();
-            g_pDCompositionDevice->CreateSurface(
-                cx, cy,
-                DXGI_FORMAT_B8G8R8A8_UNORM,
-                DXGI_ALPHA_MODE_PREMULTIPLIED,
-                m_pDcSurface.AtClear());
-            m_pDcVisual->SetContent(m_pDcSurface.Get());
-            m_pDcVisual->SetOffsetX(0.f);
-            m_pDcVisual->SetOffsetY(0.f);
             RENDER_EVENT e;
             OnRenderEvent(RE_COMMIT, e);
         }
-        break;
-        case PresentMode::UpdateLayeredWindow:
-        {
-            m_D2D.CreateDeviceContext();
-            RdGetDC()->QueryInterface(m_pGdiInterop.AtClear());
-            RdpCreateGdiInteropBitmap(cx, cy, fDpi);
-        }
-        break;
-        case PresentMode::DCompositionSwapChain:
-        {
-            auto Param = EZD2D_PARAM::MakeFlip(Handle, cx, cy, fDpi);
-            Param.eBitmapAlphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
-            Param.cBuffer = m_cFlipBuffer;
-            Param.uAlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
-            Param.uScaling = DXGI_SCALING_STRETCH;
-            m_D2D.CreateComposition(Param);
-            g_pDCompositionDevice->CreateTargetForHwnd(Handle, true, m_pDcTarget.AtClear());
-            g_pDCompositionDevice->CreateVisual(m_pDcVisual.AtClear());
-            m_pDcVisual->SetContent(m_D2D.GetSwapChain().Get());
-            m_pDcTarget->SetRoot(m_pDcVisual.Get());
-            m_pDcVisual->SetOffsetX(0.f);
-            m_pDcVisual->SetOffsetY(0.f);
-            g_pDCompositionDevice->Commit();
-        }
-        break;
-        default:
-            ECK_UNREACHABLE;
-        }
-        const auto pDC = RdGetDC();
-        pDC->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-        if (m_ePresentMode != PresentMode::WindowRenderTarget)
-            pDC->SetDpi((float)GetUserDpi(), (float)GetUserDpi());
-
         m_bFullUpdate = true;
         m_rcInvalid = { 0, 0, GetClientWidthLogical(), GetClientHeightLogical() };
         CcCreateBrush();
     }
+
     void RdUninitialize() noexcept
     {
-        m_D2D.Clear();
-        m_pRtHwnd.Clear();
-        m_pGdiInterop.Clear();
-
-        m_EventSwapChain.Clear();
-
-        m_pDcTarget.Clear();
-        m_pDcSurface.Clear();
-        m_pDcVisual.Clear();
-        if (m_ePresentMode == PresentMode::DCompositionSurface ||
-            m_ePresentMode == PresentMode::DCompositionVisual ||
-            m_ePresentMode == PresentMode::DCompositionSwapChain)
-        {
-            g_pDCompositionDevice->Commit();// 冲洗所有清理操作
-            g_pDCompositionDevice->WaitForCommitCompletion();
-        }
+        m_Stock.Clear();
+        m_Render.Destroy();
     }
 
     // 若仍存在活动的时间线，返回TRUE
@@ -1068,13 +894,21 @@ public:
         int x, int y, int cx, int cy, HWND hParent,
         HMENU hMenu, void* pParam = nullptr) noexcept override
     {
-        if (m_ePresentMode == PresentMode::FlipSwapChain ||
-            m_ePresentMode == PresentMode::DCompositionSurface ||
-            m_ePresentMode == PresentMode::DCompositionVisual ||
-            m_ePresentMode == PresentMode::DCompositionSwapChain)
+        switch (RdGetPresentMode())
+        {
+        case PresentMode::FlipSwapChain:
+        case PresentMode::DCompositionSurface:
+        case PresentMode::DCompositionVisual:
+        case PresentMode::DCompositionSwapChain:
+        case PresentMode::UiCompositionSurface:
+        case PresentMode::UiCompositionVisual:
+        case PresentMode::UiCompositionSwapChain:
             dwExStyle |= WS_EX_NOREDIRECTIONBITMAP;
-        else if (m_ePresentMode == PresentMode::UpdateLayeredWindow)
+            break;
+        case PresentMode::UpdateLayeredWindow:
             dwExStyle |= WS_EX_LAYERED;
+            break;
+        }
         return NativeCreate(dwExStyle, WCN_DUIHOST, pszText, uStyle,
             x, y, cx, cy, hParent, hMenu, g_hInstance, pParam);
     }
@@ -1085,14 +919,14 @@ public:
         {
         case WM_TICK:
             if (m_bWaitSwapChain)
-                WaitObject(m_EventSwapChain);
+                m_Render.ScWaitForPresentable();
             KctClockTick();
             return 0;
 
         case WM_PAINT:
         {
-            if (m_ePresentMode == PresentMode::BitBltSwapChain ||
-                m_ePresentMode == PresentMode::WindowRenderTarget)
+            if (RdGetPresentMode() == PresentMode::BitBlitSwapChain ||
+                RdGetPresentMode() == PresentMode::WindowRenderTarget)
             {
                 RECT rcInvalid;
                 GetUpdateRect(Handle, &rcInvalid, false);
@@ -1201,23 +1035,25 @@ public:
     }
 
     // 必须在创建窗口之前调用
-    EckInline void RdSetPresentMode(PresentMode ePresentMode) noexcept
+    EckInline void RdSetPresentMode(PresentMode e) noexcept
     {
-        EckAssert(!IsValid());
-        m_ePresentMode = ePresentMode;
+        EckCheckBool(!IsValid());
+        m_Render.SetPresentMode(e);
     }
-    EckInlineNdCe PresentMode RdGetPresentMode() const noexcept { return m_ePresentMode; }
+    EckInlineNdCe PresentMode RdGetPresentMode() const noexcept
+    {
+        return m_Render.GetPresentMode();
+    }
 
     // 必须在创建窗口之前调用
     EckInline void RdSetFlipSwapChainBufferCount(UINT c) noexcept
     {
-        EckAssert(!IsValid());
-        EckAssert(c >= 2 && c <= 16);
-        m_cFlipBuffer = (BYTE)c;
+        EckCheckBool(!IsValid());
+        m_Render.ScSetFlipBufferCount(c);
     }
     EckInlineNdCe UINT RdGetFlipSwapChainBufferCount() const noexcept
     {
-        return m_cFlipBuffer;
+        return m_Render.ScGetFlipBufferCount();
     }
 
     EckInlineNdCe ID2D1Bitmap1* CcGetBitmap() const noexcept { return m_Stock.pCacheBitmap.Get(); }
@@ -1272,12 +1108,11 @@ public:
     void RdInitializeDCompositionVisual(
         _In_ IDCompositionVisual* pVisual) noexcept
     {
-        EckAssert(m_ePresentMode == PresentMode::DCompositionVisual);
-        EckAssert(!m_pDcVisual && !m_pDcSurface);
-        m_pDcVisual = pVisual;
+        EckCheckBool(RdGetPresentMode() == PresentMode::DCompositionVisual);
+        m_Render.DcSetVisual(pVisual);
     }
 
-    EckInlineNdCe ID2D1DeviceContext* RdGetDC() const noexcept { return m_D2D.GetDC().Get(); }
+    EckInlineNdCe ID2D1DeviceContext* RdGetDC() const noexcept { return m_Render.GetDC().Get(); }
 
     void RdInvalidate(const Kw::Rect& rc, bool bUpdateNow = true)
     {
@@ -1310,9 +1145,10 @@ public:
         }
 
         const auto bWantDirtyRect = !m_bFullUpdate && (
-            m_ePresentMode == PresentMode::FlipSwapChain ||
-            m_ePresentMode == PresentMode::BitBltSwapChain ||
-            m_ePresentMode == PresentMode::DCompositionSwapChain);
+            RdGetPresentMode() == PresentMode::FlipSwapChain ||
+            RdGetPresentMode() == PresentMode::BitBlitSwapChain ||
+            RdGetPresentMode() == PresentMode::DCompositionSwapChain ||
+            RdGetPresentMode() == PresentMode::UiCompositionSwapChain);
         RECT rcDirtyPixel;
         RdpRender(rc, bWantDirtyRect ? &rcDirtyPixel : nullptr);
 
@@ -1323,17 +1159,15 @@ public:
             pp.pDirtyRects = &rcDirtyPixel;
         }
 
-        switch (m_ePresentMode)
+        switch (RdGetPresentMode())
         {
         case PresentMode::FlipSwapChain:
             m_bWaitSwapChain = true;
             [[fallthrough]];
+        case PresentMode::BitBlitSwapChain:
         case PresentMode::DCompositionSwapChain:
-        case PresentMode::BitBltSwapChain:
-            if (m_bFullUpdate)
-                m_D2D.GetSwapChain()->Present(0, 0);
-            else
-                m_D2D.GetSwapChain()->Present1(0, 0, &pp);
+        case PresentMode::UiCompositionSwapChain:
+            m_Render.ScPresent(m_bFullUpdate ? nullptr : &pp);
             break;
         }
         m_rcInvalid = {};
