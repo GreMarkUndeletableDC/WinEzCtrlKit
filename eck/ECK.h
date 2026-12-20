@@ -945,16 +945,6 @@ void Uninitialize() noexcept;
 
 void InitializePrivateApi() noexcept;
 
-class CWindow;
-
-#if ECK_OPT_NO_DARKMODE
-EckInlineCe HRESULT UxfMenuInitialize(CWindow* pWnd) { return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED); }
-EckInlineCe HRESULT UxfMenuUninitialize(CWindow* pWnd) { return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED); }
-#else
-HRESULT UxfMenuInitialize(CWindow* pWnd) noexcept;
-HRESULT UxfMenuUninitialize(CWindow* pWnd) noexcept;
-#endif// ECK_OPT_NO_DARKMODE
-
 EckInlineNd HANDLE CrtCreateThread(
     _In_ _beginthreadex_proc_type pStartAddress,
     _In_opt_ void* pParameter = nullptr,
