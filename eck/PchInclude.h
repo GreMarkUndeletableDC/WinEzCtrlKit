@@ -6,3 +6,4 @@
 #include "GraphicsHelper.h"
 #include "CSrwLock.h"
 #include "ProcessModule.h"
+#include "UxFix.h"
