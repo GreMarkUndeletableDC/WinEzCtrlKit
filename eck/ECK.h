@@ -56,12 +56,6 @@ __pragma(warning(disable : 5260))
 #    include <d2d1_2.h>
 #  endif // ECK_OPT_D2D_V1_2
 #  endif // !ECK_OPT_NO_D2D
-//
-#else
-#undef ECK_OPT_NO_D2D
-#define ECK_OPT_NO_D2D 1
-#undef ECK_OPT_NO_DCOMP
-#define ECK_OPT_NO_DCOMP 1
 #endif // !ECK_OPT_NO_D3D
 
 #include <Shlwapi.h>
@@ -664,7 +658,6 @@ enum class Result
     CreateD3DDeviceFailed,
     CreateDxgiDeviceFailed,
     CreateD2DDeviceFailed,
-    CreateDCompositionDeviceFailed,
 };
 
 enum class Alignment : BYTE
@@ -881,6 +874,11 @@ enum : UINT
     // 如果指定，则跳过D2D的初始化
     EIF_NO_D3D = 1u << 5,
     EIF_NO_D2D = 1u << 6,
+
+    // 移除所有用户界面与图形相关的初始化
+    EIF_CONSOLE_APP = EIF_NO_UI_THREAD | EIF_NO_DARKMODE |
+        EIF_NO_GDIPLUS | EIF_NO_WIC | EIF_NO_DWRITE |
+        EIF_NO_D3D | EIF_NO_D2D,
 
 #if !ECK_OPT_NO_D3D
 #ifdef _DEBUG

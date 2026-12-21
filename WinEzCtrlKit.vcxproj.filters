@@ -30,15 +30,15 @@
     <ClInclude Include="eck\UxFix.h">
       <Filter>ECK Include</Filter>
     </ClInclude>
-    <ClInclude Include="eck\DuiRenderContext.h">
-      <Filter>ECK Include</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="eck\ECK.cpp">
       <Filter>ECK Source</Filter>
     </ClCompile>
     <ClCompile Include="eck\CScrollBar.h">
+      <Filter>ECK Include</Filter>
+    </ClCompile>
+    <ClCompile Include="eck\DuiRenderContext.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
     <ClCompile Include="Entry.cpp">

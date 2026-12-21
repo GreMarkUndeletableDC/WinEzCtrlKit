@@ -32,3 +32,4 @@
 #pragma comment(lib, "Mfplat.lib")
 #pragma comment(lib, "Strmiids.lib")
 #pragma comment(lib, "CoreMessaging.lib")
+#pragma comment(lib, "RuntimeObject.lib")

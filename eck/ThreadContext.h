@@ -2,17 +2,16 @@
 #include "CSrwLock.h"
 #include "WindowHelper.h"
 
-#define ECK_OPT_DCOMP_WIN10 1
-#define ECK_OPT_DISPATCHER_QUEUE 1
 
 #if !ECK_OPT_NO_DCOMP
 #  include <dcomp.h>
+#endif // !ECK_OPT_NO_DCOMP
+
 #if ECK_OPT_DCOMP_WIN10
 #  include <roapi.h>
 #  include <windows.ui.composition.desktop.h>
 #  include <windows.ui.composition.interop.h>
 #endif // ECK_OPT_DCOMP_WIN10
-#endif // !ECK_OPT_NO_DCOMP
 
 #if ECK_OPT_DISPATCHER_QUEUE
 #include <DispatcherQueue.h>
@@ -290,6 +289,7 @@ struct ThreadContext
 
     HRESULT InitializeDispatcherQueue() noexcept
     {
+#if ECK_OPT_DISPATCHER_QUEUE
         if (pDispatcherQueueController)
             return S_FALSE;
         DispatcherQueueOptions Options{ sizeof(Options) };
@@ -297,9 +297,12 @@ struct ThreadContext
         Options.threadType = DQTYPE_THREAD_CURRENT;
         const auto hr = CreateDispatcherQueueController(
             Options, &pDispatcherQueueController);
-        if (SUCCEEDED(hr))
-            pDispatcherQueueController->get_DispatcherQueue(&pDispatcherQueue);
-        return hr;
+        if (FAILED(hr))
+            return hr;
+        return pDispatcherQueueController->get_DispatcherQueue(&pDispatcherQueue);
+#else
+        return E_NOTIMPL;
+#endif // ECK_OPT_DISPATCHER_QUEUE
     }
 
     // 为本线程创建Win8风格DirectComposition设备。
@@ -308,7 +311,13 @@ struct ThreadContext
     HRESULT CreateDCompositionDevice() noexcept
     {
 #if !ECK_OPT_NO_DCOMP
-        const auto hModDComp = LoadLibraryW(L"dcomp.dll");
+        if (pDCompositionDevice)
+            return S_FALSE;
+        static const HMODULE hModDComp = []() noexcept
+        {
+            const auto hMod = GetModuleHandleW(L"dcomp.dll");
+            return hMod ? hMod : LoadLibraryW(L"dcomp.dll");
+        }();
         if (!hModDComp)
             return HRESULT_FROM_WIN32(NaGetLastError());
         using FCreateDCompositionDevice = HRESULT(WINAPI*)(IDXGIDevice*, REFIID, void**);
@@ -318,18 +327,21 @@ struct ThreadContext
         const auto pfn2 = (FCreateDCompositionDevice2)
             GetProcAddress(hModDComp, "DCompositionCreateDevice2");
 
+        ComPtr<IDCompositionDevice> pDevice;
         HRESULT hr = E_NOTIMPL;
         if (pfn2)
         {
 #if !ECK_OPT_NO_D2D
             if (g_pD2DDevice)
-                hr = pfn2(g_pD2DDevice, IID_PPV_ARGS(&pDCompositionDevice));
+                hr = pfn2(g_pD2DDevice, IID_PPV_ARGS(&pDevice));
             else
 #endif // !ECK_OPT_NO_D2D
-                hr = pfn2(g_pDxgiDevice, IID_PPV_ARGS(&pDCompositionDevice));
+                hr = pfn2(g_pDxgiDevice, IID_PPV_ARGS(&pDevice));
         }
         if (FAILED(hr) && pfn)
-            hr = pfn(g_pDxgiDevice, IID_PPV_ARGS(&pDCompositionDevice));
+            hr = pfn(g_pDxgiDevice, IID_PPV_ARGS(&pDevice));
+        if (SUCCEEDED(hr))
+            pDCompositionDevice = std::move(pDevice);
         return hr;
 #else
         return E_NOTIMPL;
@@ -340,6 +352,9 @@ struct ThreadContext
     // 当前线程必须已初始化DispatcherQueue，DirectComposition使用其完成自动批提交
     HRESULT CreateDCompositionCompositor() noexcept
     {
+#if ECK_OPT_DCOMP_WIN10
+        if (pCompositor)
+            return S_FALSE;
         HRESULT hr;
 
         HSTRING ClassName;
@@ -358,28 +373,39 @@ struct ThreadContext
         if (FAILED(hr))
             return hr;
 
-        hr = pObject.As(pCompositor);
+        ComPtr<wuc::ICompositor> pCompositorTemp;
+        ComPtr<wuc::ICompositorInterop> pCompositorInteropTemp;
+        ComPtr<wuc::Desktop::ICompositorDesktopInterop> pCompositorDesktopInteropTemp;
+        hr = pObject.As(pCompositorTemp);
+        if (FAILED(hr))
+            return hr;
+        hr = pObject.As(pCompositorInteropTemp);
+        if (FAILED(hr))
+            return hr;
+        hr = pObject.As(pCompositorDesktopInteropTemp);
         if (FAILED(hr))
             return hr;
 
-        hr = pObject.As(pCompositorInterop);
-        if (FAILED(hr))
-            return hr;
-        
-        hr = pObject.As(pCompositorDesktopInterop);
-        if (FAILED(hr))
-            return hr;
-
+        ComPtr<wuc::ICompositionGraphicsDevice> pCompositionGraphicsDeviceTemp;
 #if !ECK_OPT_NO_D2D
         if (g_pD2DDevice)
-            hr = pCompositorInterop->CreateGraphicsDevice(
-                g_pD2DDevice, &pCompositionGraphicsDevice);
+            hr = pCompositorInteropTemp->CreateGraphicsDevice(
+                g_pD2DDevice, &pCompositionGraphicsDeviceTemp);
         else
 #endif // !ECK_OPT_NO_D2D
-            hr = pCompositorInterop->CreateGraphicsDevice(
-                g_pDxgiDevice, &pCompositionGraphicsDevice);
-        
-        return hr;
+            hr = pCompositorInteropTemp->CreateGraphicsDevice(
+                g_pDxgiDevice, &pCompositionGraphicsDeviceTemp);
+        if (FAILED(hr))
+            return hr;
+
+        pCompositor = std::move(pCompositorTemp);
+        pCompositorInterop = std::move(pCompositorInteropTemp);
+        pCompositorDesktopInterop = std::move(pCompositorDesktopInteropTemp);
+        pCompositionGraphicsDevice = std::move(pCompositionGraphicsDeviceTemp);
+        return S_OK;
+#else
+        return E_NOTIMPL;
+#endif // ECK_OPT_DCOMP_WIN10
     }
 };
 

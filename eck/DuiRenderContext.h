@@ -28,13 +28,17 @@ private:
     ComPtr<ID2D1HwndRenderTarget> m_pWindowRenderTarget{};
     ComPtr<ID2D1GdiInteropRenderTarget> m_pGdiInterop{};
 
+#if !ECK_OPT_NO_DCOMP
     ComPtr<IDCompositionTarget> m_pDcTarget{};
     ComPtr<IDCompositionVisual> m_pDcVisual{};
     ComPtr<IDCompositionSurface> m_pDcSurface{};
+#endif // !ECK_OPT_NO_DCOMP
 
+#if ECK_OPT_DCOMP_WIN10
     ComPtr<wuc::Desktop::IDesktopWindowTarget> m_pUcDesktopTarget{};
     ComPtr<wuc::ISpriteVisual> m_pUcVisual{};
     ComPtr<wuc::ICompositionDrawingSurfaceInterop> m_pUcDrawingSurface{};
+#endif // ECK_OPT_DCOMP_WIN10
 
     PresentMode m_ePresentMode{ PresentMode::FlipSwapChain };
     BYTE m_cFlipBuffer{ 2 };
@@ -60,6 +64,7 @@ private:
         return S_OK;
     }
 
+#if !ECK_OPT_NO_DCOMP
     static HRESULT DcpCreateSurface(
         const ThreadContext* ptc,
         UINT cx, UINT cy,
@@ -90,7 +95,9 @@ private:
             return hr;
         return S_OK;
     }
+#endif // !ECK_OPT_NO_DCOMP
 
+#if ECK_OPT_DCOMP_WIN10
     static HRESULT UcpCreateSurface(
         const ThreadContext* ptc,
         UINT cx, UINT cy,
@@ -113,18 +120,26 @@ private:
             return hr;
 
         ComPtr<wuc::ICompositionSurface> pSurface;
-        pDrawingSurface.As(pSurface);
+        hr = pDrawingSurface.As(pSurface);
+        if (FAILED(hr))
+            return hr;
         hr = pSurfaceBrush->put_Surface(pSurface.Get());
         if (FAILED(hr))
             return hr;
+        hr = pSurfaceBrush->put_Stretch(wuc::CompositionStretch_None);
+        if (FAILED(hr))
+            return hr;
 
-        pDrawingSurface.As(pSurfaceInterop);
-        pSurfaceBrush.As(pBrush);
+        hr = pDrawingSurface.As(pSurfaceInterop);
+        if (FAILED(hr))
+            return hr;
+        hr = pSurfaceBrush.As(pBrush);
+        if (FAILED(hr))
+            return hr;
         return S_OK;
     }
 
     static HRESULT UcpInitializeVisual(
-        const ThreadContext* ptc,
         UINT cx, UINT cy,
         const ComPtr<wuc::ISpriteVisual>& pSpriteVisual,
         const ComPtr<wuc::Desktop::IDesktopWindowTarget>& pDesktopTarget,
@@ -136,9 +151,13 @@ private:
             return hr;
 
         ComPtr<wuc::ICompositionTarget> pTarget;
-        pDesktopTarget.As(pTarget);
+        hr = pDesktopTarget.As(pTarget);
+        if (FAILED(hr))
+            return hr;
         ComPtr<wuc::IVisual> pVisual;
-        pSpriteVisual.As(pVisual);
+        hr = pSpriteVisual.As(pVisual);
+        if (FAILED(hr))
+            return hr;
         hr = pTarget->put_Root(pVisual.Get());
         if (FAILED(hr))
             return hr;
@@ -147,6 +166,7 @@ private:
             return hr;
         return S_OK;
     }
+#endif // ECK_OPT_DCOMP_WIN10
 public:
     HRESULT Create(HWND hWnd, int cxClient, int cyClient, float fDpi) noexcept
     {
@@ -161,7 +181,7 @@ public:
         {
             auto Param = EZD2D_PARAM::MakeBitBlit(hWnd, cx, cy, fDpi);
             Param.eBitmapAlphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
-            hr = m_D2D.Create(Param);
+            hr = D2D.Create(Param);
             if (FAILED(hr))
                 return hr;
         }
@@ -172,11 +192,11 @@ public:
             Param.eBitmapAlphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
             Param.uFlags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
             Param.cBuffer = m_cFlipBuffer;
-            hr = m_D2D.Create(Param);
+            hr = D2D.Create(Param);
             if (FAILED(hr))
                 return hr;
             ComPtr<IDXGISwapChain2> pSwapChain2;
-            m_D2D.GetSwapChain().As(pSwapChain2);
+            D2D.GetSwapChain().As(pSwapChain2);
             if (pSwapChain2)
             {
                 pSwapChain2->SetMaximumFrameLatency(1);
@@ -202,7 +222,7 @@ public:
             hr = g_pD2DFactory->CreateHwndRenderTarget(Prop, PropWnd, &pRenderTarget);
             if (FAILED(hr))
                 return hr;
-            hr = pRenderTarget.As(m_D2D.GetDC());
+            hr = pRenderTarget.As(D2D.GetDC());
             if (FAILED(hr))
                 return hr;
             m_pWindowRenderTarget = std::move(pRenderTarget);
@@ -219,10 +239,10 @@ public:
             hr = D2D.GetDC().As(m_pGdiInterop);
             if (FAILED(hr))
                 return hr;
-            m_D2D = std::move(D2D);
         }
         break;
 
+#if !ECK_OPT_NO_DCOMP
         case PresentMode::DCompositionSurface:
         {
             const auto* const ptc = TcCurrent();
@@ -244,7 +264,7 @@ public:
             if (FAILED(hr))
                 return hr;
 
-            hr = m_D2D.CreateDeviceContext();
+            hr = D2D.CreateDeviceContext();
             if (FAILED(hr))
                 return hr;
             m_pDcTarget = std::move(pTarget);
@@ -264,11 +284,8 @@ public:
             hr = m_pDcVisual->SetContent(pSurface.Get());
             if (FAILED(hr))
                 return hr;
-            hr = ptc->pDCompositionDevice->Commit();
-            if (FAILED(hr))
-                return hr;
 
-            hr = m_D2D.CreateDeviceContext();
+            hr = D2D.CreateDeviceContext();
             if (FAILED(hr))
                 return hr;
             m_pDcSurface = std::move(pSurface);
@@ -296,16 +313,22 @@ public:
             hr = ptc->pDCompositionDevice->CreateVisual(&pVisual);
             if (FAILED(hr))
                 return hr;
-            hr = DcpInitializeVisual(ptc, pVisual, pTarget, m_D2D.GetSwapChain().Get());
+            hr = DcpInitializeVisual(ptc, pVisual, pTarget, D2D.GetSwapChain().Get());
             if (FAILED(hr))
                 return hr;
 
-            m_D2D = std::move(D2D);
             m_pDcTarget = std::move(pTarget);
             m_pDcVisual = std::move(pVisual);
         }
         break;
+#else
+        case PresentMode::DCompositionSurface:
+        case PresentMode::DCompositionVisual:
+        case PresentMode::DCompositionSwapChain:
+            return E_NOTIMPL;
+#endif // !ECK_OPT_NO_DCOMP
 
+#if ECK_OPT_DCOMP_WIN10
         case PresentMode::UiCompositionSurface:
         {
             const auto* const ptc = TcCurrent();
@@ -327,11 +350,11 @@ public:
             if (FAILED(hr))
                 return hr;
             hr = UcpInitializeVisual(
-                ptc, cx, cy, pSpriteVisual, pDesktopTarget, pBrush);
+                cx, cy, pSpriteVisual, pDesktopTarget, pBrush);
             if (FAILED(hr))
                 return hr;
 
-            hr = m_D2D.CreateDeviceContext();
+            hr = D2D.CreateDeviceContext();
             if (FAILED(hr))
                 return hr;
             m_pUcDesktopTarget = std::move(pDesktopTarget);
@@ -351,7 +374,7 @@ public:
             if (FAILED(hr))
                 return hr;
 
-            hr = m_D2D.CreateDeviceContext();
+            hr = D2D.CreateDeviceContext();
             if (FAILED(hr))
                 return hr;
             m_pUcDrawingSurface = std::move(pSurfaceInterop);
@@ -388,24 +411,34 @@ public:
             if (FAILED(hr))
                 return hr;
             ComPtr<wuc::ICompositionBrush> pBrush;
-            pSurfaceBrush.As(pBrush);
+            hr = pSurfaceBrush.As(pBrush);
+            if (FAILED(hr))
+                return hr;
 
             ComPtr<wuc::ISpriteVisual> pSpriteVisual;
             hr = ptc->pCompositor->CreateSpriteVisual(&pSpriteVisual);
             if (FAILED(hr))
                 return hr;
             hr = UcpInitializeVisual(
-                ptc, cx, cy, pSpriteVisual, pDesktopTarget, pBrush);
+                cx, cy, pSpriteVisual, pDesktopTarget, pBrush);
             if (FAILED(hr))
                 return hr;
 
-            m_D2D = std::move(D2D);
             m_pUcDesktopTarget = std::move(pDesktopTarget);
             m_pUcVisual = std::move(pSpriteVisual);
         }
         break;
+#else
+        case PresentMode::UiCompositionSurface:
+        case PresentMode::UiCompositionVisual:
+        case PresentMode::UiCompositionSwapChain:
+            return E_NOTIMPL;
+#endif // ECK_OPT_DCOMP_WIN10
+        default:
+            return E_INVALIDARG;
         }
 
+        m_D2D = std::move(D2D);
         m_D2D.GetDC()->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         if (m_ePresentMode != PresentMode::WindowRenderTarget)
             m_D2D.GetDC()->SetDpi(fDpi, fDpi);
@@ -420,22 +453,29 @@ public:
 
         m_EventSwapChain.Clear();
 
-        m_pDcTarget.Clear();
-        m_pDcVisual.Clear();
-        m_pDcSurface.Clear();
-
+#if ECK_OPT_DCOMP_WIN10
         m_pUcDesktopTarget.Clear();
         m_pUcVisual.Clear();
         m_pUcDrawingSurface.Clear();
+#endif // ECK_OPT_DCOMP_WIN10
+
+#if !ECK_OPT_NO_DCOMP
+        m_pDcTarget.Clear();
+        m_pDcVisual.Clear();
+        m_pDcSurface.Clear();
 
         if (m_ePresentMode == PresentMode::DCompositionSurface ||
             m_ePresentMode == PresentMode::DCompositionVisual ||
             m_ePresentMode == PresentMode::DCompositionSwapChain)
         {
-            const auto& pDevice = TcCurrent()->pDCompositionDevice;
-            pDevice->Commit();
-            pDevice->WaitForCommitCompletion();
+            const auto* const ptc = TcCurrent();
+            if (ptc->pDCompositionDevice)
+            {
+                ptc->pDCompositionDevice->Commit();
+                ptc->pDCompositionDevice->WaitForCommitCompletion();
+            }
         }
+#endif // !ECK_OPT_NO_DCOMP
     }
 
     HRESULT ReSize(int cxClient, int cyClient, float fDpi) noexcept
@@ -460,18 +500,50 @@ public:
                 fDpi,
                 DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT,
                 D2D1_ALPHA_MODE_PREMULTIPLIED);
+
+#if !ECK_OPT_NO_DCOMP
         case PresentMode::DCompositionSwapChain:
-        case PresentMode::UiCompositionSwapChain:
             return m_D2D.ReSizeSwapChain(
                 m_cFlipBuffer,
                 cx, cy,
                 fDpi,
                 0,
                 D2D1_ALPHA_MODE_PREMULTIPLIED);
+#else
+        case PresentMode::DCompositionSwapChain:
+            return E_NOTIMPL;
+#endif // !ECK_OPT_NO_DCOMP
+
+#if ECK_OPT_DCOMP_WIN10
+        case PresentMode::UiCompositionSwapChain:
+        {
+            hr = m_D2D.ReSizeSwapChain(
+                m_cFlipBuffer,
+                cx, cy,
+                fDpi,
+                0,
+                D2D1_ALPHA_MODE_PREMULTIPLIED);
+            if (FAILED(hr))
+                return hr;
+            if (!m_pUcVisual)
+                return E_UNEXPECTED;
+            ComPtr<wuc::IVisual> pVisual;
+            hr = m_pUcVisual.As(pVisual);
+            if (FAILED(hr))
+                return hr;
+            return pVisual->put_Size({ (float)cx, (float)cy });
+        }
+#else
+        case PresentMode::UiCompositionSwapChain:
+            return E_NOTIMPL;
+#endif // ECK_OPT_DCOMP_WIN10
+
         case PresentMode::WindowRenderTarget:
             return m_pWindowRenderTarget->Resize({ cx, cy });
         case PresentMode::UpdateLayeredWindow:
             return CreateGdiInteropBitmap(m_D2D, cx, cy, fDpi);
+
+#if !ECK_OPT_NO_DCOMP
         case PresentMode::DCompositionSurface:
         case PresentMode::DCompositionVisual:
         {
@@ -485,6 +557,13 @@ public:
             m_pDcSurface = std::move(pSurface);
         }
         return S_OK;
+#else
+        case PresentMode::DCompositionSurface:
+        case PresentMode::DCompositionVisual:
+            return E_NOTIMPL;
+#endif // !ECK_OPT_NO_DCOMP
+
+#if ECK_OPT_DCOMP_WIN10
         case PresentMode::UiCompositionSurface:
         case PresentMode::UiCompositionVisual:
         {
@@ -496,9 +575,21 @@ public:
             hr = m_pUcVisual->put_Brush(pBrush.Get());
             if (FAILED(hr))
                 return hr;
+            ComPtr<wuc::IVisual> pVisual;
+            hr = m_pUcVisual.As(pVisual);
+            if (FAILED(hr))
+                return hr;
+            hr = pVisual->put_Size({ (float)cx, (float)cy });
+            if (FAILED(hr))
+                return hr;
             m_pUcDrawingSurface = std::move(pSurfaceInterop);
         }
         return S_OK;
+#else
+        case PresentMode::UiCompositionSurface:
+        case PresentMode::UiCompositionVisual:
+            return E_NOTIMPL;
+#endif // ECK_OPT_DCOMP_WIN10
         }
         return E_UNEXPECTED;
     }
@@ -533,19 +624,33 @@ public:
         WaitObject(m_EventSwapChain);
     }
 
+#if !ECK_OPT_NO_DCOMP
     void DcSetVisual(_In_ IDCompositionVisual* pVisual) noexcept
     {
         if (m_ePresentMode != PresentMode::DCompositionVisual ||
-            m_pDcVisual || m_pDcSurface)
+            !pVisual || m_pDcVisual || m_pDcSurface)
             return;
         m_pDcVisual = pVisual;
     }
+#endif // !ECK_OPT_NO_DCOMP
+
+#if ECK_OPT_DCOMP_WIN10
     void DcSetVisual(_In_ wuc::ISpriteVisual* pVisual) noexcept
     {
         if (m_ePresentMode != PresentMode::UiCompositionVisual ||
-            m_pUcVisual || m_pUcDrawingSurface)
+            !pVisual || m_pUcVisual || m_pUcDrawingSurface)
             return;
         m_pUcVisual = pVisual;
+    }
+#endif // ECK_OPT_DCOMP_WIN10
+
+    HRESULT DcCommit() noexcept
+    {
+#if !ECK_OPT_NO_DCOMP
+        return TcCurrent()->pDCompositionDevice->Commit();
+#else
+        return E_NOTIMPL;
+#endif // !ECK_OPT_NO_DCOMP
     }
 
     HRESULT DcBeginDrawSurface(
@@ -553,15 +658,31 @@ public:
         _Out_ IDXGISurface1*& pDxgiSurface,
         _Out_ POINT* ppt) noexcept
     {
+#if ECK_OPT_DCOMP_WIN10
         if (m_pUcDrawingSurface)
             return m_pUcDrawingSurface->BeginDraw(prc, IID_PPV_ARGS(&pDxgiSurface), ppt);
-        return m_pDcSurface->BeginDraw(prc, IID_PPV_ARGS(&pDxgiSurface), ppt);
+#endif // ECK_OPT_DCOMP_WIN10
+
+#if !ECK_OPT_NO_DCOMP
+        if (m_pDcSurface)
+            return m_pDcSurface->BeginDraw(prc, IID_PPV_ARGS(&pDxgiSurface), ppt);
+#endif // !ECK_OPT_NO_DCOMP
+
+        return E_NOTIMPL;
     }
     HRESULT DcEndDrawSurface() noexcept
     {
+#if ECK_OPT_DCOMP_WIN10
         if (m_pUcDrawingSurface)
             return m_pUcDrawingSurface->EndDraw();
-        return m_pDcSurface->EndDraw();
+#endif // ECK_OPT_DCOMP_WIN10
+
+#if !ECK_OPT_NO_DCOMP
+        if (m_pDcSurface)
+            return m_pDcSurface->EndDraw();
+#endif // !ECK_OPT_NO_DCOMP
+
+        return E_NOTIMPL;
     }
 };
 ECK_DUI_NAMESPACE_END

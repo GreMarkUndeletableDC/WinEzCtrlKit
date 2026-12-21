@@ -712,7 +712,7 @@ private:
             OnRenderEvent(RE_COMMIT, Evt);
             break;
         case PresentMode::DCompositionSurface:
-            TcCurrent()->pDCompositionDevice->Commit();
+            m_Render.DcCommit();
             break;
         }
     }
@@ -833,13 +833,15 @@ private:
         RdGetDC()->SetDpi((float)GetUserDpi(), (float)GetUserDpi());
     }
 
-    void RdInitialize() noexcept
+    HRESULT RdInitialize() noexcept
     {
-        m_Render.Create(
+        const auto hr = m_Render.Create(
             Handle,
             GetClientWidth(),
             GetClientHeight(),
             (float)GetUserDpi());
+        if (FAILED(hr))
+            return hr;
         if (RdGetPresentMode() == PresentMode::DCompositionVisual)
         {
             RENDER_EVENT e;
@@ -848,6 +850,7 @@ private:
         m_bFullUpdate = true;
         m_rcInvalid = { 0, 0, GetClientWidthLogical(), GetClientHeightLogical() };
         CcCreateBrush();
+        return S_OK;
     }
 
     void RdUninitialize() noexcept
@@ -978,7 +981,12 @@ public:
             auto lResult = __super::OnMessage(uMsg, wParam, lParam);
             if (!lResult)
             {
-                RdInitialize();
+                const auto hr = RdInitialize();
+                if (FAILED(hr))
+                {
+                    EckDbgPrintFormatMessage(hr);
+                    return -1;
+                }
                 KctInitialize();
                 if (m_bAutoThemeAccent)
                     TmUpdateAccentColorFromDwm();
@@ -1104,13 +1112,23 @@ public:
             pBitmap);
     }
 
-    // 使用DCompositionVisual呈现时，初始化渲染到的目标视觉对象
+#if !ECK_OPT_NO_DCOMP
     void RdInitializeDCompositionVisual(
         _In_ IDCompositionVisual* pVisual) noexcept
     {
         EckCheckBool(RdGetPresentMode() == PresentMode::DCompositionVisual);
         m_Render.DcSetVisual(pVisual);
     }
+#endif // !ECK_OPT_NO_DCOMP
+
+#if ECK_OPT_DCOMP_WIN10
+    void RdInitializeDCompositionVisual(
+        _In_ wuc::ISpriteVisual* pVisual) noexcept
+    {
+        EckCheckBool(RdGetPresentMode() == PresentMode::UiCompositionVisual);
+        m_Render.DcSetVisual(pVisual);
+    }
+#endif // ECK_OPT_DCOMP_WIN10
 
     EckInlineNdCe ID2D1DeviceContext* RdGetDC() const noexcept { return m_Render.GetDC().Get(); }
 

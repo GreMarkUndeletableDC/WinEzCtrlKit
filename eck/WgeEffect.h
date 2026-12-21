@@ -10,11 +10,12 @@ ECK_NAMESPACE_BEGIN
 namespace wge = ABI::Windows::Graphics::Effects;
 
 template<class T>
-static HRESULT WgeMakePropertyValue(
+inline HRESULT WgeMakePropertyValue(
     _Out_ ABI::Windows::Foundation::IPropertyValue*& pValue,
     _In_ ABI::Windows::Foundation::IPropertyValueStatics* pFactory,
     const T& Value) noexcept
 {
+    pValue = nullptr;
     HRESULT hr;
     ComPtr<IInspectable> pObject;
     if constexpr (std::is_same_v<T, bool>)
@@ -54,7 +55,7 @@ static HRESULT WgeMakePropertyValue(
         static_assert(!sizeof(T), "Unsupported type");
 
     if (pObject)
-        pObject->QueryInterface(&pValue);
+        hr = pObject->QueryInterface(&pValue);
     return hr;
 }
 
@@ -79,12 +80,14 @@ struct WGE_FX_PROPERTY_MAPPING
 
 // 实现IGraphicsEffectD2D1Interop::GetNamedPropertyMapping
 // 必须为将进行动画处理的属性设置映射关系
-#define ECK_WRDIFX_IMPL_PROPMAPPING(MappingArray)         \
+#define ECK_WGE_IMPL_PROPMAPPING(MappingArray)            \
     STDMETHODIMP GetNamedPropertyMapping(                 \
         PCWSTR pszName,                                   \
         UINT* pidx,                                       \
         wge::GRAPHICS_EFFECT_PROPERTY_MAPPING* peMapping) \
     {                                                     \
+        if (!pszName)                                     \
+            return E_POINTER;                             \
         for (const auto& e : MappingArray)                \
         {                                                 \
             if (TcsEqualI(pszName, e.pszName))            \
@@ -99,7 +102,7 @@ struct WGE_FX_PROPERTY_MAPPING
         return E_FAIL;                                    \
     }
 
-// 实现IGraphicsEffectD2D1Interop::GetEffectProperties为E_NOTIMPL
+// 实现IGraphicsEffectD2D1Interop::GetNamedPropertyMapping为E_NOTIMPL
 #define ECK_WGE_IMPL_NO_PROPMAPPING()                     \
     STDMETHODIMP GetNamedPropertyMapping(                 \
         PCWSTR, UINT* pu,                                 \
@@ -116,7 +119,7 @@ struct WGE_FX_PROPERTY_MAPPING
 
 #define ECK_WGE_IMPL2(Clsid, MappingArray)      \
     ECK_WGE_IMPL_CLSID(Clsid)                   \
-    ECK_WRDIFX_IMPL_PROPMAPPING(MappingArray)
+    ECK_WGE_IMPL_PROPMAPPING(MappingArray)
 
 class CWgeEffectBase : public CUnknown<CWgeEffectBase,
     wge::IGraphicsEffect,
@@ -150,13 +153,7 @@ private:
     std::vector<SOURCE> m_vSource{};// 从小到大排序
     std::vector<PROPERTY> m_vProp{};// 从小到大排序
 public:
-    virtual ~CWgeEffectBase() noexcept
-    {
-        for (auto& e : m_vSource)
-            e.pSource->Release();
-        for (auto& e : m_vProp)
-            e.pValue->Release();
-    }
+    virtual ~CWgeEffectBase() = default;
 
     // ***IGraphicsEffect***
 
@@ -189,14 +186,15 @@ public:
     {
         if (!ppSource)
             return E_POINTER;
-        const auto it = std::lower_bound(m_vSource.begin(),
-            m_vSource.end(), SOURCE{ idx });
+        const auto it = std::lower_bound(
+            m_vSource.begin(), m_vSource.end(), SOURCE{ idx });
         if (it != m_vSource.end() && it->idx == idx)
         {
             *ppSource = it->pSource.Get();
             (*ppSource)->AddRef();
             return S_OK;
         }
+        *ppSource = nullptr;
         return E_FAIL;
     }
 
@@ -215,14 +213,15 @@ public:
     {
         if (!ppValue)
             return E_POINTER;
-        const auto it = std::lower_bound(m_vProp.begin(),
-            m_vProp.end(), PROPERTY{ idx });
+        const auto it = std::lower_bound(
+            m_vProp.begin(), m_vProp.end(), PROPERTY{ idx });
         if (it != m_vProp.end() && it->idx == idx)
         {
             *ppValue = it->pValue.Get();
             (*ppValue)->AddRef();
             return S_OK;
         }
+        *ppValue = nullptr;
         return E_FAIL;
     }
 
@@ -235,6 +234,8 @@ public:
         UINT idx,
         wge::IGraphicsEffectSource* pSource) noexcept
     {
+        if (!pSource)
+            return E_POINTER;
         const auto it = std::lower_bound(
             m_vSource.begin(), m_vSource.end(), SOURCE{ idx });
 
@@ -247,10 +248,12 @@ public:
         return S_OK;
     }
 
-    void SetValue(
+    HRESULT SetValue(
         UINT idx,
         ABI::Windows::Foundation::IPropertyValue* pValue) noexcept
     {
+        if (!pValue)
+            return E_POINTER;
         const auto it = std::lower_bound(
             m_vProp.begin(), m_vProp.end(), PROPERTY{ idx });
 
@@ -260,6 +263,7 @@ public:
             m_vProp.emplace(it, idx, pValue);
         else
             it->pValue = pValue;
+        return S_OK;
     }
 };
 
@@ -281,7 +285,7 @@ public:
 class CWgeBorder : public CWgeEffectBase
 {
 public:
-    ECK_WGE_IMPL_NO_PROPMAPPING(CLSID_D2D1Border)
+    ECK_WGE_IMPL(CLSID_D2D1Border)
 };
 
 class CWgeOpacity : public CWgeEffectBase
@@ -302,7 +306,7 @@ public:
 class CWgeBlend : public CWgeEffectBase
 {
 public:
-    ECK_WGE_IMPL_NO_PROPMAPPING(CLSID_D2D1Blend)
+    ECK_WGE_IMPL(CLSID_D2D1Blend)
 };
 
 class CWgeFlood : public CWgeEffectBase
@@ -338,13 +342,13 @@ public:
 class CWgeComposite : public CWgeEffectBase
 {
 public:
-    ECK_WGE_IMPL_NO_PROPMAPPING(CLSID_D2D1Composite)
+    ECK_WGE_IMPL(CLSID_D2D1Composite)
 };
 
 class CWgeColorMatrix : public CWgeEffectBase
 {
 public:
-    ECK_WGE_IMPL_NO_PROPMAPPING(CLSID_D2D1ColorMatrix)
+    ECK_WGE_IMPL(CLSID_D2D1ColorMatrix)
 };
 
 class CWgeTint : public CWgeEffectBase
