@@ -162,6 +162,8 @@ public:
 
     STDMETHODIMP get_Name(HSTRING* phsName) override
     {
+        if (!phsName)
+            return E_POINTER;
         return WindowsCreateString(m_rsName.Data(), m_rsName.Size(), phsName);
     }
 

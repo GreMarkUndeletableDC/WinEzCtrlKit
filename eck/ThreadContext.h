@@ -106,13 +106,13 @@ struct ThreadContext
     // -- DirectComposition
 #if !ECK_OPT_NO_DCOMP
     ComPtr<IDCompositionDevice> pDCompositionDevice{};
+#endif // !ECK_OPT_NO_DCOMP
 #  if ECK_OPT_DCOMP_WIN10
     ComPtr<wuc::ICompositor> pCompositor{};
     ComPtr<wuc::ICompositorInterop> pCompositorInterop{};
     ComPtr<wuc::Desktop::ICompositorDesktopInterop> pCompositorDesktopInterop{};
     ComPtr<wuc::ICompositionGraphicsDevice> pCompositionGraphicsDevice{};
 #endif // ECK_OPT_DCOMP_WIN10
-#endif // !ECK_OPT_NO_DCOMP
 
     void WmAdd(HWND hWnd, CWindow* pWnd, bool bTopLevel) noexcept
     {
@@ -290,16 +290,20 @@ struct ThreadContext
     HRESULT InitializeDispatcherQueue() noexcept
     {
 #if ECK_OPT_DISPATCHER_QUEUE
+        HRESULT hr;
         if (pDispatcherQueueController)
             return S_FALSE;
         DispatcherQueueOptions Options{ sizeof(Options) };
         Options.apartmentType = DQTAT_COM_STA;
         Options.threadType = DQTYPE_THREAD_CURRENT;
-        const auto hr = CreateDispatcherQueueController(
+        hr = CreateDispatcherQueueController(
             Options, &pDispatcherQueueController);
         if (FAILED(hr))
             return hr;
-        return pDispatcherQueueController->get_DispatcherQueue(&pDispatcherQueue);
+        hr = pDispatcherQueueController->get_DispatcherQueue(&pDispatcherQueue);
+        if (FAILED(hr))
+            pDispatcherQueueController.Clear();
+        return hr;
 #else
         return E_NOTIMPL;
 #endif // ECK_OPT_DISPATCHER_QUEUE
@@ -313,6 +317,13 @@ struct ThreadContext
 #if !ECK_OPT_NO_DCOMP
         if (pDCompositionDevice)
             return S_FALSE;
+#if !ECK_OPT_NO_D2D
+        if (!g_pD2DDevice && !g_pDxgiDevice)
+            return E_POINTER;
+#else
+        if (!g_pDxgiDevice)
+            return E_POINTER;
+#endif // !ECK_OPT_NO_D2D
         static const HMODULE hModDComp = []() noexcept
         {
             const auto hMod = GetModuleHandleW(L"dcomp.dll");
@@ -355,6 +366,13 @@ struct ThreadContext
 #if ECK_OPT_DCOMP_WIN10
         if (pCompositor)
             return S_FALSE;
+#if !ECK_OPT_NO_D2D
+        if (!g_pD2DDevice && !g_pDxgiDevice)
+            return E_POINTER;
+#else
+        if (!g_pDxgiDevice)
+            return E_POINTER;
+#endif // !ECK_OPT_NO_D2D
         HRESULT hr;
 
         HSTRING ClassName;

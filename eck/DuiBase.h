@@ -588,6 +588,7 @@ private:
 
     void RdpRender_DComposition(const Kw::Rect& rc) noexcept
     {
+        HRESULT hr;
         const auto pDC = RdGetDC();
 
         RENDER_EVENT Evt;
@@ -615,10 +616,11 @@ private:
         }
         else
         {
-            m_Render.DcBeginDrawSurface(
+            hr = m_Render.DcBeginDrawSurface(
                 m_bFullUpdate ? nullptr : &rcDirtyPixel,
                 pDxgiSurface.SelfClear(),
                 &Evt.PreRender.ptOffset);
+            EckCheckHResult(hr, L"CRenderContext::DcBeginDrawSurface failed");
         }
 
         // --
@@ -633,7 +635,9 @@ private:
         };
 
         ComPtr<ID2D1Bitmap1> pBitmap;
-        pDC->CreateBitmapFromDxgiSurface(pDxgiSurface.Get(), &BitmapProperty, &pBitmap);
+        hr = pDC->CreateBitmapFromDxgiSurface(
+            pDxgiSurface.Get(), &BitmapProperty, &pBitmap);
+        EckCheckHResult(hr, L"ID2D1DeviceContext::CreateBitmapFromDxgiSurface failed");
         pDC->SetTarget(pBitmap.Get());
         pDC->BeginDraw();
         pDC->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -820,10 +824,11 @@ private:
             *prcPixel = {};
     }
 
-    void RdReSize() noexcept
+    HRESULT RdReSize() noexcept
     {
         m_bFullUpdate = true;
-        m_Render.ReSize(GetClientWidth(), GetClientHeight(), (float)GetUserDpi());
+        return m_Render.ReSize(
+            GetClientWidth(), GetClientHeight(), (float)GetUserDpi());
     }
 
     void RdSetUserDpi() noexcept
@@ -835,6 +840,9 @@ private:
 
     HRESULT RdInitialize() noexcept
     {
+        if (!m_Render.CheckThreadContext())
+            EckCheckBool(false, L"CRenderContext::CheckThreadContext failed");
+
         const auto hr = m_Render.Create(
             Handle,
             GetClientWidth(),
@@ -946,7 +954,8 @@ public:
         case WM_SIZE:
         {
             const auto lResult = __super::OnMessage(uMsg, wParam, lParam);
-            RdReSize();
+            const auto hr = RdReSize();
+            EckCheckHResult(hr, L"RdReSize failed");
             RdRenderAndPresent();
             return lResult;
         }
@@ -982,11 +991,7 @@ public:
             if (!lResult)
             {
                 const auto hr = RdInitialize();
-                if (FAILED(hr))
-                {
-                    EckDbgPrintFormatMessage(hr);
-                    return -1;
-                }
+                EckCheckHResult(hr, L"RdInitialize failed");
                 KctInitialize();
                 if (m_bAutoThemeAccent)
                     TmUpdateAccentColorFromDwm();

@@ -481,7 +481,7 @@ _Ret_maybenull_ EckInlineNd TPtr TcsCharFirstOf(_In_z_ TPtr Str, _In_z_ ConstCha
 }
 
 template<CcpNonConstCharPointer TPtr>
-_Post_equal_to_(Dst) EckInlineNd TPtr TcsCopy(
+_Post_equal_to_(Dst) EckInline TPtr TcsCopy(
     _Out_writes_z_(_String_length_(Src) + 1) TPtr Dst,
     _In_z_ ConstCharPointer_T<TPtr> Src) noexcept
 {
@@ -491,7 +491,7 @@ _Post_equal_to_(Dst) EckInlineNd TPtr TcsCopy(
         return wcscpy(Dst, Src);
 }
 template<CcpNonConstCharPointer TPtr>
-_Post_equal_to_(Dst) EckInlineNd TPtr TcsCopyLength(
+_Post_equal_to_(Dst) EckInline TPtr TcsCopyLength(
     _Out_writes_all_(Len) TPtr Dst,
     _In_reads_(Len) ConstCharPointer_T<TPtr> Src,
     size_t Len) noexcept
@@ -502,7 +502,7 @@ _Post_equal_to_(Dst) EckInlineNd TPtr TcsCopyLength(
         return (TPtr)wmemcpy(Dst, Src, Len);
 }
 template<CcpNonConstCharPointer TPtr>
-_Post_equal_to_(Dst) EckInlineNd TPtr TcsCopyLengthEnd(
+_Post_equal_to_(Dst) EckInline TPtr TcsCopyLengthEnd(
     _Out_writes_all_(Len + 1) TPtr Dst,
     _In_reads_(Len) ConstCharPointer_T<TPtr> Src,
     size_t Len) noexcept
@@ -512,7 +512,7 @@ _Post_equal_to_(Dst) EckInlineNd TPtr TcsCopyLengthEnd(
 }
 
 template<CcpNonConstCharPointer TPtr>
-_Post_equal_to_(Dst) EckInlineNd TPtr TcsMoveLength(
+_Post_equal_to_(Dst) EckInline TPtr TcsMoveLength(
     _Out_writes_all_(Len) TPtr Dst,
     _In_reads_(Len) ConstCharPointer_T<TPtr> Src,
     size_t Len) noexcept
@@ -523,7 +523,7 @@ _Post_equal_to_(Dst) EckInlineNd TPtr TcsMoveLength(
         return (TPtr)wmemmove(Dst, Src, Len);
 }
 template<CcpNonConstCharPointer TPtr>
-_Post_equal_to_(Dst) EckInlineNd TPtr TcsMoveLengthEnd(
+_Post_equal_to_(Dst) EckInline TPtr TcsMoveLengthEnd(
     _Out_writes_all_(Len + 1) TPtr Dst,
     _In_reads_(Len) ConstCharPointer_T<TPtr> Src,
     size_t Len) noexcept
@@ -646,7 +646,7 @@ EckInlineNd int TcsCompareLength2I(
 }
 
 template<CcpNonConstCharPointer TPtr>
-EckInlineNd TPtr TcsSet(
+EckInline TPtr TcsSet(
     _Out_writes_all_(cchDst) TPtr Dst,
     CharFromPointer_T<TPtr> ch,
     size_t cchDst) noexcept

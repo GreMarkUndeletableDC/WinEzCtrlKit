@@ -594,6 +594,31 @@ public:
         return E_UNEXPECTED;
     }
 
+    bool CheckThreadContext() const noexcept
+    {
+        const auto* const ptc = TcCurrent();
+        if (!ptc)
+            return false;
+        switch (m_ePresentMode)
+        {
+#if !ECK_OPT_NO_DCOMP
+        case PresentMode::DCompositionSurface:
+        case PresentMode::DCompositionVisual:
+        case PresentMode::DCompositionSwapChain:
+            return !!ptc->pDCompositionDevice;
+#endif // !ECK_OPT_NO_DCOMP
+#if ECK_OPT_DCOMP_WIN10
+        case PresentMode::UiCompositionSurface:
+        case PresentMode::UiCompositionVisual:
+        case PresentMode::UiCompositionSwapChain:
+            return !!ptc->pCompositor;
+#endif // ECK_OPT_DCOMP_WIN10
+        default:
+            return true;
+        }
+        return true;
+    }
+
     EckInlineNdCe auto& GetDC() const noexcept { return m_D2D.GetDC(); }
     EckInlineNdCe auto& GetGdiInterop() const noexcept { return m_pGdiInterop; }
 

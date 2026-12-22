@@ -94,6 +94,7 @@ public:
     {
         return InterlockedIncrement(&m_cRef);
     }
+
     STDMETHODIMP_(ULONG) Release() override
     {
         const auto cRef = InterlockedDecrement(&m_cRef);
@@ -101,6 +102,7 @@ public:
             delete static_cast<TThis*>(this);
         return cRef;
     }
+
     STDMETHODIMP QueryInterface(REFIID riid, void** ppvObject) override
     {
         return UnknownQueryInterface<Is...>(this, riid, ppvObject);

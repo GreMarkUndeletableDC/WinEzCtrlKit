@@ -43,6 +43,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
             eck::Format(L"CreateDCompositionDevice failed: 0x%08X", hrDComp).Data(),
             L"",
             MB_ICONERROR);
+        eck::TcUninitialize();
         eck::Uninitialize();
         CoUninitialize();
         return 0;

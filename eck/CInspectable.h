@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "CUnknown.h"
 
 #include <inspectable.h>
@@ -6,6 +6,21 @@
 ECK_NAMESPACE_BEGIN
 namespace Detail
 {
+    template<class... Is>
+    struct FirstInspectableType
+    {
+        using Type = void;
+    };
+
+    template<class I, class... Is>
+    struct FirstInspectableType<I, Is...>
+    {
+        using Type = std::conditional_t<
+            std::is_base_of_v<IInspectable, I>,
+            I,
+            typename FirstInspectableType<Is...>::Type>;
+    };
+
     template<class TTuple, size_t... I>
     EckInline void InternalWriteIid(IID* p, std::index_sequence<I...>) noexcept
     {
@@ -29,7 +44,7 @@ namespace InspectableTraits
     };
 }
 
-#define ECK_DEF_INSPECTABLE_IIDS(TClass, ...)       \
+#define ECK_DEF_INSPECTABLE_IIDS(TClass, ...)        \
     template<>                                       \
     struct InspectableTraits::Iids<TClass>           \
     {                                                \
@@ -44,8 +59,9 @@ EckInlineNd HRESULT InspectableQueryInterface(
         return E_POINTER;
     if (riid == IID_IInspectable)
     {
-        using I = std::tuple_element_t<0, std::tuple<Is...>>;
-        *ppvObject = static_cast<I*>(pThis);
+        using I = typename Detail::FirstInspectableType<Is...>::Type;
+        static_assert(!std::is_void_v<I>);
+        *ppvObject = static_cast<IInspectable*>(static_cast<I*>(pThis));
         pThis->AddRef();
         return S_OK;
     }
@@ -55,6 +71,7 @@ EckInlineNd HRESULT InspectableQueryInterface(
 template<class TThis, CcpComInterface... Is>
 class __declspec(novtable) CInspectable : public Is...
 {
+    static_assert((std::is_base_of_v<IInspectable, Is> || ...));
 protected:
     ULONG m_cRef{ 1ul };
 public:
@@ -62,6 +79,7 @@ public:
     {
         return InterlockedIncrement(&m_cRef);
     }
+
     STDMETHODIMP_(ULONG) Release() override
     {
         const auto cRef = InterlockedDecrement(&m_cRef);
@@ -69,6 +87,7 @@ public:
             delete static_cast<TThis*>(this);
         return cRef;
     }
+
     STDMETHODIMP QueryInterface(REFIID riid, void** ppvObject) override
     {
         return InspectableQueryInterface<Is...>(this, riid, ppvObject);
@@ -83,7 +102,7 @@ public:
 
         using TTuple = typename InspectableTraits::Iids<TThis>::TTuple;
         constexpr ULONG Count = std::tuple_size_v<TTuple>;
-        if constexpr (Count == 0)
+        if constexpr (!Count)
             return S_OK;
         const auto p = (IID*)CoTaskMemAlloc(sizeof(IID) * Count);
         if (!p)
@@ -93,7 +112,6 @@ public:
         *pIids = p;
         return S_OK;
     }
-
 
     STDMETHODIMP GetRuntimeClassName(HSTRING* phsClassName) override
     {

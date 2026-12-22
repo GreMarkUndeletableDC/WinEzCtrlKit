@@ -9,6 +9,14 @@
 #define ECK_OPT_NO_RTTI 1
 #endif
 
+#ifndef ECK_OPT_DCOMP_WIN10
+#define ECK_OPT_DCOMP_WIN10 0
+#endif
+
+#ifndef ECK_OPT_DISPATCHER_QUEUE
+#define ECK_OPT_DISPATCHER_QUEUE 0
+#endif
+
 #if ECK_OPT_MYDBG
 __pragma(warning(disable : 5260))
 #endif// ECK_OPT_MYDBG
@@ -45,6 +53,7 @@ __pragma(warning(disable : 5260))
 #if !ECK_OPT_NO_D3D
 // D3D11
 #  include <dxgi1_2.h>
+#  include <dxgi1_3.h>
 #  include <d3d11.h>
 #  ifdef _DEBUG
 #    include <dxgidebug.h>
