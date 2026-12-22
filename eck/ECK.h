@@ -9,6 +9,18 @@
 #define ECK_OPT_NO_RTTI 1
 #endif
 
+#ifndef ECK_OPT_DCOMP
+#define ECK_OPT_DCOMP 0
+#endif
+
+#ifndef ECK_OPT_DCOMP_WIN10
+#define ECK_OPT_DCOMP_WIN10 0
+#endif
+
+#ifndef ECK_OPT_DISPATCHER_QUEUE
+#define ECK_OPT_DISPATCHER_QUEUE 0
+#endif
+
 #if ECK_OPT_MYDBG
 __pragma(warning(disable : 5260))
 #endif// ECK_OPT_MYDBG
@@ -16,8 +28,10 @@ __pragma(warning(disable : 5260))
 #if ECK_OPT_NO_D3D
 #undef ECK_OPT_NO_D2D
 #define ECK_OPT_NO_D2D 1
-#undef ECK_OPT_NO_DCOMP
-#define ECK_OPT_NO_DCOMP 1
+#undef ECK_OPT_DCOMP
+#define ECK_OPT_DCOMP 0
+#undef ECK_OPT_DCOMP_WIN10
+#define ECK_OPT_DCOMP_WIN10 0
 #endif // ECK_OPT_NO_D3D
 
 #if ECK_OPT_NO_GDIPLUS
@@ -45,6 +59,7 @@ __pragma(warning(disable : 5260))
 #if !ECK_OPT_NO_D3D
 // D3D11
 #  include <dxgi1_2.h>
+#  include <dxgi1_3.h>
 #  include <d3d11.h>
 #  ifdef _DEBUG
 #    include <dxgidebug.h>
@@ -56,10 +71,6 @@ __pragma(warning(disable : 5260))
 #    include <d2d1_2.h>
 #  endif // ECK_OPT_D2D_V1_2
 #  endif // !ECK_OPT_NO_D2D
-// DComposition
-#  if !ECK_OPT_NO_DCOMP
-#    include <dcomp.h>
-#  endif // !ECK_OPT_NO_DCOMP
 #endif // !ECK_OPT_NO_D3D
 
 #include <Shlwapi.h>
@@ -245,11 +256,11 @@ ECK_NAMESPACE_END
 
 #pragma region Generator
 #define EckInline               __forceinline
-#define EckInlineNd             __forceinline [[nodiscard]]
+#define EckInlineNd             [[nodiscard]] __forceinline
 #define EckInlineNdCe           [[nodiscard]] __forceinline constexpr
 #define EckInlineCe             __forceinline constexpr
 
-#define EckNfInlineNd           inline [[nodiscard]]
+#define EckNfInlineNd           [[nodiscard]] inline
 #define EckNfInlineNdCe         [[nodiscard]] inline constexpr
 #define EckNfInlineCe           inline constexpr
 
@@ -662,7 +673,6 @@ enum class Result
     CreateD3DDeviceFailed,
     CreateDxgiDeviceFailed,
     CreateD2DDeviceFailed,
-    CreateDCompositionDeviceFailed,
 };
 
 enum class Alignment : BYTE
@@ -840,10 +850,6 @@ extern ID2D1Factory2* g_pD2DFactory2;
 #endif // ECK_OPT_D2D_V1_2
 extern ID2D1Device* g_pD2DDevice;
 #endif// !ECK_OPT_NO_D2D
-// --
-#if !ECK_OPT_NO_DCOMP
-extern IDCompositionDevice* g_pDCompositionDevice;
-#endif
 #endif// !ECK_OPT_NO_D3D
 
 extern HMODULE g_hModCommonControl;
@@ -880,15 +886,14 @@ enum : UINT
     EIF_NO_WIC = 1u << 3,
     EIF_NO_DWRITE = 1u << 4,
 
-    // 如果指定，则跳过D2D和DComposition的初始化
+    // 如果指定，则跳过D2D的初始化
     EIF_NO_D3D = 1u << 5,
     EIF_NO_D2D = 1u << 6,
-    EIF_NO_DCOMP = 1u << 7,
 
     // 移除所有用户界面与图形相关的初始化
     EIF_CONSOLE_APP = EIF_NO_UI_THREAD | EIF_NO_DARKMODE |
         EIF_NO_GDIPLUS | EIF_NO_WIC | EIF_NO_DWRITE |
-        EIF_NO_D3D | EIF_NO_D2D | EIF_NO_DCOMP,
+        EIF_NO_D3D | EIF_NO_D2D,
 
 #if !ECK_OPT_NO_D3D
 #ifdef _DEBUG
@@ -925,11 +930,7 @@ struct INITPARAM
 /// <para/>
 /// 注册窗口类、分配UI线程TLS、初始化暗色支持；
 /// <para/>
-/// 初始化GDI+、WIC、DWrite、D3D、DXGI、D2D、DComposition；
-/// <para/>
-/// 关于DComposition初始化：
-/// 函数首先尝试调用DCompositionCreateDevice2（若初始化了D2D则传入D2D设备，否则传入DXGI设备），
-/// 若不可用或失败则回退调用DCompositionCreateDevice（传入DXGI设备）创建IDCompositionDevice
+/// 初始化GDI+、WIC、DWrite、D3D、DXGI、D2D；
 /// </summary>
 /// <param name="hInstance">实例句柄，所有自定义窗口类将在此实例上注册</param>
 /// <param name="pip">指向初始化参数的可选指针</param>

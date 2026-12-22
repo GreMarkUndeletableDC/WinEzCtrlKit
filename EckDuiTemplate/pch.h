@@ -1,5 +1,6 @@
 ﻿#pragma once
 #define _CRTDBG_MAP_ALLOC   1
+#define ECK_OPT_DCOMP       1
 
 #include "eck\PchInclude.h"
 #include "eck\SystemHelper.h"

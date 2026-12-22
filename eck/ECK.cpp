@@ -135,9 +135,6 @@ IDXGIFactory2* g_pDxgiFactory{};
 #ifdef _DEBUG
 IDXGIDebug* g_pDxgiDebug{};
 #endif
-#if !ECK_OPT_NO_DCOMP
-IDCompositionDevice* g_pDCompositionDevice{};
-#endif
 #endif // !ECK_OPT_NO_D3D
 
 // For Text Services
@@ -371,43 +368,6 @@ Result Initialize(
 #endif // ECK_OPT_D2D_V1_2
     }
 #endif // !ECK_OPT_NO_D2D
-    // -- DComposition
-#if !ECK_OPT_NO_DCOMP
-    if (!(pip->uFlags & (EIF_NO_D3D | EIF_NO_DCOMP)))
-    {
-        const auto hModDComp = LoadLibraryW(L"dcomp.dll");
-        if (!hModDComp)
-        {
-            *puErrCode = NaGetLastError();
-            EckDbgPrintFormatMessage(*puErrCode);
-            return Result::CreateDCompositionDeviceFailed;
-        }
-        using FCreateDCompositionDevice = HRESULT(WINAPI*)(IDXGIDevice*, REFIID, void**);
-        using FCreateDCompositionDevice2 = HRESULT(WINAPI*)(IUnknown*, REFIID, void**);
-        const auto pfn = (FCreateDCompositionDevice)
-            GetProcAddress(hModDComp, "DCompositionCreateDevice");
-        const auto pfn2 = (FCreateDCompositionDevice2)
-            GetProcAddress(hModDComp, "DCompositionCreateDevice2");
-        hr = E_NOTIMPL;
-        if (pfn2)
-        {
-#if !ECK_OPT_NO_D2D
-            if (g_pD2DDevice)
-                hr = pfn2(g_pD2DDevice, IID_PPV_ARGS(&g_pDCompositionDevice));
-            else
-#endif // !ECK_OPT_NO_D2D
-                hr = pfn2(g_pDxgiDevice, IID_PPV_ARGS(&g_pDCompositionDevice));
-        }
-        if (FAILED(hr) && pfn)
-            hr = pfn(g_pDxgiDevice, IID_PPV_ARGS(&g_pDCompositionDevice));
-        if (FAILED(hr))
-        {
-            *puErrCode = hr;
-            EckDbgPrintFormatMessage(hr);
-            return Result::CreateDCompositionDeviceFailed;
-        }
-    }
-#endif // !ECK_OPT_NO_DCOMP
 #endif// !ECK_OPT_NO_D3D
 
 #if !ECK_OPT_NO_DWRITE
@@ -489,10 +449,6 @@ void Uninitialize() noexcept
 #endif // !ECK_OPT_NO_DWRITE
 
 #if !ECK_OPT_NO_D3D
-
-#if !ECK_OPT_NO_DCOMP
-    SafeRelease(g_pDCompositionDevice);
-#endif // !ECK_OPT_NO_DCOMP
 
 #if !ECK_OPT_NO_D2D
 #if ECK_OPT_D2D_V1_2

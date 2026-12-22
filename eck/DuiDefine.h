@@ -62,17 +62,6 @@ enum : UINT
     ENC_PRIVATE_BEGIN = 0x0400
 };
 
-enum class PresentMode : BYTE
-{
-    DCompositionSurface,
-    DCompositionVisual,
-    DCompositionSwapChain,  // 支持透明混合，必须无WS_EX_NRB
-    BitBltSwapChain,        // 支持透明混合，必须无WS_EX_NRB
-    FlipSwapChain,          // 不支持透明混合
-    WindowRenderTarget,     // 支持透明混合，必须无WS_EX_NRB
-    UpdateLayeredWindow,
-};
-
 // 渲染事件代码
 enum
 {

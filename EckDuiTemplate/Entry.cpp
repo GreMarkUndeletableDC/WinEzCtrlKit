@@ -34,6 +34,21 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
         return 0;
     }
 
+    const auto hrDComp = eck::TcCurrent()->CreateDCompositionDevice();
+    if (FAILED(hrDComp))
+    {
+        EckDbgPrintFormatMessage(hrDComp);
+        MessageBoxW(
+            nullptr,
+            eck::Format(L"CreateDCompositionDevice failed: 0x%08X", hrDComp).Data(),
+            L"",
+            MB_ICONERROR);
+        eck::TcUninitialize();
+        eck::Uninitialize();
+        CoUninitialize();
+        return 0;
+    }
+
     App = new CApp{};
 
     const auto pWnd = new CWindowMain{};
