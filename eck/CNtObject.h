@@ -21,7 +21,11 @@ public:
         CloneFrom(x.Get());
         return *this;
     }
-    CNtObject& operator=(CNtObject&& x) noexcept { std::swap(m_hObject, x.m_hObject); }
+    CNtObject& operator=(CNtObject&& x) noexcept
+    {
+        std::swap(m_hObject, x.m_hObject);
+        return *this;
+    }
     ~CNtObject() noexcept
     {
         if (m_hObject && m_hObject != INVALID_HANDLE_VALUE)

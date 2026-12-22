@@ -620,7 +620,11 @@ private:
                 m_bFullUpdate ? nullptr : &rcDirtyPixel,
                 pDxgiSurface.SelfClear(),
                 &Evt.PreRender.ptOffset);
-            EckCheckHResult(hr, L"CRenderContext::DcBeginDrawSurface failed");
+            if (FAILED(hr))
+            {
+                EckDbgPrintFormatMessage(hr);
+                return;
+            }
         }
 
         // --
@@ -637,7 +641,13 @@ private:
         ComPtr<ID2D1Bitmap1> pBitmap;
         hr = pDC->CreateBitmapFromDxgiSurface(
             pDxgiSurface.Get(), &BitmapProperty, &pBitmap);
-        EckCheckHResult(hr, L"ID2D1DeviceContext::CreateBitmapFromDxgiSurface failed");
+        if (FAILED(hr))
+        {
+            EckDbgPrintFormatMessage(hr);
+            if (!bRedirection)
+                m_Render.DcEndDrawSurface();
+            return;
+        }
         pDC->SetTarget(pBitmap.Get());
         pDC->BeginDraw();
         pDC->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -955,8 +965,12 @@ public:
         {
             const auto lResult = __super::OnMessage(uMsg, wParam, lParam);
             const auto hr = RdReSize();
-            EckCheckHResult(hr, L"RdReSize failed");
-            RdRenderAndPresent();
+            if (SUCCEEDED(hr))
+                RdRenderAndPresent();
+#ifdef _DEBUG
+            else
+                EckDbgPrintFormatMessage(hr);
+#endif
             return lResult;
         }
         break;
@@ -991,7 +1005,11 @@ public:
             if (!lResult)
             {
                 const auto hr = RdInitialize();
-                EckCheckHResult(hr, L"RdInitialize failed");
+                if (FAILED(hr))
+                {
+                    EckDbgPrintFormatMessage(hr);
+                    return -1;
+                }
                 KctInitialize();
                 if (m_bAutoThemeAccent)
                     TmUpdateAccentColorFromDwm();
@@ -1117,14 +1135,14 @@ public:
             pBitmap);
     }
 
-#if !ECK_OPT_NO_DCOMP
+#if ECK_OPT_DCOMP
     void RdInitializeDCompositionVisual(
         _In_ IDCompositionVisual* pVisual) noexcept
     {
         EckCheckBool(RdGetPresentMode() == PresentMode::DCompositionVisual);
         m_Render.DcSetVisual(pVisual);
     }
-#endif // !ECK_OPT_NO_DCOMP
+#endif // ECK_OPT_DCOMP
 
 #if ECK_OPT_DCOMP_WIN10
     void RdInitializeDCompositionVisual(

@@ -9,6 +9,10 @@
 #define ECK_OPT_NO_RTTI 1
 #endif
 
+#ifndef ECK_OPT_DCOMP
+#define ECK_OPT_DCOMP 0
+#endif
+
 #ifndef ECK_OPT_DCOMP_WIN10
 #define ECK_OPT_DCOMP_WIN10 0
 #endif
@@ -24,8 +28,10 @@ __pragma(warning(disable : 5260))
 #if ECK_OPT_NO_D3D
 #undef ECK_OPT_NO_D2D
 #define ECK_OPT_NO_D2D 1
-#undef ECK_OPT_NO_DCOMP
-#define ECK_OPT_NO_DCOMP 1
+#undef ECK_OPT_DCOMP
+#define ECK_OPT_DCOMP 0
+#undef ECK_OPT_DCOMP_WIN10
+#define ECK_OPT_DCOMP_WIN10 0
 #endif // ECK_OPT_NO_D3D
 
 #if ECK_OPT_NO_GDIPLUS

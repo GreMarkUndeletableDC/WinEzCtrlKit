@@ -3,9 +3,9 @@
 #include "WindowHelper.h"
 
 
-#if !ECK_OPT_NO_DCOMP
+#if ECK_OPT_DCOMP
 #  include <dcomp.h>
-#endif // !ECK_OPT_NO_DCOMP
+#endif // ECK_OPT_DCOMP
 
 #if ECK_OPT_DCOMP_WIN10
 #  include <roapi.h>
@@ -104,9 +104,9 @@ struct ThreadContext
     ComPtr<ABI::Windows::System::IDispatcherQueueController> pDispatcherQueueController{};
 #endif // ECK_OPT_DISPATCHER_QUEUE
     // -- DirectComposition
-#if !ECK_OPT_NO_DCOMP
+#if ECK_OPT_DCOMP
     ComPtr<IDCompositionDevice> pDCompositionDevice{};
-#endif // !ECK_OPT_NO_DCOMP
+#endif // ECK_OPT_DCOMP
 #  if ECK_OPT_DCOMP_WIN10
     ComPtr<wuc::ICompositor> pCompositor{};
     ComPtr<wuc::ICompositorInterop> pCompositorInterop{};
@@ -314,7 +314,7 @@ struct ThreadContext
     // 若不可用或失败则回退调用DCompositionCreateDevice
     HRESULT CreateDCompositionDevice() noexcept
     {
-#if !ECK_OPT_NO_DCOMP
+#if ECK_OPT_DCOMP
         if (pDCompositionDevice)
             return S_FALSE;
 #if !ECK_OPT_NO_D2D
@@ -330,7 +330,7 @@ struct ThreadContext
             return hMod ? hMod : LoadLibraryW(L"dcomp.dll");
         }();
         if (!hModDComp)
-            return HRESULT_FROM_WIN32(NaGetLastError());
+            return HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND);
         using FCreateDCompositionDevice = HRESULT(WINAPI*)(IDXGIDevice*, REFIID, void**);
         using FCreateDCompositionDevice2 = HRESULT(WINAPI*)(IUnknown*, REFIID, void**);
         const auto pfn = (FCreateDCompositionDevice)
@@ -356,7 +356,7 @@ struct ThreadContext
         return hr;
 #else
         return E_NOTIMPL;
-#endif // !ECK_OPT_NO_DCOMP
+#endif // ECK_OPT_DCOMP
     }
 
     // 为本线程创建Win10风格DirectComposition合成器。
