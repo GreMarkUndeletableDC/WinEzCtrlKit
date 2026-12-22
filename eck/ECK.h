@@ -241,11 +241,11 @@ ECK_NAMESPACE_END
 
 #pragma region Generator
 #define EckInline               __forceinline
-#define EckInlineNd             __forceinline [[nodiscard]]
+#define EckInlineNd             [[nodiscard]] __forceinline
 #define EckInlineNdCe           [[nodiscard]] __forceinline constexpr
 #define EckInlineCe             __forceinline constexpr
 
-#define EckNfInlineNd           inline [[nodiscard]]
+#define EckNfInlineNd           [[nodiscard]] inline
 #define EckNfInlineNdCe         [[nodiscard]] inline constexpr
 #define EckNfInlineCe           inline constexpr
 

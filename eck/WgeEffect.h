@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include "CString.h"
 #include "ComPtr.h"
-#include "CUnknown.h"
+#include "CInspectable.h"
 
 #include <windows.graphics.effects.interop.h>
 #include <d2d1effects_2.h>
@@ -63,12 +63,10 @@ inline HRESULT WgeMakePropertyValue(
 #define ECK_WGE_IMPL_CLSID(Clsid)           \
     STDMETHODIMP GetEffectId(CLSID* pclsid) \
     {                                       \
-        if (pclsid)                         \
-        {                                   \
-            *pclsid = Clsid;                \
-            return S_OK;                    \
-        }                                   \
-        return E_POINTER;                   \
+        if (!pclsid)                        \
+            return E_POINTER;               \
+        *pclsid = Clsid;                    \
+        return S_OK;                        \
     }
 
 struct WGE_FX_PROPERTY_MAPPING
@@ -92,10 +90,8 @@ struct WGE_FX_PROPERTY_MAPPING
         {                                                 \
             if (TcsEqualI(pszName, e.pszName))            \
             {                                             \
-                if (pidx)                                 \
-                    *pidx = e.idx;                        \
-                if (peMapping)                            \
-                    *peMapping = e.eMapping;              \
+                if (pidx) *pidx = e.idx;                  \
+                if (peMapping) *peMapping = e.eMapping;   \
                 return S_OK;                              \
             }                                             \
         }                                                 \
@@ -121,7 +117,14 @@ struct WGE_FX_PROPERTY_MAPPING
     ECK_WGE_IMPL_CLSID(Clsid)                   \
     ECK_WGE_IMPL_PROPMAPPING(MappingArray)
 
-class CWgeEffectBase : public CUnknown<CWgeEffectBase,
+class CWgeEffectBase;
+
+ECK_DEF_INSPECTABLE_IIDS(
+    CWgeEffectBase,
+    wge::IGraphicsEffect,
+    wge::IGraphicsEffectSource);
+
+class CWgeEffectBase : public CInspectable<CWgeEffectBase,
     wge::IGraphicsEffect,
     wge::IGraphicsEffectSource,
     wge::IGraphicsEffectD2D1Interop>
@@ -157,16 +160,18 @@ public:
 
     // ***IGraphicsEffect***
 
-    STDMETHODIMP get_Name(HSTRING* phstName) override
+    STDMETHODIMP get_Name(HSTRING* phsName) override
     {
-        return WindowsCreateString(m_rsName.Data(), m_rsName.Size(), phstName);
+        return WindowsCreateString(m_rsName.Data(), m_rsName.Size(), phsName);
     }
 
-    STDMETHODIMP put_Name(HSTRING hstName) override
+    STDMETHODIMP put_Name(HSTRING hsName) override
     {
         UINT32 cch;
-        const auto pBuf = WindowsGetStringRawBuffer(hstName, &cch);
-        m_rsName.Assign(pBuf, (int)cch);
+        const auto p = WindowsGetStringRawBuffer(hsName, &cch);
+        if (!p)
+            return E_POINTER;
+        m_rsName.Assign(p, (int)cch);
         return S_OK;
     }
 
@@ -174,12 +179,10 @@ public:
 
     STDMETHODIMP GetSourceCount(UINT* pc) override
     {
-        if (pc)
-        {
-            *pc = (UINT)m_vSource.size();
-            return S_OK;
-        }
-        return E_POINTER;
+        if (!pc)
+            return E_POINTER;
+        *pc = (UINT)m_vSource.size();
+        return S_OK;
     }
 
     STDMETHODIMP GetSource(UINT idx, wge::IGraphicsEffectSource** ppSource) override
@@ -188,24 +191,22 @@ public:
             return E_POINTER;
         const auto it = std::lower_bound(
             m_vSource.begin(), m_vSource.end(), SOURCE{ idx });
-        if (it != m_vSource.end() && it->idx == idx)
+        if (it == m_vSource.end() || it->idx != idx)
         {
-            *ppSource = it->pSource.Get();
-            (*ppSource)->AddRef();
-            return S_OK;
+            *ppSource = nullptr;
+            return E_FAIL;
         }
-        *ppSource = nullptr;
-        return E_FAIL;
+        *ppSource = it->pSource.Get();
+        (*ppSource)->AddRef();
+        return S_OK;
     }
 
     STDMETHODIMP GetPropertyCount(UINT* pc) override
     {
-        if (pc)
-        {
-            *pc = (UINT)m_vProp.size();
-            return S_OK;
-        }
-        return E_POINTER;
+        if (!pc)
+            return E_POINTER;
+        *pc = (UINT)m_vProp.size();
+        return S_OK;
     }
 
     STDMETHODIMP GetProperty(UINT idx,
@@ -215,14 +216,14 @@ public:
             return E_POINTER;
         const auto it = std::lower_bound(
             m_vProp.begin(), m_vProp.end(), PROPERTY{ idx });
-        if (it != m_vProp.end() && it->idx == idx)
+        if (it == m_vProp.end() || it->idx != idx)
         {
-            *ppValue = it->pValue.Get();
-            (*ppValue)->AddRef();
-            return S_OK;
+            *ppValue = nullptr;
+            return E_FAIL;
         }
-        *ppValue = nullptr;
-        return E_FAIL;
+        *ppValue = it->pValue.Get();
+        (*ppValue)->AddRef();
+        return S_OK;
     }
 
     //

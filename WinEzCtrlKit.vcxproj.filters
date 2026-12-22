@@ -770,6 +770,9 @@
     <ClCompile Include="eck\ThreadContext.h">
       <Filter>ECK Include</Filter>
     </ClCompile>
+    <ClCompile Include="eck\CInspectable.h">
+      <Filter>ECK Include</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Resource.rc">

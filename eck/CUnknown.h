@@ -23,8 +23,69 @@ namespace UnknownTraits
 #endif
 }
 
-template<class TThis, CcpComInterface... TInterface>
-class CUnknown : public TInterface...
+namespace Detail
+{
+    template<class I, class... Is>
+    HRESULT QiCheck(
+        auto* pThis, REFIID riid, void** ppvObject) noexcept;
+
+    template<class T>
+    struct QiCheckInherit {};
+
+    template<class... Is>
+    struct QiCheckInherit<std::tuple<Is...>>
+    {
+        EckInline HRESULT operator()(
+            auto* pThis, REFIID riid, void** ppvObject) noexcept
+        {
+            if constexpr (sizeof...(Is))
+                return QiCheck<Is...>(pThis, riid, ppvObject);
+            return E_NOINTERFACE;
+        }
+    };
+
+    template<class I, class... Is>
+    EckInline HRESULT QiCheck(
+        auto* pThis, REFIID riid, void** ppvObject) noexcept
+    {
+        if (riid == __uuidof(I))
+        {
+            *ppvObject = static_cast<I*>(pThis);
+            pThis->AddRef();
+            return S_OK;
+        }
+
+        using TTuple = UnknownTraits::Inherits<I>::TBaseTuple;
+        if (SUCCEEDED(QiCheckInherit<TTuple>{}(pThis, riid, ppvObject)))
+            return S_OK;
+
+        if constexpr (sizeof...(Is))
+            return QiCheck<Is...>(pThis, riid, ppvObject);
+        return E_NOINTERFACE;
+    }
+}
+
+template<CcpComInterface... Is>
+EckInlineNd HRESULT UnknownQueryInterface(
+    auto* pThis, REFIID riid, void** ppvObject) noexcept
+{
+    if (!ppvObject)
+        return E_POINTER;
+    if (riid == IID_IUnknown)
+    {
+        using I = std::tuple_element_t<0, std::tuple<Is...>>;
+        *ppvObject = static_cast<I*>(pThis);
+        pThis->AddRef();
+        return S_OK;
+    }
+    if (SUCCEEDED(Detail::QiCheck<Is...>(pThis, riid, ppvObject)))
+        return S_OK;
+    *ppvObject = nullptr;
+    return E_NOINTERFACE;
+}
+
+template<class TThis, CcpComInterface... Is>
+class __declspec(novtable) CUnknown : public Is...
 {
 protected:
     ULONG m_cRef{ 1ul };
@@ -42,59 +103,13 @@ public:
     }
     STDMETHODIMP QueryInterface(REFIID riid, void** ppvObject) override
     {
-        if (riid == IID_IUnknown)
-        {
-            using TInterface0 = std::tuple_element_t<0, std::tuple<TInterface...>>;
-            *ppvObject = static_cast<TInterface0*>(this);
-            AddRef();
-            return S_OK;
-        }
-        else if (QiCheck<TInterface...>(riid, ppvObject) == S_OK)
-            return S_OK;
-        else
-        {
-            *ppvObject = nullptr;
-            return E_NOINTERFACE;
-        }
+        return UnknownQueryInterface<Is...>(this, riid, ppvObject);
     }
-private:
-    template<class I, class... Is>
-    EckInline HRESULT QiCheck(REFIID riid, void** ppvObject) noexcept
-    {
-        if (riid == __uuidof(I))
-        {
-            *ppvObject = static_cast<I*>(this);
-            AddRef();
-            return S_OK;
-        }
-        using TTuple = UnknownTraits::Inherits<I>::TBaseTuple;
-        if (QiCheckInherit<TTuple>{}(this, riid, ppvObject) == S_OK)
-            return S_OK;
-
-        if constexpr (sizeof...(Is))
-            return QiCheck<Is...>(riid, ppvObject);
-        else
-            return E_NOINTERFACE;
-    }
-
-    template<class T>
-    struct QiCheckInherit {};
-    template<class... Is>
-    struct QiCheckInherit<std::tuple<Is...>>
-    {
-        EckInline HRESULT operator()(CUnknown* pThis, REFIID riid, void** ppvObject) noexcept
-        {
-            if constexpr (sizeof...(Is))
-                return pThis->template QiCheck<Is...>(riid, ppvObject);
-            else
-                return E_NOINTERFACE;
-        }
-    };
 };
 
 // WARNING TBase必须虚析构
-template<class TBase, CcpComInterface... TInterface>
-class CUnknownAppend : public TBase, public TInterface...
+template<class TBase, CcpComInterface... Is>
+class __declspec(novtable) CUnknownAppend : public TBase, public Is...
 {
 public:
     STDMETHODIMP_(ULONG) AddRef() override { return TBase::AddRef(); }
@@ -104,42 +119,7 @@ public:
         const auto hr = TBase::QueryInterface(riid, ppvObject);
         if (SUCCEEDED(hr))
             return hr;
-        if (QiCheck<TInterface...>(riid, ppvObject) == S_OK)
-            return S_OK;
-        return E_NOINTERFACE;
+        return UnknownQueryInterface<Is...>(this, riid, ppvObject);
     }
-private:
-    template<class I, class... Is>
-    EckInline HRESULT QiCheck(REFIID riid, void** ppvObject) noexcept
-    {
-        if (riid == __uuidof(I))
-        {
-            *ppvObject = static_cast<I*>(this);
-            AddRef();
-            return S_OK;
-        }
-        using TTuple = UnknownTraits::Inherits<I>::TBaseTuple;
-        if (QiCheckInherit<TTuple>{}(this, riid, ppvObject) == S_OK)
-            return S_OK;
-
-        if constexpr (sizeof...(Is))
-            return QiCheck<Is...>(riid, ppvObject);
-        else
-            return E_NOINTERFACE;
-    }
-
-    template<class T>
-    struct QiCheckInherit {};
-    template<class... Is>
-    struct QiCheckInherit<std::tuple<Is...>>
-    {
-        EckInline HRESULT operator()(CUnknownAppend* pThis, REFIID riid, void** ppvObject) noexcept
-        {
-            if constexpr (sizeof...(Is))
-                return pThis->template QiCheck<Is...>(riid, ppvObject);
-            else
-                return E_NOINTERFACE;
-        }
-    };
 };
 ECK_NAMESPACE_END
