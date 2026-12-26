@@ -63,7 +63,7 @@ public:
         }
         else
             hr = S_OK;
-        memmove(pv, m_rb.Data() + m_posSeek, cb);
+        MemMove(pv, m_rb.Data() + m_posSeek, cb);
         m_posSeek += cb;
         if (pcbRead)
             *pcbRead = cb;
@@ -81,7 +81,7 @@ public:
 
         if (m_posSeek + cb > m_rb.Size())
             m_rb.ReSizeExtra(m_posSeek + cb);
-        memmove(m_rb.Data() + m_posSeek, pv, cb);
+        MemMove(m_rb.Data() + m_posSeek, pv, cb);
         m_posSeek += cb;
         if (pcbWritten)
             *pcbWritten = cb;
@@ -182,7 +182,7 @@ public:
 
     STDMETHODIMP Stat(STATSTG* pstatstg, DWORD grfStatFlag) override
     {
-        RtlZeroMemory(pstatstg, sizeof(STATSTG));
+        MemZero(pstatstg, sizeof(STATSTG));
         pstatstg->type = STGTY_STREAM;
         pstatstg->cbSize.QuadPart = m_rb.Size();
         if (m_bLocked)

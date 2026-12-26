@@ -26,7 +26,7 @@ private:
 
     [[no_unique_address]] TAllocator m_Alloc{};
 
-    EckInlineCe static void ResetThat(CByteBufferT& x)
+    EckInlineCe static void ResetThat(CByteBufferT& x) noexcept
     {
         x.m_pStream = nullptr;
         x.m_cb = 0;
@@ -67,7 +67,7 @@ public:
         Assign(x.begin(), x.size());
     }
 
-    ~CByteBufferT()
+    ~CByteBufferT() noexcept
     {
         m_Alloc.deallocate(m_pStream, m_cbCapacity);
     }
@@ -124,14 +124,14 @@ public:
         return *this;
     }
 
-    template<class TAllocator1>
-    EckInline CByteBufferT& operator+=(const CByteBufferT<TAllocator1>& x)
+    template<class U>
+    EckInline CByteBufferT& operator+=(const CByteBufferT<U>& x)
     {
         PushBack(x.Data(), x.Size());
         return *this;
     }
-    template<class T, class TAllocator1>
-    EckInline CByteBufferT& operator+=(const std::vector<T, TAllocator1>& x)
+    template<class T, class U>
+    EckInline CByteBufferT& operator+=(const std::vector<T, U>& x)
     {
         PushBack(x.data(), x.size() * sizeof(T));
         return *this;
@@ -143,7 +143,7 @@ public:
         return *this;
     }
 
-    EckInlineNd auto& GetAllocator() const { return m_Alloc; }
+    EckInlineNdCe auto& GetAllocator() const noexcept { return m_Alloc; }
     EckInlineNdCe BYTE& At(size_t idx) noexcept { EckAssert(idx < Size()); return *(Data() + idx); }
     EckInlineNdCe BYTE At(size_t idx) const noexcept { EckAssert(idx < Size()); return *(Data() + idx); }
     EckInlineNdCe BYTE& operator[](size_t idx) noexcept { return At(idx); }
@@ -161,7 +161,7 @@ public:
     EckInline void Assign(PCVOID p, size_t cb)
     {
         ReSizeExtra(cb);
-        memcpy(Data(), p, cb);
+        MemCopy(Data(), p, cb);
     }
     EckInline void Assign(std::initializer_list<BYTE> x)
     {
@@ -201,9 +201,9 @@ public:
 
     EckInline size_t CopyTo(_Out_writes_(cbMax) void* pDst, size_t cbMax) const noexcept
     {
-        if (cbMax > m_cb)
-            cbMax = m_cb;
-        memcpy(pDst, m_pStream, cbMax);
+        if (cbMax > Size())
+            cbMax = Size();
+        MemCopy(pDst, m_pStream, cbMax);
         return cbMax;
     }
 
@@ -216,7 +216,7 @@ public:
         m_pStream = m_Alloc.allocate(cb);
         if (pOld)
         {
-            memcpy(Data(), pOld, Size());
+            MemCopy(Data(), pOld, Size());
             m_Alloc.deallocate(pOld, m_cbCapacity);
         }
         m_cbCapacity = cb;
@@ -246,12 +246,17 @@ public:
     {
         EckAssert(cbNew ? (!!pNew) : true);
         const size_t cbOrg = Size();
+        if (cbNew == cbReplacing)
+        {
+            MemMove(Data() + posStart, pNew, cbNew);
+            return;
+        }
         ReSizeExtra(Size() + cbNew - cbReplacing);
-        memmove(
+        MemMove(
             Data() + posStart + cbNew,
             Data() + posStart + cbReplacing,
             cbOrg - posStart - cbReplacing);
-        memcpy(Data() + posStart, pNew, cbNew);
+        MemCopy(Data() + posStart, pNew, cbNew);
     }
 
     /// <summary>
@@ -282,11 +287,16 @@ public:
     void ReplaceSub(PCVOID pReplacedBin, size_t cbReplacedBin,
         PCVOID pSrcBin, size_t cbSrcBin, size_t posStart = 0, int cReplacing = 0)
     {
-        size_t pos = 0u;
+        if (!cbReplacedBin)
+            return;
+        size_t pos = posStart;
         for (int c = 1;; ++c)
         {
-            pos = FindMemory(m_pStream, m_cb, pReplacedBin, cbReplacedBin, posStart + pos);
-            if (pos == BinNPos)
+            pos = FindMemory(
+                m_pStream, Size(),
+                pReplacedBin, cbReplacedBin,
+                pos);
+            if (pos == SIZE_MAX)
                 break;
             Replace(pos, cbReplacedBin, pSrcBin, cbSrcBin);
             pos += cbSrcBin;
@@ -302,15 +312,21 @@ public:
     /// <param name="rbSrcBin">用作替换的字节集</param>
     /// <param name="posStart">起始位置</param>
     /// <param name="cReplacing">替换进行的次数，0为执行所有替换</param>
-    template<class TAllocator1, class TAllocator2>
-    EckInline void ReplaceSub(const CByteBufferT<TAllocator1>& rbReplacedBin,
-        const CByteBufferT<TAllocator2>& rbSrcBin, size_t posStart = 0, int cReplacing = 0)
+    template<class U, class V>
+    EckInline void ReplaceSub(
+        const CByteBufferT<U>& rbReplacedBin,
+        const CByteBufferT<V>& rbSrcBin,
+        size_t posStart = 0,
+        int cReplacing = 0)
     {
         ReplaceSub(rbReplacedBin.Data(), rbReplacedBin.Size(), rbSrcBin.Data(), rbSrcBin.Size(),
             posStart, cReplacing);
     }
-    EckInline void ReplaceSub(std::initializer_list<BYTE> ilReplacedBin,
-        std::initializer_list<BYTE> ilSrcBin, size_t posStart = 0, int cReplacing = 0)
+    EckInline void ReplaceSub(
+        std::initializer_list<BYTE> ilReplacedBin,
+        std::initializer_list<BYTE> ilSrcBin,
+        size_t posStart = 0,
+        int cReplacing = 0)
     {
         ReplaceSub(ilReplacedBin.begin(), ilReplacedBin.size(), ilSrcBin.begin(), ilSrcBin.size(),
             posStart, cReplacing);
@@ -319,22 +335,21 @@ public:
     EckInline void MakeSpace(size_t cbSize, size_t posStart = 0u)
     {
         ReSizeExtra(cbSize + posStart);
-        ZeroMemory(Data() + posStart, cbSize);
+        MemZero(Data() + posStart, cbSize);
     }
 
     void MakeRepeatSequence(size_t cCount, PCVOID pBin, size_t cbBin, size_t posStart = 0u)
     {
         ReSizeExtra(posStart + cCount * cbBin);
         BYTE* pCurr{ Data() + posStart };
-        size_t i;
         for (size_t i = 0; i < cCount; ++i, pCurr += cbBin)
-            memcpy(pCurr, pBin, cbBin);
+            MemCopy(pCurr, pBin, cbBin);
     }
 
     EckInline CByteBufferT& PushBack(PCVOID p, size_t cb)
     {
-        ReSizeExtra(m_cb + cb);
-        memcpy(Data() + Size() - cb, p, cb);
+        ReSizeExtra(Size() + cb);
+        MemCopy(Data() + Size() - cb, p, cb);
         return *this;
     }
     EckInline CByteBufferT& PushBack(const CByteBufferT& rb)
@@ -345,8 +360,8 @@ public:
     {
         return PushBack(x.begin(), x.size());
     }
-    template<class T, class TAllocator1>
-    EckInline CByteBufferT& PushBack(const std::vector<T, TAllocator1>& x)
+    template<class T, class U>
+    EckInline CByteBufferT& PushBack(const std::vector<T, U>& x)
     {
         return PushBack(x.data(), x.size() * sizeof(T));
     }
@@ -364,8 +379,8 @@ public:
 
     EckInline BYTE* PushBack(size_t cb)
     {
-        ReSizeExtra(m_cb + cb);
-        return Data() + m_cb - cb;
+        ReSizeExtra(Size() + cb);
+        return Data() + Size() - cb;
     }
     template<class T>
     EckInline T* PushBack()
@@ -374,34 +389,36 @@ public:
     }
     EckInline BYTE* PushBackNoExtra(size_t cb)
     {
-        ReSize(m_cb + cb);
-        return Data() + m_cb - cb;
+        ReSize(Size() + cb);
+        return Data() + Size() - cb;
     }
 
-    EckInline void PopBack(size_t cb = 1)
+    EckInline void PopBack(size_t cb = 1) noexcept
     {
-        EckAssert(m_cb >= cb);
+        EckAssert(Size() >= cb);
         m_cb -= cb;
     }
 
     EckInline constexpr void Clear() noexcept { m_cb = 0u; }
 
-    EckInline void Zero() noexcept { RtlZeroMemory(Data(), Size()); }
+    EckInline void Zero() noexcept { MemZero(Data(), Size()); }
 
     EckInline CByteBufferT& Insert(size_t pos, PCVOID p, size_t cb)
     {
         EckAssert(pos <= Size());
-        EckAssert(p ? true : (cb == 0));
+        if (!cb)
+            return *this;
+        EckAssert(p);
         ReSizeExtra(Size() + cb);
-        memmove(
+        MemMove(
             Data() + pos + cb,
             Data() + pos,
             Size() - cb - pos);
-        memcpy(Data() + pos, p, cb);
+        MemCopy(Data() + pos, p, cb);
         return *this;
     }
-    template<class TAllocator1 = TAllocator>
-    EckInline CByteBufferT& Insert(size_t pos, const CByteBufferT<TAllocator1>& rb)
+    template<class U>
+    EckInline CByteBufferT& Insert(size_t pos, const CByteBufferT<U>& rb)
     {
         return Insert(pos, rb.Data(), rb.Size());
     }
@@ -409,8 +426,8 @@ public:
     {
         return Insert(pos, il.begin(), il.size());
     }
-    template<class T, class TAllocator1>
-    EckInline CByteBufferT& Insert(size_t pos, const std::vector<T, TAllocator1>& x)
+    template<class T, class U>
+    EckInline CByteBufferT& Insert(size_t pos, const std::vector<T, U>& x)
     {
         return Insert(pos, x.data(), x.size() * sizeof(T));
     }
@@ -427,7 +444,9 @@ public:
     EckInline void Erase(size_t pos, size_t cb) noexcept
     {
         EckAssert(Size() >= pos + cb);
-        memmove(
+        if (!cb)
+            return;
+        MemMove(
             Data() + pos,
             Data() + pos + cb,
             Size() - pos - cb);
@@ -441,7 +460,7 @@ public:
             return;
         const auto pOld = m_pStream;
         m_pStream = m_Alloc.allocate(m_cb);
-        memcpy(Data(), pOld, Size());
+        MemCopy(Data(), pOld, m_cb);
         m_Alloc.deallocate(pOld, m_cbCapacity);
         m_cbCapacity = m_cb;
     }
@@ -459,8 +478,10 @@ public:
 
     EckInline size_t FindByte(BYTE by, size_t posStart = 0) const noexcept
     {
-        const auto p = memchr(Data() + posStart, by, Size() - posStart);
-        return p ? size_t(p - Data()) : BinNPos;
+        if (posStart > Size())
+            return SIZE_MAX;
+        const auto p = MemMemory(Data() + posStart, Size() - posStart, &by, 1u);
+        return p ? size_t(p - Data()) : SIZE_MAX;
     }
 
     EckInlineNdCe std::span<BYTE> ToSpan() noexcept
@@ -503,41 +524,39 @@ public:
 
 using CByteBuffer = CByteBufferT<TByteBufferDefaultAllocator>;
 
-template<class TAllocator = TByteBufferDefaultAllocator, class TAllocator1, class TAllocator2>
-CByteBufferT<TAllocator> operator+(const CByteBufferT<TAllocator1>& rb1, const CByteBufferT<TAllocator2>& rb2)
+template<class U>
+CByteBufferT<U> operator+(const CByteBufferT<U>& rb1, const CByteBufferT<U>& rb2)
 {
-    CByteBufferT<TAllocator> rb(rb1.Size() + rb2.Size());
-    memcpy(rb.Data(), rb1.Data(), rb1.Size());
-    memcpy(rb.Data() + rb1.Size(), rb2.Data(), rb2.Size());
+    CByteBufferT<U> rb(rb1.Size() + rb2.Size());
+    MemCopy(rb.Data(), rb1.Data(), rb1.Size());
+    MemCopy(rb.Data() + rb1.Size(), rb2.Data(), rb2.Size());
     return rb;
 }
 
-template<class TAllocator1, class TAllocator2>
-EckInlineNd bool operator==(const CByteBufferT<TAllocator1>& rb1, const CByteBufferT<TAllocator2>& rb2) noexcept
+template<class U, class V>
+EckInlineNd bool operator==(const CByteBufferT<U>& rb1, const CByteBufferT<V>& rb2) noexcept
 {
-    if (rb1.Size() != rb2.Size())
-        return false;
-    else
-        return memcmp(rb1.Data(), rb2.Data(), rb1.Size()) == 0;
+    return MemEqual2(rb1.Data(), rb2.Data(), rb1.Size(), rb2.Size());
 }
-template<class TAllocator>
-EckInlineNd bool operator==(const CByteBufferT<TAllocator>& rb1, std::initializer_list<BYTE> il) noexcept
+template<class U>
+EckInlineNd bool operator==(const CByteBufferT<U>& rb1, std::initializer_list<BYTE> il) noexcept
 {
-    if (rb1.Size() != il.size())
-        return false;
-    else
-        return memcmp(rb1.Data(), il.begin(), il.size()) == 0;
+    return MemEqual2(rb1.Data(), il.begin(), rb1.Size(), il.size());
 }
 
-template<class TAllocator1, class TAllocator2>
-EckInlineNd size_t FindMemory(const CByteBufferT<TAllocator1>& rbMain,
-    const CByteBufferT<TAllocator2>& rbSub, size_t posStart = 0) noexcept
+template<class U, class V>
+EckInlineNd size_t FindMemory(
+    const CByteBufferT<U>& rbMain,
+    const CByteBufferT<V>& rbSub,
+    size_t posStart = 0) noexcept
 {
     return FindMemory(rbMain.Data(), rbMain.Size(), rbSub.Data(), rbSub.Size(), posStart);
 }
-template<class TAllocator1, class TAllocator2>
-EckInlineNd size_t RFindMemory(const CByteBufferT<TAllocator1>& rbMain,
-    const CByteBufferT<TAllocator2>& rbSub, size_t posStart = 0) noexcept
+template<class U, class V>
+EckInlineNd size_t RFindMemory(
+    const CByteBufferT<U>& rbMain,
+    const CByteBufferT<V>& rbSub,
+    size_t posStart = SIZE_MAX) noexcept
 {
     return RFindMemory(rbMain.Data(), rbMain.Size(), rbSub.Data(), rbSub.Size(), posStart);
 }

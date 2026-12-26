@@ -6,10 +6,10 @@ ECK_MEDIATAG_NAMESPACE_BEGIN
 EckInlineNd bool TagCheckId3FrameId(_In_reads_(4) PCCH Id) noexcept
 {
     return isalnum(Id[0]) && isalnum(Id[1]) && isalnum(Id[2]) && isalnum(Id[3]) &&
-        (memcmp(Id, "ID3", 3) != 0) &&
-        (memcmp(Id, "3DI", 3) != 0) &&
-        (memcmp(Id, "APE", 3) != 0) &&
-        (memcmp(Id, "TAG", 3) != 0);
+        !MemEqual(Id, "ID3", 3) &&
+        !MemEqual(Id, "3DI", 3) &&
+        !MemEqual(Id, "APE", 3) &&
+        !MemEqual(Id, "TAG", 3);
 }
 
 EckInlineNdCe UINT TagGetFrameLength(
@@ -107,10 +107,10 @@ private:
             rbFrame.ReSize(cbUnit);
             m_Stream.Read(rbFrame.Data(), cbUnit);
 
-#define ECK_HIT_ID3FRAME(x) (memcmp(FrameHdr.Id, #x, 4) == 0)
+#define ECK_HIT_ID3FRAME(x) (MemEqual(FrameHdr.Id, #x, 4))
 
 #define ECKTEMP_PARSE_ID3FRAME(x) \
-            else if (memcmp(FrameHdr.Id, #x, 4) == 0) \
+            else if (MemEqual(FrameHdr.Id, #x, 4)) \
             { \
                 auto e = std::make_unique<ID3v2::x>(); \
                 r = e->Deserialize(rbFrame, SerialCtx); \
@@ -475,7 +475,7 @@ public:
                     else
                     {
                         rb.ReSize(p->rbData.Size());
-                        memcpy(rb.Data(), p->rbData.Data(), p->rbData.Size());
+                        MemCopy(rb.Data(), p->rbData.Data(), p->rbData.Size());
                     }
                 }
                 mi.uMaskChecked |= MIM_COVER;
@@ -863,7 +863,7 @@ public:
             if (rbPrepend.IsEmpty())// 前置标签为空，立即写入标签尾
             {
                 TagUIntToSynchronizationSafeInt(Hdr.Size, (UINT)rbPrepend.Size());
-                memcpy(Hdr.Header, "3DI", 3);
+                MemCopy(Hdr.Header, "3DI", 3);
                 m_Stream << Hdr;
             }
             else
@@ -941,7 +941,7 @@ public:
             if (pcbPaddingExtHdrV23)// BACKFILL 扩展头填充大小
                 *pcbPaddingExtHdrV23 = ReverseInteger((UINT)cbPadding);
             // 准备头
-            memcpy(Hdr.Header, "ID3", 3);
+            MemCopy(Hdr.Header, "ID3", 3);
             TagUIntToSynchronizationSafeInt(Hdr.Size,
                 UINT(cbPrependTotal + rbAppend.Size() + cbPadding));
             // 写入
@@ -953,7 +953,7 @@ public:
             if (dHdrFooterToEnd != CMediaFile::InvalidPosition)
             {
                 m_Stream.Seek(dHdrFooterToEnd, STREAM_SEEK_END);
-                memcpy(Hdr.Header, "3DI", 3);
+                MemCopy(Hdr.Header, "3DI", 3);
                 m_Stream << Hdr;
             }
         }
@@ -1007,76 +1007,76 @@ public:
     ID3v2::FRAME* ItmCreate(_In_reads_(4) PCCH Id) noexcept
     {
         ID3v2::FRAME* p;
-        if (memcmp(Id, "UFID", 4) == 0)
+        if (MemEqual(Id, "UFID", 4))
             p = new ID3v2::UFID{};
-        else if (memcmp(Id, "TXXX", 4) == 0)
+        else if (MemEqual(Id, "TXXX", 4))
             p = new ID3v2::TXXX{};
-        else if (memcmp(Id, "WXXX", 4) == 0)
+        else if (MemEqual(Id, "WXXX", 4))
             p = new ID3v2::WXXX{};
-        else if (memcmp(Id, "MCID", 4) == 0)
+        else if (MemEqual(Id, "MCID", 4))
             p = new ID3v2::MCID{};
-        else if (memcmp(Id, "ETCO", 4) == 0)
+        else if (MemEqual(Id, "ETCO", 4))
             p = new ID3v2::ETCO{};
-        else if (memcmp(Id, "SYTC", 4) == 0)
+        else if (MemEqual(Id, "SYTC", 4))
             p = new ID3v2::SYTC{};
-        else if (memcmp(Id, "USLT", 4) == 0)
+        else if (MemEqual(Id, "USLT", 4))
             p = new ID3v2::USLT{};
-        else if (memcmp(Id, "SYLT", 4) == 0)
+        else if (MemEqual(Id, "SYLT", 4))
             p = new ID3v2::SYLT{};
-        else if (memcmp(Id, "COMM", 4) == 0)
+        else if (MemEqual(Id, "COMM", 4))
             p = new ID3v2::COMM{};
-        else if (memcmp(Id, "RVA2", 4) == 0)
+        else if (MemEqual(Id, "RVA2", 4))
             p = new ID3v2::RVA2{};
-        else if (memcmp(Id, "EQU2", 4) == 0)
+        else if (MemEqual(Id, "EQU2", 4))
             p = new ID3v2::EQU2{};
-        else if (memcmp(Id, "RVRB", 4) == 0)
+        else if (MemEqual(Id, "RVRB", 4))
             p = new ID3v2::RVRB{};
-        else if (memcmp(Id, "APIC", 4) == 0)
+        else if (MemEqual(Id, "APIC", 4))
             p = new ID3v2::APIC{};
-        else if (memcmp(Id, "GEOB", 4) == 0)
+        else if (MemEqual(Id, "GEOB", 4))
             p = new ID3v2::GEOB{};
-        else if (memcmp(Id, "PCNT", 4) == 0)
+        else if (MemEqual(Id, "PCNT", 4))
             p = new ID3v2::PCNT{};
-        else if (memcmp(Id, "POPM", 4) == 0)
+        else if (MemEqual(Id, "POPM", 4))
             p = new ID3v2::POPM{};
-        else if (memcmp(Id, "RBUF", 4) == 0)
+        else if (MemEqual(Id, "RBUF", 4))
             p = new ID3v2::RBUF{};
-        else if (memcmp(Id, "AENC", 4) == 0)
+        else if (MemEqual(Id, "AENC", 4))
             p = new ID3v2::AENC{};
-        else if (memcmp(Id, "LINK", 4) == 0)
+        else if (MemEqual(Id, "LINK", 4))
             p = new ID3v2::LINK{};
-        else if (memcmp(Id, "POSS", 4) == 0)
+        else if (MemEqual(Id, "POSS", 4))
             p = new ID3v2::POSS{};
-        else if (memcmp(Id, "USER", 4) == 0)
+        else if (MemEqual(Id, "USER", 4))
             p = new ID3v2::USER{};
-        else if (memcmp(Id, "OWNE", 4) == 0)
+        else if (MemEqual(Id, "OWNE", 4))
             p = new ID3v2::OWNE{};
-        else if (memcmp(Id, "COMR", 4) == 0)
+        else if (MemEqual(Id, "COMR", 4))
             p = new ID3v2::COMR{};
-        else if (memcmp(Id, "ENCR", 4) == 0)
+        else if (MemEqual(Id, "ENCR", 4))
             p = new ID3v2::ENCR{};
-        else if (memcmp(Id, "GRID", 4) == 0)
+        else if (MemEqual(Id, "GRID", 4))
             p = new ID3v2::GRID{};
-        else if (memcmp(Id, "PRIV", 4) == 0)
+        else if (MemEqual(Id, "PRIV", 4))
             p = new ID3v2::PRIV{};
-        else if (memcmp(Id, "SIGN", 4) == 0)
+        else if (MemEqual(Id, "SIGN", 4))
             p = new ID3v2::SIGN{};
-        else if (memcmp(Id, "SEEK", 4) == 0)
+        else if (MemEqual(Id, "SEEK", 4))
             p = new ID3v2::SEEK{};
-        else if (memcmp(Id, "ASPI", 4) == 0)
+        else if (MemEqual(Id, "ASPI", 4))
             p = new ID3v2::ASPI{};
-        else if (memcmp(Id, "IPLS", 4) == 0)
+        else if (MemEqual(Id, "IPLS", 4))
             p = new ID3v2::IPLS{};
-        else if (memcmp(Id, "RVAD", 4) == 0)
+        else if (MemEqual(Id, "RVAD", 4))
             p = new ID3v2::RVAD{};
-        else if (memcmp(Id, "EQUA", 4) == 0)
+        else if (MemEqual(Id, "EQUA", 4))
             p = new ID3v2::EQUA{};
-        else if (memcmp(Id, "RGAD", 4) == 0)
+        else if (MemEqual(Id, "RGAD", 4))
             p = new ID3v2::RGAD{};
-        else if (memcmp(Id, "XRVA", 4) == 0)
+        else if (MemEqual(Id, "XRVA", 4))
         {
             p = new ID3v2::RVA2{};
-            memcpy(p->Id, "XRVA", 4);
+            MemCopy(p->Id, "XRVA", 4);
         }
         else if (Id[0] == 'T')
             p = new ID3v2::TEXTFRAME(Id);

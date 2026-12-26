@@ -189,7 +189,7 @@ public:
                 {
                     auto& rb = New.WantData();
                     rb.ReSize(e.rbData.Size());
-                    memcpy(rb.Data(), e.rbData.Data(), e.rbData.Size());
+                    MemCopy(rb.Data(), e.rbData.Data(), e.rbData.Size());
                 }
             }
         }
@@ -319,7 +319,7 @@ public:
                     {
                         const auto& rb = e.GetData();
                         rbData.ReSize(rb.Size());
-                        memcpy(rbData.Data(), rb.Data(), rb.Size());
+                        MemCopy(rbData.Data(), rb.Data(), rb.Size());
                     }
                 }
                 auto& f = m_vPicture.emplace_back(
@@ -401,7 +401,7 @@ public:
                     std::move(e.rsKey),
                     EcdUtf8ToWide(pBaseU8, cchDesc),
                     CByteBuffer(cbData));
-                memcpy(f.rbData.Data(), w.Data() + cchDesc + 1, cbData);
+                MemCopy(f.rbData.Data(), w.Data() + cchDesc + 1, cbData);
                 w += cbVal;
             }
             else if (e.eType == ItemType::Link ||
@@ -430,7 +430,7 @@ public:
             {
                 e.WantByteBuffer();
                 e.GetByteBuffer().ReSize(cbVal);
-                memcpy(e.GetByteBuffer().Data(), w.Data(), cbVal);
+                MemCopy(e.GetByteBuffer().Data(), w.Data(), cbVal);
                 w += cbVal;
                 m_vItem.emplace_back(std::move(e));
             }
@@ -491,12 +491,12 @@ public:
         }
 
         APE_HEADER Hdr;
-        memcpy(Hdr.byPreamble, "APETAGEX", 8);
+        MemCopy(Hdr.byPreamble, "APETAGEX", 8);
         Hdr.dwVer = 2000;
         Hdr.cbBody = UINT(cbBody + 32);
         Hdr.cItems = UINT(m_vItem.size() + m_vPicture.size());
         Hdr.dwFlags = APE_HAS_HEADER | APE_HAS_FOOTER;
-        ZeroMemory(Hdr.byReserved, sizeof(Hdr.byReserved));
+        MemZero(Hdr.byReserved, sizeof(Hdr.byReserved));
 
         const size_t cbTotal = Hdr.cbBody + 32;
 

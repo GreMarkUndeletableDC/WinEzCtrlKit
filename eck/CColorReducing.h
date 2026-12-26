@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "CMemorySet.h"
+#include "MemoryUtility.h"
 
 ECK_NAMESPACE_BEGIN
 class CColorReducing
@@ -111,7 +112,7 @@ public:
         m_Root = {};
         m_bNotInit = true;
         m_Root.bCut = true;
-        ZeroMemory(m_apLast, sizeof(m_apLast));
+        MemZero(m_apLast, sizeof(m_apLast));
     }
 
     void AddColor(UINT r, UINT g, UINT b) noexcept
@@ -132,7 +133,7 @@ public:
                 const auto p = (NODE*)m_MemSet.Allocate(sizeof(NODE), alignof(NODE));
                 pCurrNode->pChild[idx] = p;
                 if (!m_bNotInit)
-                    ZeroMemory(p, sizeof(NODE));
+                    MemZero(p, sizeof(NODE));
                 if (nCurrLevel == 7)
                 {
                     p->bLeaf = true;

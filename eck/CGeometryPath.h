@@ -111,7 +111,7 @@ public:
         if (!cPt || !ValidateState())
             return;
         const auto pNew = m_vPoint.PushBackSize(cPt);
-        memcpy(pNew, ppt, cPt * sizeof(D2D1_POINT_2F));
+        MemCopy(pNew, ppt, cPt * sizeof(D2D1_POINT_2F));
         if (m_bTranslate)
         {
             EckCounter(cPt, i)
@@ -128,7 +128,7 @@ public:
         m_bHasBezier = true;
         const auto cPt = (size_t)cBezier * 3;
         const auto pNew = m_vPoint.PushBackSize(cPt);
-        memcpy(pNew, pBezier, cPt * sizeof(Vector2));
+        MemCopy(pNew, pBezier, cPt * sizeof(Vector2));
         if (m_bTranslate)
         {
             EckCounter(cPt, i)

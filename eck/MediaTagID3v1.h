@@ -241,7 +241,7 @@ private:
     {
         EckAssert(rs.Capacity() >= cchMax);
         if (rs.Size() < cchMax)
-            ZeroMemory(rs.Data() + rs.Size(), cchMax - rs.Size());
+            MemZero(rs.Data() + rs.Size(), cchMax - rs.Size());
     }
 
     void TagpWriteString(const CStringW& rs, int cchMax, CStringA& rsWork) noexcept

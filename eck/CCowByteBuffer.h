@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "Check.h"
+#include "MemoryUtility.h"
 
 ECK_NAMESPACE_BEGIN
 using TDefaultCowByteBufferAllocator = std::allocator<BYTE>;
@@ -61,7 +62,7 @@ private:
         const auto cbNew = std::max(m_pBlock->cbCapacity * 3 / 2, cbRequiredCapacity);
         const auto p = Allocate(cbNew, m_pBlock->cbSize);
         if (m_pBlock->cbSize > 0)
-            memcpy(p->Data(), m_pBlock->Data(), m_pBlock->cbSize);
+            MemCopy(p->Data(), m_pBlock->Data(), m_pBlock->cbSize);
         Dereference();
         m_pBlock = p;
     }
@@ -116,7 +117,7 @@ public:
     void PushBack(PCBYTE p, size_t cb) noexcept
     {
         PrepareWrite(m_pBlock->cbSize + cb);
-        memcpy(m_pBlock->Data() + m_pBlock->cbSize, p, cb);
+        MemCopy(m_pBlock->Data() + m_pBlock->cbSize, p, cb);
         m_pBlock->cbSize += cb;
     }
 

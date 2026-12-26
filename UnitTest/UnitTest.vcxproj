@@ -186,6 +186,7 @@
     <ClCompile Include="TsBaseN.cpp" />
     <ClCompile Include="TsCalculator.cpp" />
     <ClCompile Include="TsCBitSet.cpp" />
+    <ClCompile Include="TsCByteBuffer.cpp" />
     <ClCompile Include="TsCColorReducing.cpp" />
     <ClCompile Include="TsCEventChain.cpp" />
     <ClCompile Include="TsCGeometryBounds.cpp" />
@@ -202,6 +203,7 @@
     <ClCompile Include="TsKwDefine.cpp" />
     <ClCompile Include="TsMathHelper.cpp" />
     <ClCompile Include="TsMemoryWalker.cpp" />
+    <ClCompile Include="TsMemoryUtility.cpp" />
     <ClCompile Include="TsRandom.cpp" />
     <ClCompile Include="TsRectOp.cpp" />
     <ClCompile Include="TsRefPtr.cpp" />

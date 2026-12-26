@@ -83,7 +83,7 @@ namespace Detail
         EckInline auto& Write(_In_reads_bytes_(cb) PCVOID pSrc, size_t cb)
         {
             CheckUpperBound(cb);
-            memcpy(m_pMem, pSrc, cb);
+            MemCopy(m_pMem, pSrc, cb);
             m_pMem += cb;
             return *this;
         }
@@ -167,7 +167,7 @@ namespace Detail
         EckInline auto& Read(_Out_writes_bytes_all_(cb) void* pDst, size_t cb)
         {
             this->CheckUpperBound(cb);
-            memcpy(pDst, this->m_pMem, cb);
+            MemCopy(pDst, this->m_pMem, cb);
             this->m_pMem += cb;
             return *this;
         }

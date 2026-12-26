@@ -65,7 +65,7 @@ public:
         }
         else
             hr = S_OK;
-        memmove(pv, m_pSeek, cb);
+        MemMove(pv, m_pSeek, cb);
         m_pSeek += cb;
         if (pcbRead)
             *pcbRead = cb;
@@ -166,7 +166,7 @@ public:
 
     STDMETHODIMP Stat(STATSTG* pstatstg, DWORD grfStatFlag) override
     {
-        ZeroMemory(pstatstg, sizeof(STATSTG));
+        MemZero(pstatstg, sizeof(STATSTG));
         pstatstg->type = STGTY_STREAM;
         pstatstg->cbSize.QuadPart = m_cbSize;
         pstatstg->grfMode = STGM_READ;

@@ -925,5 +925,42 @@ public:
         Assert::IsTrue(wcscmp(v[0], L"a") == 0);
         Assert::IsTrue(wcscmp(v[1], L"b") == 0);
     }
+
+    TEST_METHOD(TsSplitStringEmptyDivider)
+    {
+        WCHAR szText[]{ L"abc" };
+        std::vector<std::wstring> v{};
+        SplitString(szText, -1, L"", 0, 0,
+            [&v](PWSTR p, int cch) noexcept { v.emplace_back(p, cch); });
+        Assert::AreEqual((size_t)1, v.size());
+        Assert::IsTrue(v[0] == L"abc");
+
+        v.clear();
+        WCHAR szEmpty[]{ L"" };
+        SplitString(szEmpty, -1, L"", 0, 0,
+            [&v](PWSTR p, int cch) noexcept { v.emplace_back(p, cch); });
+        Assert::AreEqual((size_t)1, v.size());
+        Assert::IsTrue(v[0].empty());
+
+        // SplitStringMultipleChar 空分隔符同样返回整段
+        v.clear();
+        SplitStringMultipleChar(szText, -1, L"", 0, 0,
+            [&v](PWSTR p, int cch) noexcept { v.emplace_back(p, cch); });
+        Assert::AreEqual((size_t)1, v.size());
+        Assert::IsTrue(v[0] == L"abc");
+    }
+
+    TEST_METHOD(TsFindStringLengthPosStartGuard)
+    {
+        const WCHAR szText[]{ L"abcabc" };
+        Assert::AreEqual(2, FindStringLength(szText, 6, L"cab", 3, 2));
+        Assert::AreEqual(-1, FindStringLength(szText, 6, L"abc", 3, 7));
+        Assert::AreEqual(-1, FindStringLength(szText, 6, L"abc", 3, -1));
+        Assert::AreEqual(6, FindStringLength(szText, 6, L"", 0, 6));
+
+        Assert::AreEqual(2, FindStringLengthI(szText, 6, L"CAB", 3, 2));
+        Assert::AreEqual(-1, FindStringLengthI(szText, 6, L"abc", 3, 7));
+        Assert::AreEqual(-1, FindStringLengthI(szText, 6, L"abc", 3, -1));
+    }
 };
 TS_NS_END

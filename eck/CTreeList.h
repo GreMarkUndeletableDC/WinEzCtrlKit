@@ -4,6 +4,7 @@
 #include "CToolTip.h"
 #include "ControlGraphics.h"
 #include "CScrollBar.h"
+#include "MemoryUtility.h"
 #ifdef _DEBUG
 #include "Color.h"
 #endif
@@ -2324,7 +2325,7 @@ public:
             else
             {
                 m_vItem.resize(nm.cItem);
-                memcpy(m_vItem.data(), nm.pItems, nm.cItem * sizeof(*nm.pItems));
+                MemCopy(m_vItem.data(), nm.pItems, nm.cItem * sizeof(*nm.pItems));
             }
         }
         else

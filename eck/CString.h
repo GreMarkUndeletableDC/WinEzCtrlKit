@@ -25,24 +25,26 @@ template<>
 struct CCharTraits<WCHAR>
 {
     using TChar = WCHAR;
-    EckInlineCe static void AssignChar(PWSTR psz, WCHAR ch) noexcept { *psz = ch; }
-    EckInlineCe static WCHAR CharNull() noexcept { return L'\0'; }
-    EckInlineCe static void Cut(PWSTR psz, int cch) noexcept { AssignChar(psz + cch, CharNull()); }
-    EckInlineCe static WCHAR CharSpace() noexcept { return L' '; }
-    EckInline static int FormatV(PWSTR pszBuf, PCWSTR pszFmt, va_list vl) noexcept { return vswprintf(pszBuf, pszFmt, vl); }
-    EckInline static int GetFormatLengthV(PCWSTR pszFmt, va_list vl) noexcept { return _vscwprintf(pszFmt, vl); }
+    EckInline static int FormatV(PWSTR pszBuf, int cchBuf, PCWSTR pszFmt, va_list vl) noexcept
+    {
+        return __stdio_common_vswprintf(
+            _CRT_INTERNAL_LOCAL_PRINTF_OPTIONS |
+            _CRT_INTERNAL_PRINTF_STANDARD_SNPRINTF_BEHAVIOR,
+            pszBuf, (size_t)cchBuf, pszFmt, nullptr, vl);
+    }
 };
 
 template<>
 struct CCharTraits<CHAR>
 {
     using TChar = CHAR;
-    EckInlineCe static void AssignChar(PSTR psz, CHAR ch) noexcept { *psz = ch; }
-    EckInlineCe static CHAR CharNull() noexcept { return '\0'; }
-    EckInlineCe static void Cut(PSTR psz, int cch) noexcept { AssignChar(psz + cch, CharNull()); }
-    EckInlineCe static CHAR CharSpace() noexcept { return ' '; }
-    EckInline static int FormatV(PSTR pszBuf, PCSTR pszFmt, va_list vl) noexcept { return vsprintf(pszBuf, pszFmt, vl); }
-    EckInline static int GetFormatLengthV(PCSTR pszFmt, va_list vl) noexcept { return _vscprintf(pszFmt, vl); }
+    EckInline static int FormatV(PSTR pszBuf, int cchBuf, PCSTR pszFmt, va_list vl) noexcept
+    {
+        return __stdio_common_vsprintf(
+            _CRT_INTERNAL_LOCAL_PRINTF_OPTIONS |
+            _CRT_INTERNAL_PRINTF_STANDARD_SNPRINTF_BEHAVIOR,
+            pszBuf, (size_t)cchBuf, pszFmt, nullptr, vl);
+    }
 };
 
 template<CcpChar TChar>
@@ -114,7 +116,8 @@ public:
 
     CStringT(TConstPointer psz, const TAllocator& Al = TAllocator{})
         : CStringT(psz, psz ? (int)TcsLength(psz) : 0, Al)
-    {}
+    {
+    }
 
     CStringT(const CStringT& x)
         : m_Alloc{ TAllocatorTraits::select_on_container_copy_construction(x.m_Alloc) }
@@ -129,19 +132,22 @@ public:
         ResetThat(x);
     }
 
-    template<class TTraits, class TAllocator1>
-    CStringT(const std::basic_string<TChar, TTraits, TAllocator1>& s, const TAllocator& Al = TAllocator{})
+    template<class U, class V>
+    CStringT(const std::basic_string<TChar, U, V>& s, const TAllocator& Al = TAllocator{})
         : CStringT(s.data(), (int)s.size(), Al)
-    {}
+    {
+    }
 
-    template<class TTraits>
-    CStringT(std::basic_string_view<TChar, TTraits> sv, const TAllocator& Al = TAllocator{})
+    template<class U>
+    CStringT(std::basic_string_view<TChar, U> sv, const TAllocator& Al = TAllocator{})
         : CStringT(sv.data(), (int)sv.size(), Al)
-    {}
+    {
+    }
 
     CStringT(TNtString nts, const TAllocator& Al = TAllocator{})
-        :CStringT(nts.Buffer, (int)nts.Length, Al)
-    {}
+        :CStringT(nts.Buffer, nts.Buffer ? (int)(nts.Length / sizeof(TChar)) : 0, Al)
+    {
+    }
 
     ~CStringT()
     {
@@ -204,21 +210,25 @@ public:
         return *this;
     }
 
-    template<class TTraits, class TAllocator1>
-    EckInline CStringT& operator=(const std::basic_string<TChar, TTraits, TAllocator1>& x)
+    template<class U, class V>
+    EckInline CStringT& operator=(const std::basic_string<TChar, U, V>& x)
     {
         Assign(x.data(), (int)x.size());
         return *this;
     }
 
-    template<class TTraits>
-    EckInline CStringT& operator=(std::basic_string_view<TChar, TTraits> x)
+    template<class U>
+    EckInline CStringT& operator=(std::basic_string_view<TChar, U> x)
     {
         Assign(x.data(), (int)x.size());
         return *this;
     }
 
-    EckInline CStringT& operator=(TNtString x) { Assign(x.Buffer, int(x.Length / sizeof(TChar))); }
+    EckInline CStringT& operator=(TNtString x)
+    {
+        Assign(x.Buffer, x.Buffer ? int(x.Length / sizeof(TChar)) : 0);
+        return *this;
+    }
 
     EckInlineNdCe TChar& At(int x) noexcept { EckAssert(x >= 0 && x < Size()); return *(Data() + x); }
     EckInlineNdCe TChar At(int x) const noexcept { EckAssert(x >= 0 && x < Size()); return *(Data() + x); }
@@ -259,17 +269,17 @@ public:
 
     EckInline int Assign(TNtString nts)
     {
-        return Assign(nts.Buffer, int(nts.Length / sizeof(TChar)));
+        return Assign(nts.Buffer, nts.Buffer ? int(nts.Length / sizeof(TChar)) : 0);
     }
 
-    template<class TTraits, class TAllocator1>
-    EckInline int Assign(const std::basic_string<TChar, TTraits, TAllocator1>& x)
+    template<class U, class V>
+    EckInline int Assign(const std::basic_string<TChar, U, V>& x)
     {
         return Assign(x.data(), (int)x.size());
     }
 
-    template<class TTraits>
-    EckInline int Assign(std::basic_string_view<TChar, TTraits> sv)
+    template<class U>
+    EckInline int Assign(std::basic_string_view<TChar, U> sv)
     {
         return Assign(sv.data(), (int)sv.size());
     }
@@ -287,17 +297,17 @@ public:
         {
             const int cch = WideCharToMultiByte(CP_ACP, WC_COMPOSITECHECK, bstr, cchBstr,
                 nullptr, 0, nullptr, nullptr);
-            if (cch > 1)
+            if (cch)
             {
                 ReSize(cch);
                 return WideCharToMultiByte(CP_ACP, WC_COMPOSITECHECK, bstr, cchBstr,
                     Data(), cch, nullptr, nullptr);
             }
-            else
-                Clear();
+            Clear();
+            return 0;
         }
         else
-            Assign(bstr, cchBstr);
+            return Assign(bstr, cchBstr);
     }
 
     int AssignSTRRET(const STRRET& strret, PITEMIDLIST pidl = nullptr)
@@ -305,7 +315,27 @@ public:
         switch (strret.uType)
         {
         case STRRET_WSTR:
-            return Assign(strret.pOleStr);
+            if constexpr (std::is_same_v<TChar, WCHAR>)
+                return Assign(strret.pOleStr);
+            else
+            {
+                if (!strret.pOleStr)
+                {
+                    Clear();
+                    return 0;
+                }
+                const int cchSrc = (int)TcsLength(strret.pOleStr);
+                const int cchDst = WideCharToMultiByte(CP_ACP, WC_COMPOSITECHECK,
+                    strret.pOleStr, cchSrc, nullptr, 0, nullptr, nullptr);
+                if (cchDst <= 0)
+                {
+                    Clear();
+                    return 0;
+                }
+                ReSize(cchDst);
+                return WideCharToMultiByte(CP_ACP, WC_COMPOSITECHECK,
+                    strret.pOleStr, cchSrc, Data(), cchDst, nullptr, nullptr);
+            }
         case STRRET_OFFSET:
             EckAssert(pidl);
             return Assign((TConstPointer)((PCBYTE)pidl + strret.uOffset));
@@ -314,20 +344,20 @@ public:
                 return Assign(strret.cStr);
             else
             {
-                const int cch = MultiByteToWideChar(CP_ACP, MB_PRECOMPOSED,
+                const int cchDst = MultiByteToWideChar(CP_ACP, MB_PRECOMPOSED,
                     strret.cStr, -1, nullptr, 0);
-                if (cch > 1)
+                if (cchDst <= 1)
                 {
-                    ReSize(cch);
-                    return MultiByteToWideChar(CP_ACP, MB_PRECOMPOSED,
-                        strret.cStr, -1, Data(), cch);
-                }
-                else
                     Clear();
+                    return 0;
+                }
+                ReSize(cchDst - 1);
+                MultiByteToWideChar(CP_ACP, MB_PRECOMPOSED,
+                    strret.cStr, -1, Data(), cchDst);
+                return cchDst - 1;
             }
-        default:
-            return 0;
         }
+        return 0;
     }
 
     void Attach(const OWNED_RAW_BUFFER& Buffer) noexcept
@@ -339,32 +369,29 @@ public:
         {
             m_pszText = (TChar*)Buffer.pData;
             EckAssert(!(Buffer.cbValid % sizeof(TChar)) && !(Buffer.cbCapacity % sizeof(TChar)));
-            m_cchText = Buffer.cbValid / sizeof(TChar);
-            m_cchCapacity = Buffer.cbCapacity / sizeof(TChar);
+            m_cchText = int(Buffer.cbValid / sizeof(TChar));
+            m_cchCapacity = int(Buffer.cbCapacity / sizeof(TChar));
+            EckAssert(m_cchCapacity != LocalBufferSize);
         }
         else
-        {
-            m_pszText = nullptr;
-            m_cchText = m_cchCapacity = 0;
-        }
+            ResetThat(*this);
     }
     void Detach(_Out_ OWNED_RAW_BUFFER& Buffer) noexcept
     {
         if (IsLocal())
         {
-            const auto p = m_Alloc.allocate(m_cchCapacity);
+            const auto p = m_Alloc.allocate(EnsureNotLocalBufferSize);
             TcsCopyLength(p, m_szLocal, m_cchText + 1);
             Buffer.pData = p;
             Buffer.cbValid = m_cchText * sizeof(TChar);
-            Buffer.cbCapacity = m_cchCapacity * sizeof(TChar);
+            Buffer.cbCapacity = EnsureNotLocalBufferSize * sizeof(TChar);
         }
         else
         {
             Buffer.pData = m_pszText;
             Buffer.cbValid = m_cchText * sizeof(TChar);
             Buffer.cbCapacity = m_cchCapacity * sizeof(TChar);
-            m_pszText = nullptr;
-            m_cchText = m_cchCapacity = 0;
+            ResetThat(*this);
         }
     }
 
@@ -391,14 +418,14 @@ public:
         return Data() + Size() - cch;
     }
 
-    template<class TTraits, class TAllocator1>
-    EckInline CStringT& PushBack(const std::basic_string<TChar, TTraits>& s)
+    template<class U, class V>
+    EckInline CStringT& PushBack(const std::basic_string<TChar, U, V>& s)
     {
         return PushBack(s.data(), (int)s.size());
     }
 
-    template<class TTraits>
-    EckInline CStringT& PushBack(std::basic_string_view<TChar, TTraits> sv)
+    template<class U>
+    EckInline CStringT& PushBack(std::basic_string_view<TChar, U> sv)
     {
         return PushBack(sv.data(), (int)sv.size());
     }
@@ -429,15 +456,15 @@ public:
         return *this;
     }
 
-    template<class TTraits, class TAllocator1>
-    EckInline CStringT& operator+=(const std::basic_string<TChar, TTraits, TAllocator1>& x)
+    template<class U, class V>
+    EckInline CStringT& operator+=(const std::basic_string<TChar, U, V>& x)
     {
         PushBack(x.data(), (int)x.size());
         return *this;
     }
 
-    template<class TTraits>
-    EckInline CStringT& operator+=(std::basic_string_view<TChar, TTraits> x)
+    template<class U>
+    EckInline CStringT& operator+=(std::basic_string_view<TChar, U> x)
     {
         PushBack(x.data(), (int)x.size());
         return *this;
@@ -455,7 +482,7 @@ public:
         if (!cch)
             return *this;
         m_cchText -= cch;
-        TCharTraits::Cut(Data(), Size());
+        *(Data() + Size()) = 0;
         return *this;
     }
 
@@ -482,6 +509,8 @@ private:
         const auto pOld = IsLocal() ? m_szLocal : m_pszText;
         if constexpr (sizeof(TChar) == 1)
             cch += (cch & 1);
+        if (cch == LocalBufferSize)
+            cch += 2;
         const auto pNew = m_Alloc.allocate(cch);
         if (pOld)
         {
@@ -490,7 +519,7 @@ private:
                 m_Alloc.deallocate(pOld, m_cchCapacity);
         }
         else
-            TCharTraits::Cut(pNew, 0);
+            *pNew = 0;
         m_pszText = pNew;
         m_cchCapacity = cch;
     }
@@ -502,7 +531,7 @@ public:
         EckAssert(cch >= 0);
         ReserveReal(cch + 1);
         m_cchText = cch;
-        TCharTraits::Cut(Data(), cch);
+        *(Data() + cch) = 0;
     }
 
     void ReSizeExtra(int cch)
@@ -511,7 +540,7 @@ public:
         if (m_cchCapacity < cch + 1)
             ReserveReal(TAllocatorTraits::MakeCapacity(cch + 1));
         m_cchText = cch;
-        TCharTraits::Cut(Data(), cch);
+        *(Data() + cch) = 0;
     }
 
     EckInline int ReCalculateLength(int pos = 0) noexcept
@@ -533,6 +562,11 @@ public:
         if (cchNew < 0)
             cchNew = (int)TcsLength(pszNew);
         const int cchOrg = Size();
+        if (cchNew == cchReplacing)
+        {
+            TcsMoveLength(Data() + posStart, pszNew, cchNew);
+            return;
+        }
         const int cchAfter = Size() + cchNew - cchReplacing;
         Reserve(cchAfter);
         TcsMoveLength(
@@ -544,7 +578,11 @@ public:
         ReSize(cchAfter);
     }
 
-    EckInline void Replace(int posStart, int cchReplacing, std::wstring_view svNew)
+    template<class U>
+    EckInline void Replace(
+        int posStart,
+        int cchReplacing,
+        std::basic_string_view<TChar, U> svNew)
     {
         Replace(posStart, cchReplacing, svNew.data(), (int)svNew.size());
     }
@@ -569,10 +607,12 @@ public:
             cchReplaced = (int)TcsLength(pszReplaced);
         if (cchSrc < 0)
             cchSrc = (int)TcsLength(pszSrc);
-        int pos = 0;
+        if (!cchReplaced)
+            return;
+        int pos = posStart;
         for (int c = 1;; ++c)
         {
-            pos = FindStringLength(Data(), Size(), pszReplaced, cchReplaced, posStart + pos);
+            pos = FindStringLength(Data(), Size(), pszReplaced, cchReplaced, pos);
             if (pos < 0)
                 break;
             Replace(pos, cchReplaced, pszSrc, cchSrc);
@@ -582,8 +622,12 @@ public:
         }
     }
 
-    EckInline void ReplaceSubString(std::wstring_view svReplaced, std::wstring_view svSrc,
-        int posStart = 0, int cReplacing = 0)
+    template<class U, class V>
+    EckInline void ReplaceSubString(
+        std::basic_string_view<TChar, U> svReplaced,
+        std::basic_string_view<TChar, V> svSrc,
+        int posStart = 0,
+        int cReplacing = 0)
     {
         ReplaceSubString(svReplaced.data(), (int)svReplaced.size(),
             svSrc.data(), (int)svSrc.size(), posStart, cReplacing);
@@ -592,11 +636,14 @@ public:
     EckInline void MakeSpace(int cch, int posStart = 0)
     {
         ReSize(posStart + cch);
-        TcsSet(Data() + posStart, cch, TCharTraits::CharSpace());
+        TcsSet(Data() + posStart, (TChar)' ', cch);
     }
 
-    void MakeRepeatedSequence(int cCount, TConstPointer pszText,
-        int cchText = -1, int posStart = 0)
+    void MakeRepeatedSequence(
+        int cCount,
+        _In_NLS_string_(cchText) TConstPointer pszText,
+        int cchText = -1,
+        int posStart = 0)
     {
         EckAssert(pszText);
         if (cchText < 0)
@@ -605,9 +652,13 @@ public:
         auto pszCurr = Data() + posStart;
         for (int i = 0; i < cCount; ++i, pszCurr += cchText)
             TcsCopyLength(pszCurr, pszText, cchText);
-        TCharTraits::Cut(Data(), Size());
+        *(Data() + Size()) = 0;
     }
-    EckInline void MakeRepeatedSequence(int cCount, std::wstring_view svText, int posStart = 0)
+    template<class U>
+    EckInline void MakeRepeatedSequence(
+        int cCount,
+        std::basic_string_view<TChar, U> svText,
+        int posStart = 0)
     {
         MakeRepeatedSequence(cCount, svText.data(), (int)svText.size(), posStart);
     }
@@ -615,7 +666,8 @@ public:
     EckInlineCe void Clear() noexcept
     {
         m_cchText = 0;
-        TCharTraits::Cut(Data(), 0);
+        if (Data())
+            *Data() = 0;
     }
 
     EckInline void Insert(int pos, TConstPointer pszText, int cchText = -1)
@@ -632,20 +684,20 @@ public:
         TcsCopyLength(Data() + pos, pszText, cchText);
     }
 
-    template<class TTraits, class TAllocator1>
-    EckInline void Insert(int pos, const CStringT<TChar, TTraits, TAllocator1>& rs)
+    template<class U, class V>
+    EckInline void Insert(int pos, const CStringT<TChar, U, V>& rs)
     {
         Insert(pos, rs.Data(), rs.Size());
     }
 
-    template<class TTraits, class TAllocator1>
-    EckInline void Insert(int pos, const std::basic_string<TChar, TTraits, TAllocator1>& s)
+    template<class U, class V>
+    EckInline void Insert(int pos, const std::basic_string<TChar, U, V>& s)
     {
         Insert(pos, s.data(), (int)s.size());
     }
 
-    template<class TTraits>
-    EckInline void Insert(int pos, std::basic_string_view<TChar, TTraits> sv)
+    template<class U>
+    EckInline void Insert(int pos, std::basic_string_view<TChar, U> sv)
     {
         Insert(pos, sv.data(), (int)sv.size());
     }
@@ -669,7 +721,7 @@ public:
             Data() + pos + 1,
             Data() + pos,
             Size() - 1 - pos);
-        TCharTraits::AssignChar(Data() + pos, ch);
+        *(Data() + pos) = ch;
     }
 
     EckInline void Erase(int pos, int cch = 1) noexcept
@@ -684,14 +736,25 @@ public:
 
     void ShrinkToFit()
     {
+        if (IsLocal())
+            return;
         EckAssert(m_cchCapacity >= m_cchText + 1);
         if (m_cchCapacity == m_cchText + 1)
             return;
         const auto pOld = m_pszText;
-        m_pszText = m_Alloc.allocate(m_cchText + 1);
-        TcsCopyLength(Data(), pOld, m_cchText + 1);
+        const auto cchText = m_cchText;
+        if (cchText + 1 <= LocalBufferSize)
+        {
+            TcsCopyLength(m_szLocal, pOld, cchText + 1);
+            m_Alloc.deallocate(pOld, m_cchCapacity);
+            m_cchCapacity = LocalBufferSize;
+            return;
+        }
+        const auto pNew = m_Alloc.allocate(cchText + 1);
+        TcsCopyLength(pNew, pOld, cchText + 1);
         m_Alloc.deallocate(pOld, m_cchCapacity);
-        m_cchCapacity = m_cchText + 1;
+        m_pszText = pNew;
+        m_cchCapacity = cchText + 1;
     }
 
     void ExtendToCapacity() noexcept
@@ -699,7 +762,7 @@ public:
         if (Capacity())
         {
             m_cchText = Capacity() - 1;
-            TCharTraits::Cut(Data(), Size());
+            *(Data() + Size()) = 0;
         }
     }
 
@@ -714,14 +777,29 @@ public:
 
     int FormatV(_Printf_format_string_ TConstPointer pszFmt, va_list vl)
     {
+        constexpr int BufferSize = 128;
+        TChar szProbe[BufferSize];
         va_list vl1;
         va_copy(vl1, vl);
-        const int cch = TCharTraits::GetFormatLengthV(pszFmt, vl1);
+        const int cch = TCharTraits::FormatV(szProbe, BufferSize, pszFmt, vl1);
         va_end(vl1);
-        if (cch <= 0)
+        if (cch < 0)
             return 0;
+        if (cch == 0)
+        {
+            Clear();
+            return 0;
+        }
+        if (cch < BufferSize)
+        {
+            Assign(szProbe, cch);
+            return cch;
+        }
         ReSizeExtra(cch);
-        TCharTraits::FormatV(Data(), pszFmt, vl);
+        va_list vl2;
+        va_copy(vl2, vl);
+        TCharTraits::FormatV(Data(), cch + 1, pszFmt, vl2);
+        va_end(vl2);
         return cch;
     }
 
@@ -736,13 +814,24 @@ public:
 
     int PushBackFormatV(_Printf_format_string_ TConstPointer pszFmt, va_list vl)
     {
+        constexpr int BufferSize = 128;
+        TChar szProbe[BufferSize];
         va_list vl1;
         va_copy(vl1, vl);
-        const int cch = TCharTraits::GetFormatLengthV(pszFmt, vl1);
+        const int cch = TCharTraits::FormatV(szProbe, BufferSize, pszFmt, vl1);
         va_end(vl1);
         if (cch <= 0)
             return 0;
-        TCharTraits::FormatV(PushBack(cch), pszFmt, vl);
+        if (cch < BufferSize)
+        {
+            PushBack(szProbe, cch);
+            return cch;
+        }
+        ReSizeExtra(Size() + cch);
+        va_list vl2;
+        va_copy(vl2, vl);
+        TCharTraits::FormatV(Data() + Size() - cch, cch + 1, pszFmt, vl2);
+        va_end(vl2);
         return cch;
     }
 
@@ -763,25 +852,28 @@ public:
                     CP_ACP, MB_PRECOMPOSED, Data(), Size(), bstr, cch);
                 return bstr;
             }
-            else
-                return SysAllocStringLen(nullptr, 0);
+            return SysAllocStringLen(nullptr, 0);
         }
     }
 
     template<class TTraits = std::char_traits<TChar>, class TAllocator1 = std::allocator<TChar>>
     EckInlineNd auto ToStdString() const
     {
-        return std::basic_string<TChar, TTraits, TAllocator1>(Data(), (size_t)Size());
+        return std::basic_string<TChar, TTraits, TAllocator1>{ Data(), (size_t)Size() };
     }
 
     EckInlineNdCe auto ToStringView() const noexcept
     {
-        return std::basic_string_view<TChar>(Data(), Size());
+        return std::basic_string_view<TChar>{ Data(), (size_t)Size() };
     }
 
     EckInlineNdCe auto ToSpan() const noexcept
     {
-        return std::span<TChar>(Data(), Size());
+        return std::span<const TChar>{ Data(), (size_t)Size() };
+    }
+    EckInlineNdCe auto ToSpan() noexcept
+    {
+        return std::span<TChar>{ Data(), (size_t)Size() };
     }
 
     EckInlineNdCe TNtString ToNtStringWritable() noexcept
@@ -797,13 +889,13 @@ public:
     {
         if constexpr (std::is_same_v<TChar, WCHAR>)
             return
-            {
-                .String = ToNtString(),
-                .ByteBuffer = {
-                    .Buffer = (PUCHAR)Data(),
-                    .Size = ByteCapacity()
-                },
-            };
+        {
+            .String = ToNtString(),
+            .ByteBuffer = {
+                .Buffer = (PUCHAR)Data(),
+                .Size = ByteCapacity()
+            },
+        };
         else
             return {};
     }
@@ -814,18 +906,18 @@ public:
             cchSub = (int)TcsLength(pszSub);
         return FindStringLength(Data(), Size(), pszSub, cchSub, posStart);
     }
-    template<class TTraits, class TAllocator1>
-    EckInlineNd int Find(const CStringT<TChar, TTraits, TAllocator1>& rs, int posStart = 0) const noexcept
+    template<class U, class V>
+    EckInlineNd int Find(const CStringT<TChar, U, V>& rs, int posStart = 0) const noexcept
     {
         return Find(rs.Data(), rs.Size(), posStart);
     }
-    template<class TTraits, class TAllocator1>
-    EckInlineNd int Find(const std::basic_string<TChar, TTraits, TAllocator1>& s, int posStart = 0) const noexcept
+    template<class U, class V>
+    EckInlineNd int Find(const std::basic_string<TChar, U, V>& s, int posStart = 0) const noexcept
     {
         return Find(s.data(), (int)s.size(), posStart);
     }
-    template<class TTraits>
-    EckInlineNd int Find(std::basic_string_view<TChar, TTraits> sv, int posStart = 0) const noexcept
+    template<class U>
+    EckInlineNd int Find(std::basic_string_view<TChar, U> sv, int posStart = 0) const noexcept
     {
         return Find(sv.data(), (int)sv.size(), posStart);
     }
@@ -836,18 +928,18 @@ public:
             cchSub = (int)TcsLength(pszSub);
         return FindStringLengthI(Data(), Size(), pszSub, cchSub, posStart);
     }
-    template<class TTraits, class TAllocator1>
-    EckInlineNd int FindI(const CStringT<TChar, TTraits, TAllocator1>& rs, int posStart = 0) const noexcept
+    template<class U, class V>
+    EckInlineNd int FindI(const CStringT<TChar, U, V>& rs, int posStart = 0) const noexcept
     {
         return FindI(rs.Data(), rs.Size(), posStart);
     }
-    template<class TTraits, class TAllocator1>
-    EckInlineNd int FindI(const std::basic_string<TChar, TTraits, TAllocator1>& s, int posStart = 0) const noexcept
+    template<class U, class V>
+    EckInlineNd int FindI(const std::basic_string<TChar, U, V>& s, int posStart = 0) const noexcept
     {
         return FindI(s.data(), (int)s.size(), posStart);
     }
-    template<class TTraits>
-    EckInlineNd int FindI(std::basic_string_view<TChar, TTraits> sv, int posStart = 0) const noexcept
+    template<class U>
+    EckInlineNd int FindI(std::basic_string_view<TChar, U> sv, int posStart = 0) const noexcept
     {
         return FindI(sv.data(), (int)sv.size(), posStart);
     }
@@ -858,18 +950,18 @@ public:
             cchSub = (int)TcsLength(pszSub);
         return RFindString(Data(), Size(), pszSub, cchSub, posStart);
     }
-    template<class TTraits, class TAllocator1>
-    EckInlineNd int RFind(const CStringT<TChar, TTraits, TAllocator1>& rs, int posStart = -1) const noexcept
+    template<class U, class V>
+    EckInlineNd int RFind(const CStringT<TChar, U, V>& rs, int posStart = -1) const noexcept
     {
         return RFind(rs.Data(), rs.Size(), posStart);
     }
-    template<class TTraits, class TAllocator1>
-    EckInlineNd int RFind(const std::basic_string<TChar, TTraits, TAllocator1>& s, int posStart = -1) const noexcept
+    template<class U, class V>
+    EckInlineNd int RFind(const std::basic_string<TChar, U, V>& s, int posStart = -1) const noexcept
     {
         return RFind(s.data(), (int)s.size(), posStart);
     }
-    template<class TTraits>
-    EckInlineNd int RFind(std::basic_string_view<TChar, TTraits> sv, int posStart = -1) const noexcept
+    template<class U>
+    EckInlineNd int RFind(std::basic_string_view<TChar, U> sv, int posStart = -1) const noexcept
     {
         return RFind(sv.data(), (int)sv.size(), posStart);
     }
@@ -880,18 +972,18 @@ public:
             cchSub = (int)TcsLength(pszSub);
         return RFindStringI(Data(), Size(), pszSub, cchSub, posStart);
     }
-    template<class TTraits, class TAllocator1>
-    EckInlineNd int RFindI(const CStringT<TChar, TTraits, TAllocator1>& rs, int posStart = -1) const noexcept
+    template<class U, class V>
+    EckInlineNd int RFindI(const CStringT<TChar, U, V>& rs, int posStart = -1) const noexcept
     {
         return RFindI(rs.Data(), rs.Size(), posStart);
     }
-    template<class TTraits, class TAllocator1>
-    EckInlineNd int RFindI(const std::basic_string<TChar, TTraits, TAllocator1>& s, int posStart = -1) const noexcept
+    template<class U, class V>
+    EckInlineNd int RFindI(const std::basic_string<TChar, U, V>& s, int posStart = -1) const noexcept
     {
         return RFindI(s.data(), (int)s.size(), posStart);
     }
-    template<class TTraits>
-    EckInlineNd int RFindI(std::basic_string_view<TChar, TTraits> sv, int posStart = -1) const noexcept
+    template<class U>
+    EckInlineNd int RFindI(std::basic_string_view<TChar, U> sv, int posStart = -1) const noexcept
     {
         return RFindI(sv.data(), (int)sv.size(), posStart);
     }
@@ -999,8 +1091,8 @@ public:
             return false;
         return TcsEqualLength(Data(), psz, cch);
     }
-    template<class TTraits>
-    EckInlineNd int IsStartWith(std::basic_string_view<TChar, TTraits> sv) const noexcept
+    template<class U>
+    EckInlineNd bool IsStartWith(std::basic_string_view<TChar, U> sv) const noexcept
     {
         return IsStartWith(sv.data(), (int)sv.size());
     }
@@ -1012,8 +1104,8 @@ public:
             return false;
         return TcsEqualLengthI(Data(), psz, cch);
     }
-    template<class TTraits>
-    EckInlineNd int IsStartWithI(std::basic_string_view<TChar, TTraits> sv) const noexcept
+    template<class U>
+    EckInlineNd bool IsStartWithI(std::basic_string_view<TChar, U> sv) const noexcept
     {
         return IsStartWithI(sv.data(), (int)sv.size());
     }
@@ -1026,8 +1118,8 @@ public:
             return false;
         return TcsEqualLength(Data() + Size() - cch, psz, cch);
     }
-    template<class TTraits>
-    EckInlineNd int IsEndWith(std::basic_string_view<TChar, TTraits> sv) const noexcept
+    template<class U>
+    EckInlineNd bool IsEndWith(std::basic_string_view<TChar, U> sv) const noexcept
     {
         return IsEndWith(sv.data(), (int)sv.size());
     }
@@ -1039,8 +1131,8 @@ public:
             return false;
         return TcsEqualLengthI(Data() + Size() - cch, psz, cch);
     }
-    template<class TTraits>
-    EckInlineNd int IsEndWithI(std::basic_string_view<TChar, TTraits> sv) const noexcept
+    template<class U>
+    EckInlineNd bool IsEndWithI(std::basic_string_view<TChar, U> sv) const noexcept
     {
         return IsEndWithI(sv.data(), (int)sv.size());
     }
@@ -1062,6 +1154,14 @@ public:
         return std::basic_string_view<TChar>(Data() + posStart, cch);
     }
     EckInlineNd auto SubSpan(int posStart, int cch) const noexcept
+    {
+        EckAssert(posStart >= 0 && posStart < Size());
+        if (cch < 0)
+            cch = Size() - posStart;
+        EckAssert(cch != 0 && posStart + cch <= Size());
+        return std::span<const TChar>(Data() + posStart, cch);
+    }
+    EckInlineNd auto SubSpan(int posStart, int cch) noexcept
     {
         EckAssert(posStart >= 0 && posStart < Size());
         if (cch < 0)
@@ -1089,8 +1189,18 @@ public:
             cch = (int)TcsLength(psz);
         return TcsCompareLength2(Data(), Size(), psz, cch);
     }
-    template<class TTraits>
-    EckInline int Compare(std::basic_string_view<TChar, TTraits> sv) const noexcept
+    template<class U, class V>
+    EckInline int Compare(const CStringT<TChar, U, V>& rs) const noexcept
+    {
+        return Compare(rs.Data(), rs.Size());
+    }
+    template<class U, class V>
+    EckInline int Compare(const std::basic_string<TChar, U, V>& s) const noexcept
+    {
+        return Compare(s.data(), (int)s.size());
+    }
+    template<class U>
+    EckInline int Compare(std::basic_string_view<TChar, U> sv) const noexcept
     {
         return Compare(sv.data(), (int)sv.size());
     }
@@ -1100,8 +1210,18 @@ public:
             cch = (int)TcsLength(psz);
         return TcsCompareLength2I(Data(), Size(), psz, cch);
     }
-    template<class TTraits>
-    EckInline int CompareI(std::basic_string_view<TChar, TTraits> sv) const noexcept
+    template<class U, class V>
+    EckInline int CompareI(const CStringT<TChar, U, V>& rs) const noexcept
+    {
+        return CompareI(rs.Data(), rs.Size());
+    }
+    template<class U, class V>
+    EckInline int CompareI(const std::basic_string<TChar, U, V>& s) const noexcept
+    {
+        return CompareI(s.data(), (int)s.size());
+    }
+    template<class U>
+    EckInline int CompareI(std::basic_string_view<TChar, U> sv) const noexcept
     {
         return CompareI(sv.data(), (int)sv.size());
     }
@@ -1263,9 +1383,10 @@ public:
     {
         return eck::PazParseCommandLine(Data(), Size(), pszFile, cchFile, pszParam, cchParam);
     }
+    template<class U, class V>
     HRESULT PazParseCommandLine(
-        Eck_Out_buffer_ std::basic_string_view<TChar>& svFile,
-        Eck_Out_buffer_ std::basic_string_view<TChar>& svParam) const noexcept
+        Eck_Out_buffer_ std::basic_string_view<TChar, U>& svFile,
+        Eck_Out_buffer_ std::basic_string_view<TChar, V>& svParam) const noexcept
     {
         return eck::PazParseCommandLine(ToStringView(), svFile, svParam);
     }
@@ -1278,9 +1399,10 @@ public:
     {
         return eck::PazParseCommandLineAndCut(Data(), Size(), pszFile, cchFile, pszParam, cchParam);
     }
+    template<class U, class V>
     HRESULT PazParseCommandLineAndCut(
-        _Out_ std::basic_string_view<TChar>& svFile,
-        _Out_ std::basic_string_view<TChar>& svParam) noexcept
+        _Out_ std::basic_string_view<TChar, U>& svFile,
+        _Out_ std::basic_string_view<TChar, V>& svParam) noexcept
     {
         return eck::PazParseCommandLineAndCut(Data(), Size(), svFile, svParam);
     }
@@ -1344,88 +1466,86 @@ using CStringW = CStringT<WCHAR, CCharTraits<WCHAR>>;
 using CStringA = CStringT<CHAR, CCharTraits<CHAR>>;
 
 #pragma region Operator
-#undef EckTemp
-#define EckTemp CStringT<TChar, TCharTraits, TAllocator>
-
-template<class TChar, class TCharTraits, class TAllocator>
-EckInline EckTemp operator+(const EckTemp& rs1, const EckTemp& rs2)
+template<class T, class U, class V>
+EckInline CStringT<T, U, V> operator+(
+    const CStringT<T, U, V>& rs1, const CStringT<T, U, V>& rs2)
 {
-    EckTemp x(rs1.Size() + rs2.Size());
+    CStringT<T, U, V> x(rs1.Size() + rs2.Size());
     TcsCopyLength(x.Data(), rs1.Data(), rs1.Size());
     TcsCopyLengthEnd(x.Data() + rs1.Size(), rs2.Data(), rs2.Size());
     return x;
 }
-template<class TChar, class TCharTraits, class TAllocator>
-EckInline EckTemp operator+(const EckTemp& rs, const TChar* psz)
+template<class T, class U, class V>
+EckInline CStringT<T, U, V> operator+(
+    const CStringT<T, U, V>& rs, const T* psz)
 {
     const int cch = (psz ? (int)TcsLength(psz) : 0);
-    EckTemp x(rs.Size() + cch);
+    CStringT<T, U, V> x(rs.Size() + cch);
     TcsCopyLength(x.Data(), rs.Data(), rs.Size());
     TcsCopyLengthEnd(x.Data() + rs.Size(), psz, cch);
     return x;
 }
 
-template<class TChar, class TCharTraits, class TAllocator>
-EckInlineNd bool operator==(const EckTemp& rs1, const TChar* psz2) noexcept
+template<class T, class U, class V>
+EckInlineNd bool operator==(const CStringT<T, U, V>& rs1, const T* psz2) noexcept
 {
     if (rs1.IsEmpty())
         return !psz2;
-    else if (!psz2)
+    if (!psz2)
         return false;
-    else
-        return TcsCompareLength2(rs1.Data(), rs1.Size(), psz2, (int)TcsLength(psz2)) == 0;
+    return TcsEqualLength2(rs1.Data(), rs1.Size(), psz2, (int)TcsLength(psz2));
 }
-template<class TChar, class TCharTraits, class TAllocator>
-EckInlineNd bool operator==(const TChar* psz2, const EckTemp& rs1) noexcept
+template<class T, class U, class V>
+EckInlineNd bool operator==(const T* psz2, const CStringT<T, U, V>& rs1) noexcept
 {
     return operator==(rs1, psz2);
 }
 
-template<class TChar, class TCharTraits, class TAllocator>
-EckInlineNd std::strong_ordering operator<=>(const EckTemp& rs1, const TChar* psz2) noexcept
+template<class T, class U, class V>
+EckInlineNd std::strong_ordering operator<=>(
+    const CStringT<T, U, V>& rs1, const T* psz2) noexcept
 {
     if (rs1.IsEmpty())
         return psz2 ? std::strong_ordering::less : std::strong_ordering::equivalent;
-    else if (!psz2)
+    if (!psz2)
         return std::strong_ordering::greater;
-    else
-        return TcsCompareLength2(rs1.Data(), rs1.Size(), psz2, (int)TcsLength(psz2)) <=> 0;
+    return TcsCompareLength2(rs1.Data(), rs1.Size(), psz2, (int)TcsLength(psz2)) <=> 0;
 }
-template<class TChar, class TCharTraits, class TAllocator>
-EckInlineNd std::strong_ordering operator<=>(const TChar* psz2, const EckTemp& rs1) noexcept
+template<class T, class U, class V>
+EckInlineNd std::strong_ordering operator<=>(
+    const T* psz2, const CStringT<T, U, V>& rs1) noexcept
 {
     if (!psz2)
         return rs1.IsEmpty() ? std::strong_ordering::equivalent : std::strong_ordering::less;
-    else if (rs1.IsEmpty())
+    if (rs1.IsEmpty())
         return std::strong_ordering::greater;
-    else
-        return TcsCompareLength2(psz2, (int)TcsLength(psz2), rs1.Data(), rs1.Size()) <=> 0;
+    return TcsCompareLength2(psz2, (int)TcsLength(psz2), rs1.Data(), rs1.Size()) <=> 0;
 }
 
-template<class TChar, class TCharTraits, class TAllocator>
-EckInlineNd bool operator==(const EckTemp& rs1, const EckTemp& rs2) noexcept
+template<class T, class U, class V>
+EckInlineNd bool operator==(
+    const CStringT<T, U, V>& rs1, const CStringT<T, U, V>& rs2) noexcept
 {
-    return TcsCompareLength2(rs1.Data(), rs1.Size(), rs2.Data(), rs2.Size()) == 0;
+    return TcsEqualLength2(rs1.Data(), rs1.Size(), rs2.Data(), rs2.Size());
 }
 
-template<class TChar, class TCharTraits, class TAllocator>
-EckInlineNd std::weak_ordering operator<=>(const EckTemp& rs1, const EckTemp& rs2) noexcept
+template<class T, class U, class V>
+EckInlineNd std::strong_ordering operator<=>(
+    const CStringT<T, U, V>& rs1, const CStringT<T, U, V>& rs2) noexcept
 {
     return TcsCompareLength2(rs1.Data(), rs1.Size(), rs2.Data(), rs2.Size()) <=> 0;
 }
-
-#undef EckTemp
 #pragma endregion Operator
 
-template<class TCharTraits, class TAllocator>
-EckInline void DbgPrint(const CStringT<WCHAR, TCharTraits, TAllocator>& rs, bool bNewLine = true) noexcept
+template<class U, class V>
+EckInline void DbgPrint(const CStringT<WCHAR, U, V>& rs, bool bNewLine = true) noexcept
 {
     OutputDebugStringW(rs.Data());
     if (bNewLine)
         OutputDebugStringW(L"\n");
 }
-template<class TCharTraits, class TAllocator>
-EckInline void DbgPrint(const CStringT<CHAR, TCharTraits, TAllocator>& rs, bool bNewLine = true) noexcept
+template<class U, class V>
+EckInline void DbgPrint(const CStringT<CHAR, U, V>& rs, bool bNewLine = true) noexcept
 {
     OutputDebugStringA(rs.Data());
     if (bNewLine)
@@ -1457,30 +1577,39 @@ namespace Literals
 }
 
 EckInlineNd void LcsToFullWidth(
-    CStringW& rs,
+    Eck_Append_buffer_ CStringW& rs,
     _In_NLS_string_(cch) PCWCH pszText,
     int cch = -1) noexcept
 {
+    // cch=-1 时 LCMapStringEx 返回的长度含终止符，因此写入后要回退掉多算的1个字符
     const int cchResult = LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_FULLWIDTH,
         pszText, cch, nullptr, 0, nullptr, nullptr, 0);
+    if (cchResult <= 0)
+        return;
     LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_FULLWIDTH,
         pszText, cch, rs.PushBack(cchResult), cchResult, nullptr, nullptr, 0);
+    if (cch < 0)
+        rs.PopBack();
 }
 EckInlineNd void LcsToHalfWidth(
-    CStringW& rs,
+    Eck_Append_buffer_ CStringW& rs,
     _In_NLS_string_(cch) PCWCH pszText,
     int cch = -1) noexcept
 {
     const int cchResult = LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_HALFWIDTH,
         pszText, cch, nullptr, 0, nullptr, nullptr, 0);
+    if (cchResult <= 0)
+        return;
     LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_HALFWIDTH,
         pszText, cch, rs.PushBack(cchResult), cchResult, nullptr, nullptr, 0);
+    if (cch < 0)
+        rs.PopBack();
 }
 
-template<class TChar, class TTraits, class TAllocator>
+template<class TChar, class U, class V>
     requires (sizeof(TChar) == 1)
 void EcdWideToMultiByte(
-    CStringT<TChar, TTraits, TAllocator>& rsResult,
+    CStringT<TChar, U, V>& rsResult,
     _In_NLS_string_(cch) PCWCH pszText,
     int cch = -1,
     UINT uCP = CP_ACP,
@@ -1496,17 +1625,20 @@ void EcdWideToMultiByte(
         (PCH)rsResult.PushBackNoExtra(cchBuf), cchBuf, nullptr, nullptr);
 }
 template<class TTraits = CCharTraits<CHAR>, class TAllocator = TStringDefaultAllocator<CHAR>>
-EckInlineNd auto EcdWideToMultiByte(_In_NLS_string_(cch) PCWCH pszText, int cch = -1, int uCP = CP_ACP) noexcept
+EckInlineNd auto EcdWideToMultiByte(
+    _In_NLS_string_(cch) PCWCH pszText,
+    int cch = -1,
+    int uCP = CP_ACP) noexcept
 {
     CStringT<CHAR, TTraits, TAllocator> rs{};
     EcdWideToMultiByte(rs, pszText, cch, uCP);
     return rs;
 }
 
-template<class TChar, class TTraits, class TAllocator>
+template<class TChar, class U, class V>
     requires (sizeof(TChar) == 2)
 void EcdMultiByteToWide(
-    CStringT<TChar, TTraits, TAllocator>& rsResult,
+    CStringT<TChar, U, V>& rsResult,
     _In_NLS_string_(cch) PCCH pszText,
     int cch = -1,
     UINT uCP = CP_ACP,
@@ -1522,7 +1654,10 @@ void EcdMultiByteToWide(
         pszText, cch, rsResult.PushBackNoExtra(cchBuf), cchBuf);
 }
 template<class TTraits = CCharTraits<WCHAR>, class TAllocator = TStringDefaultAllocator<WCHAR>>
-EckInlineNd auto EcdMultiByteToWide(_In_NLS_string_(cch) PCCH pszText, int cch = -1, int uCP = CP_ACP) noexcept
+EckInlineNd auto EcdMultiByteToWide(
+    _In_NLS_string_(cch) PCCH pszText,
+    int cch = -1,
+    int uCP = CP_ACP) noexcept
 {
     CStringT<WCHAR, TTraits, TAllocator> rs{};
     EcdMultiByteToWide(rs, pszText, cch, uCP);
@@ -1549,12 +1684,12 @@ inline [[nodiscard]] CStringA Format(PCSTR pszFmt, ...)
 }
 ECK_NAMESPACE_END
 
-template<class TChar, class TTraits, class TAllocator>
-struct std::hash<::eck::CStringT<TChar, TTraits, TAllocator>>
+template<class T, class U, class V>
+struct std::hash<::eck::CStringT<T, U, V>>
 {
     EckInlineNdCe size_t operator()(
-        const ::eck::CStringT<TChar, TTraits, TAllocator>& rs) const noexcept
+        const ::eck::CStringT<T, U, V>& rs) const noexcept
     {
-        return ::eck::Fnv1aHash((::eck::PCBYTE)rs.Data(), rs.Size() * sizeof(TChar));
+        return ::eck::Fnv1aHash((::eck::PCBYTE)rs.Data(), rs.Size() * sizeof(T));
     }
 };

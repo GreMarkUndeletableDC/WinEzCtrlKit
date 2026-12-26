@@ -608,7 +608,7 @@ public:
                 return false;
             rb.ReSize((cchBuf + 1) * sizeof(WCHAR));
             int cbSkip = (bAddBom ? 2 : 0);
-            memcpy(rb.Data(), BOM_UTF16BE, cbSkip);
+            MemCopy(rb.Data(), BOM_UTF16BE, (size_t)cbSkip);
             LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_BYTEREV,
                 m_rsText.Data(), m_rsText.Size(), (PWSTR)(rb.Data() + cbSkip), cchBuf, nullptr, nullptr, 0);
         }
@@ -620,7 +620,7 @@ public:
                 return false;
             rb.ReSize(cchBuf + 3);
             int cbSkip = ((bAddBom && uCp == CP_UTF8) ? 3 : 0);
-            memcpy(rb.Data(), BOM_UTF8, cbSkip);
+            MemCopy(rb.Data(), BOM_UTF8, cbSkip);
             WideCharToMultiByte(uCp, 0, m_rsText.Data(), m_rsText.Size(),
                 (PSTR)rb.Data() + cbSkip, cchBuf, nullptr, nullptr);
         }

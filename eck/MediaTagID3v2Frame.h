@@ -125,12 +125,12 @@ enum class ReceivedWay : BYTE
 
 #define ECK_DECL_ID3FRAME_METHOD(x)     \
     ECK_DECL_ID3FRAME_METHOD_CLONE(x)   \
-    x() { memcpy(Id, #x, 4); }
+    x() { MemCopy(Id, #x, 4); }
 
 #define ECK_DECL_ID3FRAME_METHOD_ID(x)  \
     ECK_DECL_ID3FRAME_METHOD_CLONE(x)   \
     x() = default;                      \
-    x(_In_reads_bytes_(4) PCSTR psz) { memcpy(Id, psz, 4); }
+    x(_In_reads_bytes_(4) PCSTR psz) { MemCopy(Id, psz, 4); }
 
 
 struct FRAME
@@ -167,7 +167,7 @@ struct FRAME
 
     EckInlineNd bool EqualId(_In_reads_(4) PCCH Id_) const noexcept
     {
-        return memcmp(Id, Id_, 4) == 0;
+        return MemEqual(Id, Id_, 4);
     }
 
     static void TagUnsynchronize(CByteBuffer& rb, size_t posBegin) noexcept
@@ -189,8 +189,8 @@ struct FRAME
     static bool TagIsValidFrameId(PCCH Id) noexcept
     {
         return isalnum(Id[0]) && isalnum(Id[1]) && isalnum(Id[2]) && isalnum(Id[3]) &&
-            memcmp(Id, "ID3", 3) != 0 &&
-            memcmp(Id, "3DI", 3) != 0;
+            !MemEqual(Id, "ID3", 3) &&
+            !MemEqual(Id, "3DI", 3);
     }
 protected:
     // 准备空间，bFrameHdr控制是否写入帧头
@@ -204,7 +204,7 @@ protected:
 
         ID3v2_FRAME_HEADER* pFrameHdr;
         w.SkipPointer(pFrameHdr);
-        memcpy(pFrameHdr->Id, Id, 4);
+        MemCopy(pFrameHdr->Id, Id, 4);
         pFrameHdr->Flags[0] = pFrameHdr->Flags[1] = 0;
         if (Ctx.pTagHdr->Ver == 3)
         {
@@ -287,7 +287,7 @@ protected:
     CMemoryReader PreDeserialize(CByteBuffer& rb, const SERIAL_CONTEXT& Ctx)
     {
         EckAssert(Ctx.bFrameHdr ? rb.Size() >= sizeof(ID3v2_FRAME_HEADER) : true);
-        memcpy(Id, Ctx.pFrameHdr->Id, 4);
+        MemCopy(Id, Ctx.pFrameHdr->Id, 4);
         if (Ctx.pTagHdr->Ver == 3)
         {
             if (Ctx.pFrameHdr->Flags[0] & ID3V23FF_TAG_ALTER_DISCARD)
@@ -416,8 +416,8 @@ protected:
         {
             const size_t cch = rsStr.ByteSize() - (bTerminator ? 0 : sizeof(WCHAR));
             BYTE* const p = rb.PushBack(cch + sizeof(BOM_UTF16LE));
-            memcpy(p, BOM_UTF16LE, 2);
-            memcpy(p + 2, rsStr.Data(), cch);
+            MemCopy(p, BOM_UTF16LE, 2);
+            MemCopy(p + 2, rsStr.Data(), cch);
         }
         break;
 
@@ -425,7 +425,7 @@ protected:
         {
             const size_t cch = rsStr.ByteSize() - (bTerminator ? 0 : sizeof(WCHAR));
             BYTE* p = rb.PushBack(cch + sizeof(BOM_UTF16BE));
-            memcpy(p, BOM_UTF16BE, 2);
+            MemCopy(p, BOM_UTF16BE, 2);
             p += 2;
             for (const auto ch : rsStr)
             {
@@ -489,9 +489,9 @@ protected:
             if (!cb)
                 break;
 
-            if (memcmp(w.Data(), BOM_UTF16LE, 2) == 0)
+            if (MemEqual(w.Data(), BOM_UTF16LE, 2))
                 w += sizeof(WCHAR), cb -= sizeof(WCHAR);
-            else if (memcmp(w.Data(), BOM_UTF16BE, 2) == 0)// For ID3v2.3
+            else if (MemEqual(w.Data(), BOM_UTF16BE, 2))// For ID3v2.3
             {
                 w += sizeof(WCHAR), cb -= sizeof(WCHAR);
                 goto Utf16BE;
@@ -499,7 +499,7 @@ protected:
 
             const auto cch = int(cb / sizeof(WCHAR));
             rsResult.ReSize(cch);
-            wmemcpy(rsResult.Data(), (PCWCH)w.Data(), cch);
+            TcsCopyLength(rsResult.Data(), (PCWCH)w.Data(), cch);
         }
         break;
 
@@ -510,7 +510,7 @@ protected:
             if (!cb)
                 break;
 
-            if (memcmp(w.Data(), BOM_UTF16BE, 2) == 0)
+            if (MemEqual(w.Data(), BOM_UTF16BE, 2))
                 w += sizeof(WCHAR), cb -= sizeof(WCHAR);
         Utf16BE:
             const auto cch = int(cb / sizeof(WCHAR));
@@ -551,7 +551,7 @@ protected:
         {
             if (pszLangId[i] < 'a' || pszLangId[i] > 'z')
             {
-                memcpy(pszLangId, "XXX", 3);
+                MemCopy(pszLangId, "XXX", 3);
                 return false;
             }
         }

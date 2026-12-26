@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "ComPtr.h"
+#include "MemoryUtility.h"
 
 #include <d3dcompiler.h>
 
@@ -123,7 +124,7 @@ struct CBuffer
             p.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &Mapped);
         if (FAILED(hr))
             return hr;
-        memcpy(Mapped.pData, pData, cbData);
+        MemCopy(Mapped.pData, pData, cbData);
         pContext->Unmap(p.Get(), 0);
         return S_OK;
     }
@@ -281,7 +282,7 @@ struct CSampler
         Desc.AddressW = eAddressW;
         Desc.ComparisonFunc = eComparisonFunc;
         if (pBorderColor)
-            memcpy(Desc.BorderColor, pBorderColor, 4 * sizeof(float));
+            MemCopy(Desc.BorderColor, pBorderColor, 4 * sizeof(float));
         if (!pDevice)
             pDevice = g_pD3D11Device;
         return pDevice->CreateSamplerState(&Desc, p.AtClear());

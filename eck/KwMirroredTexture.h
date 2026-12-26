@@ -74,14 +74,14 @@ public:
         const auto cbPixel = PixelCb();
         NewBuffer.ReSize(cbPixel * cx * cy);
         if (bZeroExtended)
-            ZeroMemory(NewBuffer.Data(), NewBuffer.ByteSize());
+            MemZero(NewBuffer.Data(), NewBuffer.ByteSize());
         if (m_Buffer.Data())
         {
             const UINT xMin = std::min(m_cx, cx);
             const UINT yMin = std::min(m_cy, cy);
             for (UINT y = 0; y < yMin; ++y)
             {
-                memcpy(NewBuffer.Data() + (y * cx) * cbPixel,
+                MemCopy(NewBuffer.Data() + (y * cx) * cbPixel,
                     m_Buffer.Data() + (y * m_cx) * cbPixel,
                     cbPixel * xMin);
             }
@@ -134,7 +134,7 @@ public:
 
     EckInline void CpuZero() noexcept
     {
-        ZeroMemory(m_Buffer.Data(), m_Buffer.ByteSize());
+        MemZero(m_Buffer.Data(), m_Buffer.ByteSize());
     }
     EckInline void CpuZero(const RectU& rc) noexcept
     {
@@ -143,7 +143,7 @@ public:
         EckAssert(rc.right <= m_cx && rc.bottom <= m_cy);
         const auto cbStride = PixelCb() * (rc.right - rc.left);
         for (UINT y = rc.top; y < rc.bottom; ++y)
-            RtlZeroMemory(CpuData<BYTE>((TCoord)rc.left, (TCoord)y), cbStride);
+            MemZero(CpuData<BYTE>((TCoord)rc.left, (TCoord)y), cbStride);
     }
 
     void GpuUpload(ID3D11DeviceContext* pContext, const RectU& rcDirty) const noexcept
@@ -206,7 +206,7 @@ public:
         EckAssert(rcSrc.right <= m_cx && rcSrc.bottom <= m_cy);
         for (TCoord y = 0; y < rcSrc.bottom - rcSrc.top; ++y)
         {
-            memcpy(
+            MemCopy(
                 Dst.CpuData<BYTE>(xDst, yDst + y),
                 CpuData<BYTE>((TCoord)rcSrc.left, TCoord(rcSrc.top + y)),
                 PixelCb() * (rcSrc.right - rcSrc.left));

@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "CLayoutBase.h"
 #include "CTrivialBuffer.h"
+#include "MemoryUtility.h"
 
 ECK_NAMESPACE_BEGIN
 // 
@@ -44,7 +45,7 @@ namespace Detail
             m_cRow = cRow;
             m_cCol = cCol;
             m_RowCol.ReSize(cRow + cCol);
-            ZeroMemory(m_RowCol.Data(), m_RowCol.ByteSize());
+            MemZero(m_RowCol.Data(), m_RowCol.ByteSize());
         }
 
         void Clear() noexcept

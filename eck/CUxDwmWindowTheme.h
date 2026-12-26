@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "NativeWrapper.h"
+#include "StringUtility.h"
 
 #include <vssym32.h>
 
@@ -174,13 +175,13 @@ public:
         Clear();
         constexpr WCHAR ThemeFile[]{ LR"(\Resources\Themes\aero\aero.msstyles)" };
         const auto pszWinDir = NaGetNtSystemRoot();
-        const size_t cchWinDir = wcslen(pszWinDir);
+        const size_t cchWinDir = TcsLength(pszWinDir);
 
         const size_t cchBuf = cchWinDir + ARRAYSIZE(ThemeFile);
 #pragma warning(suppress:6255)
         const auto pszBuf = (PWSTR)_alloca(cchBuf * sizeof(WCHAR));
-        wmemcpy(pszBuf, pszWinDir, cchWinDir);
-        wmemcpy(pszBuf + cchWinDir, ThemeFile, ARRAYSIZE(ThemeFile));
+        TcsCopyLength(pszBuf, pszWinDir, cchWinDir);
+        TcsCopyLength(pszBuf + cchWinDir, ThemeFile, ARRAYSIZE(ThemeFile));
 
         m_hInstStyle = LoadLibraryExW(pszBuf, 0, LOAD_LIBRARY_AS_DATAFILE);
         if (!m_hInstStyle)

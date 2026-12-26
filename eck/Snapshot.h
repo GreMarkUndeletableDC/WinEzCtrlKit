@@ -217,7 +217,8 @@ inline HRESULT Snapshot(IWICBitmap*& pBmp, const RCWH& rc,
                 BYTE* pDst = pBits + rcDst.y * cbStride + rcDst.x * 4;
                 for (int y = Output.rc.y; y < Output.rc.y + Output.rc.cy; ++y)
                 {
-                    memcpy(pDst,
+                    MemCopy(
+                        pDst,
                         (BYTE*)MappedRes.pData + Output.rc.x * 4 + y * MappedRes.RowPitch,
                         Output.rc.cx * 4);
                     pDst = pDst + cbStride;

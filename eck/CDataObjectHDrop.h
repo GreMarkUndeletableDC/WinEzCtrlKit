@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "CUnknown.h"
+#include "MemoryUtility.h"
 
 ECK_NAMESPACE_BEGIN
 class CDataObjectHDrop : public CUnknown<CDataObjectHDrop, IDataObject>
@@ -39,7 +40,7 @@ public:
         }
         if (!cb)
             cb = std::min(GlobalSize(hGlobalSrc), GlobalSize(hGlobalDst));
-        memcpy(pDst, pSrc, cb);
+        MemCopy(pDst, pSrc, cb);
         GlobalUnlock(hGlobalSrc);
         GlobalUnlock(hGlobalDst);
         return S_OK;

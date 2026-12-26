@@ -15,14 +15,14 @@ void PazLegalize(_In_z_ TPointer pszPath,
 {
     if constexpr (std::is_same_v<CharFromPointer_T<TPointer>, char>)
     {
-        const auto IllegalChars{ bReplaceDot ? IllegalPathCharA : IllegalPathCharWithDotA };
+        const auto IllegalChars{ bReplaceDot ? IllegalPathCharWithDotA : IllegalPathCharA };
         auto p{ pszPath };
         while (p = TcsCharFirstOf(p, IllegalChars.data()))
             *p++ = chReplace;
     }
     else
     {
-        const auto IllegalChars{ bReplaceDot ? IllegalPathCharW : IllegalPathCharWithDotW };
+        const auto IllegalChars{ bReplaceDot ? IllegalPathCharWithDotW : IllegalPathCharW };
         auto p{ pszPath };
         while (p = TcsCharFirstOf(p, IllegalChars.data()))
             *p++ = chReplace;
@@ -34,7 +34,7 @@ void PazLegalizeLength(_In_reads_(cchPath) TPointer pszPath, int cchPath,
 {
     if constexpr (std::is_same_v<CharFromPointer_T<TPointer>, char>)
     {
-        const auto IllegalChars{ bReplaceDot ? IllegalPathCharA : IllegalPathCharWithDotA };
+        const auto IllegalChars{ bReplaceDot ? IllegalPathCharWithDotA : IllegalPathCharA };
         const auto pEnd = pszPath + cchPath;
         auto p{ pszPath };
         while (p = TcsCharFirstOf(p, pEnd - p, IllegalChars.data(), IllegalChars.size()))
@@ -42,7 +42,7 @@ void PazLegalizeLength(_In_reads_(cchPath) TPointer pszPath, int cchPath,
     }
     else
     {
-        const auto IllegalChars{ bReplaceDot ? IllegalPathCharW : IllegalPathCharWithDotW };
+        const auto IllegalChars{ bReplaceDot ? IllegalPathCharWithDotW : IllegalPathCharW };
         const auto pEnd = pszPath + cchPath;
         auto p{ pszPath };
         while (p = TcsCharFirstOf(p, pEnd - p, IllegalChars.data(), IllegalChars.size()))
@@ -144,7 +144,7 @@ HRESULT PazParseCommandLineAndCut(
     _Out_ int& cchParam) noexcept
 {
     EckAssert(&pszFile != &pszParam && &cchFile != &cchParam);
-    const auto hr = PazParseCommandLineAndCut(
+    const auto hr = PazParseCommandLine(
         pszCmdLine, cchCmdLine,
         pszFile, cchFile, pszParam, cchParam);
     if (SUCCEEDED(hr))
@@ -210,8 +210,12 @@ EckNfInlineNd int PazFindFileName(
     if (!pszPath || !cchPath)
         return -1;
     auto pEnd = pszPath + cchPath - 1;
-    if (*pEnd == '\\' || *pEnd == '/')
-        --pEnd;// 如果以反斜杠结尾，则跳过
+    if (*pEnd == '\\' || *pEnd == '/')// 如果以反斜杠结尾，则跳过
+    {
+        if (pEnd == pszPath)
+            return -1;
+        --pEnd;
+    }
     for (auto p = pEnd; p != pszPath; --p)
     {
         const auto ch = *p;
@@ -226,7 +230,7 @@ EckNfInlineNd int PazFindFileName(
 }
 
 EckNfInlineNd int PazFindExtension(
-    _In_reads_(cchPath) PCWSTR pszPath,
+    _In_NLS_string_(cchPath) CcpCharPointer auto pszPath,
     int cchPath) noexcept
 {
     if (cchPath < 0)

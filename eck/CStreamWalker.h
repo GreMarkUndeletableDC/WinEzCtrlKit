@@ -169,7 +169,7 @@ public:
         if (posDst == posSrc || cbSize == 0ull)
             return;
         EckAssert(posSrc < GetSize() && posSrc + cbSize <= GetSize());
-        // 若流实现IMem，则尝试memmove
+        // 若流实现IMem，则尝试MemMove
         ComPtr<IMemoryView> pMem;
         if (SUCCEEDED(m_pStream.As(pMem)))
         {
@@ -177,12 +177,12 @@ public:
             size_t cbData;
             if (SUCCEEDED(pMem->MemGetPointer(&pData, &cbData)))// 支持取指针
             {
-                memmove((BYTE*)pData + posDst, (PCBYTE)pData + posSrc, cbSize);
+                MemMove((BYTE*)pData + posDst, (PCBYTE)pData + posSrc, cbSize);
                 return;
             }
             else if (SUCCEEDED(pMem->MemLock(&pData, &cbData)))// 支持锁定
             {
-                memmove((BYTE*)pData + posDst, (PCBYTE)pData + posSrc, cbSize);
+                MemMove((BYTE*)pData + posDst, (PCBYTE)pData + posSrc, cbSize);
                 pMem->MemUnlock();
                 return;
             }

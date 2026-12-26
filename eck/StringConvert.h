@@ -8,17 +8,31 @@
 ECK_NAMESPACE_BEGIN
 namespace Detail
 {
-    constexpr inline BYTE CharToDigitTable[]
+    constexpr inline BYTE CharToDigitTable[256]
     {
-        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-        255, 255, 255,   0,   1,   2,   3,   4,   5,   6,   7,   8,   9, 255, 255,
-        255, 255, 255, 255, 255,  10,  11,  12,  13,  14,  15,  16,  17,  18,  19,
-         20,  21,  22,  23,  24,  25,  26,  27,  28,  29,  30,  31,  32,  33,  34,
-         35, 255, 255, 255, 255, 255, 255,  10,  11,  12,  13,  14,  15,  16,  17,
-         18,  19,  20,  21,  22,  23,  24,  25,  26,  27,  28,  29,  30,  31,  32,
-         33,  34,  35
+        // 0x00 - 0x2F
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        // 0x30 - 0x3F  '0'-'9'
+          0,   1,   2,   3,   4,   5,   6,   7,   8,   9, 255, 255, 255, 255, 255, 255,
+        // 0x40 - 0x4F  'A'-'O'
+        255,  10,  11,  12,  13,  14,  15,  16,  17,  18,  19,  20,  21,  22,  23,  24,
+        // 0x50 - 0x5F  'P'-'Z'
+         25,  26,  27,  28,  29,  30,  31,  32,  33,  34,  35, 255, 255, 255, 255, 255,
+        // 0x60 - 0x6F  'a'-'o'
+        255,  10,  11,  12,  13,  14,  15,  16,  17,  18,  19,  20,  21,  22,  23,  24,
+        // 0x70 - 0x7F  'p'-'z'
+         25,  26,  27,  28,  29,  30,  31,  32,  33,  34,  35, 255, 255, 255, 255, 255,
+        // 0x80 - 0xFF
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255
     };
 
     constexpr inline BYTE TableI32StringSize[]
@@ -58,10 +72,11 @@ struct TcvReturn
 template<std::integral TInt>
 EckInlineNdCe size_t TcvIntBufferSize(int iRadix = 10, int cchFillTo = 0) noexcept
 {
+    const auto cch = (size_t)std::max(cchFillTo, 0);
     if constexpr (sizeof(TInt) == 8)
-        return std::max((size_t)Detail::TableI64StringSize[iRadix], (size_t)cchFillTo) + 2;
+        return std::max((size_t)Detail::TableI64StringSize[iRadix], cch) + 2;
     else
-        return std::max((size_t)Detail::TableI32StringSize[iRadix], (size_t)cchFillTo) + 2;
+        return std::max((size_t)Detail::TableI32StringSize[iRadix], cch) + 2;
 }
 
 /// <summary>
@@ -78,6 +93,7 @@ inline TcvReturn<TPointer> TcvToInt(
     _Out_ TInt& i,
     int iRadix = 0) noexcept
 {
+    EckAssert(iRadix == 0 || (iRadix >= 2 && iRadix <= 36));
     i = 0;
     if (!cch)
         return { TcvResult::Nothing, p };
@@ -110,6 +126,7 @@ inline TcvReturn<TPointer> TcvToInt(
         return { TcvResult::OnlyRadixPrefix, p };
 
     using TUnsigned = std::make_unsigned_t<TInt>;
+    using TUnsignedChar = std::make_unsigned_t<CharFromPointer_T<TPointer>>;
     TUnsigned Max;
     if constexpr (std::is_signed_v<TInt>)
         if (bNeg)
@@ -118,16 +135,18 @@ inline TcvReturn<TPointer> TcvToInt(
             Max = TUnsigned(std::numeric_limits<TInt>::max());
     else
         Max = TUnsigned(std::numeric_limits<TInt>::max());
+    const TUnsigned MaxDiv = Max / (TUnsigned)iRadix;
+    const TUnsigned MaxMod = Max % (TUnsigned)iRadix;
     TUnsigned Result{};
     for (; p < pEnd; ++p)
     {
-        const auto ch = *p;
+        const auto ch = (UINT)(TUnsignedChar)*p;
         if (ch >= ARRAYSIZE(Detail::CharToDigitTable))
             break;
         const int Digit = Detail::CharToDigitTable[ch];
         if (Digit >= iRadix)
             break;
-        if (Result > (Max - Digit) / iRadix)
+        if (Result > MaxDiv || (Result == MaxDiv && (TUnsigned)Digit > MaxMod))
         {
             if constexpr (std::is_signed_v<TInt>)
                 if (bNeg)
@@ -139,12 +158,12 @@ inline TcvReturn<TPointer> TcvToInt(
             return { TcvResult::Overflow, p };
         }
         else
-            Result = TUnsigned(Result * iRadix + Digit);
+            Result = TUnsigned(Result * (TUnsigned)iRadix + (TUnsigned)Digit);
     }
     if constexpr (std::is_signed_v<TInt>)
         if (bNeg)
             Result = TUnsigned(TUnsigned{} - Result);
-    i = TInt(Result);
+    i = (TInt)Result;
     return { TcvResult::Ok, p };
 }
 
@@ -195,11 +214,34 @@ inline TcvReturn<TPointer> TcvFromInt(
     const auto DigTable = (bUpperCase ? DigU : DigL);
 
     auto pWrite = pEnd;
-    do
+    if (iRadix == 10)
     {
-        *--pWrite = DigTable[Val % iRadix];
-        Val /= iRadix;
-    } while (Val);
+        do
+        {
+            *--pWrite = TChar('0' + Val % 10);
+            Val /= 10;
+        } while (Val);
+    }
+    else if ((iRadix & (iRadix - 1)) == 0)
+    {
+        unsigned uShift = 0;
+        for (int r = iRadix; r > 1; r >>= 1)
+            ++uShift;
+        const TUnsigned uMask = (TUnsigned)iRadix - 1;
+        do
+        {
+            *--pWrite = DigTable[Val & uMask];
+            Val >>= uShift;
+        } while (Val);
+    }
+    else
+    {
+        do
+        {
+            *--pWrite = DigTable[Val % iRadix];
+            Val /= iRadix;
+        } while (Val);
+    }
     const auto cchNum = pEnd - pWrite;
     const auto cchExtraFill = (cchFillTo > cchNum) ? (cchFillTo - cchNum) : 0;
     if (bNeg)
@@ -211,10 +253,7 @@ inline TcvReturn<TPointer> TcvFromInt(
     for (; p < pFillEnd; ++p)
         *p = chFill;
     if (p != pWrite)
-        if constexpr (sizeof(TChar) == 1)
-            memmove(p, pWrite, cchNum);
-        else
-            wmemmove(p, pWrite, cchNum);
+        memmove(p, pWrite, cchNum * sizeof(TChar));
     p += cchNum;
     if (p < pEnd)
         *p = 0;
@@ -238,7 +277,7 @@ namespace Detail
             return TcvResult::Ok;
         switch (ec)
         {
-        case std::errc::result_out_of_range:
+        case std::errc::result_out_of_range: return TcvResult::Overflow;
         case std::errc::value_too_large:     return TcvResult::BufferTooSmall;
         case std::errc::invalid_argument:    return TcvResult::ErrorFormat;
         default:                             return TcvResult::Unknown;

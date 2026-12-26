@@ -409,7 +409,7 @@ public:
             Flags = AppwizFlags::None;
             MajorVersion = 0;
             MinorVersion = 0;
-            ZeroMemory(Str, sizeof(Str));
+            MemZero(Str, sizeof(Str));
         }
 
         void AcquireAllInformation() noexcept

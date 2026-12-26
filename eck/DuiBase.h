@@ -850,7 +850,9 @@ private:
         }
         break;
 #endif // ECK_OPT_DCOMP_WIN10
-        default: break;
+        // suppress warning C4065: switch statement contains 'default' but no 'case' labels
+        case PresentMode::BitBlitSwapChain:
+            break;
         }
     }
 

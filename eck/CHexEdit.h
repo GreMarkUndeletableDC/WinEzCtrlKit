@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "CWindow.h"
 #include "CMemoryDC.h"
+#include "MemoryUtility.h"
 
 ECK_NAMESPACE_BEGIN
 struct CTRLDATA_HEXEDIT
@@ -739,7 +740,7 @@ public:
         {
             auto& e = *m_vCharCol.emplace(m_vCharCol.begin() + idx,
                 uCodePage, CLR_DEFAULT, cpi.MaxCharSize, 0, cpi.CodePageName);
-            memcpy(e.LeadByteRange, cpi.LeadByte, sizeof(cpi.LeadByte));
+            MemCopy(e.LeadByteRange, cpi.LeadByte, sizeof(cpi.LeadByte));
         }
         return idx;
     }

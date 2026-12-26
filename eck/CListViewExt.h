@@ -1394,8 +1394,7 @@ public:
                     else
                     {
                         const int cchMax = std::min(p->item.cchTextMax - 1, ie.cchText);
-                        wmemcpy(p->item.pszText, ie.pszText, cchMax);
-                        p->item.pszText[cchMax] = L'\0';
+                        TcsCopyLengthEnd(p->item.pszText, ie.pszText, cchMax);
                     }
                 }
                 p->item.iImage = ie.idxImage;

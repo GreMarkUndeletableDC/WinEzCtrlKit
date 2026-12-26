@@ -817,7 +817,7 @@ public:
         if (!rb.IsEmpty())
         {
             m_rsLyric.ReSize(int(rb.Size() / sizeof(WCHAR)));
-            memcpy(m_rsLyric.Data(), rb.Data(), rb.Size());
+            MemCopy(m_rsLyric.Data(), rb.Data(), rb.Size());
         }
         return nts;
     }
