@@ -18,11 +18,13 @@ private:
         IndexHelp,
 
         ButtonCount,
-        IndexInvalid = ButtonCount,
+        IndexInvalid,
+        IndexSpace,// 仅用于命中测试
     };
 
     RefPtr<CUxDwmWindowTheme> m_pUdwTheme{};
     ComPtr<ID2D1Bitmap1> m_pAtlas{};
+    CWindow::HSlot m_hSlot{};
 
     float m_cxButton[ButtonCount]{};
     float m_cyButton{};
@@ -61,6 +63,7 @@ private:
         case IndexMaximize: return bMax ? UdwPart::Maximize : UdwPart::Restore;
         case IndexMinimize: return UdwPart::Minimize;
         case IndexHelp:     return UdwPart::Help;
+        case IndexSpace:    return UdwPart::Space;
         }
         return UdwPart::Invalid;
     }
@@ -121,8 +124,6 @@ private:
 
         rc.left = 0;
         rc.right = x;
-        rc.top = 0;
-        rc.bottom = m_cyButtonTop + m_cyButton;
     }
 
     BYTE BuHitTest(Kw::Vector2 pt) const noexcept
@@ -143,7 +144,9 @@ private:
                 x -= m_cxButton[i];
             }
         }
-        return IndexInvalid;
+        rc.left = 0;
+        rc.right = x;
+        return PointInRect(rc, pt) ? IndexSpace : IndexInvalid;
     }
 
     UdwState BuGetState(BYTE idx) const noexcept
@@ -159,7 +162,7 @@ private:
         return UdwState::Normal;
     }
 
-    void BuInvalidate(BYTE idx) noexcept
+    void BuInvalidate(BYTE idx, bool bUpdateNow = true) noexcept
     {
         D2D1_RECT_F rc;
         if (!BuIsValidIndex(idx))
@@ -172,11 +175,11 @@ private:
                 if (BuGetVisible(i))
                     rc.left -= m_cxButton[i];
             }
-            Invalidate(rc);
+            Invalidate(rc, bUpdateNow);
             return;
         }
         BuGetRect(idx, rc);
-        Invalidate(rc);
+        Invalidate(rc, bUpdateNow);
     }
 
     void UpdateMetricsAndRedraw() noexcept
@@ -198,7 +201,7 @@ private:
             if (m_bMaximized != bMax)
             {
                 m_bMaximized = bMax;
-                UpdateMetricsAndRedraw();
+                UpdateMetrics();
             }
         }
         break;
@@ -249,7 +252,7 @@ private:
         return !(u & (MF_GRAYED | MF_DISABLED));
     }
 
-    bool PaintButton(BYTE idx, const D2D1_RECT_F& rcClip) noexcept
+    bool BuPaint(BYTE idx, const D2D1_RECT_F& rcClip) noexcept
     {
         D2D1_RECT_F rcDst;
         BuGetRect(idx, rcDst);
@@ -300,8 +303,12 @@ private:
             rcIcon.top = FloorF<int>(rcIcon.top + 0.5f);
             rcIcon.bottom = FloorF<int>(rcIcon.bottom + 0.5f);
 
-            GetDC()->DrawBitmap(m_pAtlas.Get(), rcIcon, 1.f,
-                GetIconInterpolationMode(), MakeD2DRectF(rc));
+            GetDC()->DrawBitmap(
+                m_pAtlas.Get(),
+                rcIcon,
+                (m_bActive || eState != UdwState::Normal) ? 1.f : 0.4f,
+                GetIconInterpolationMode(),
+                MakeD2DRectF(rc));
             return true;
         }
         return false;
@@ -343,7 +350,7 @@ public:
                 EckCounter(ButtonCount, i)
                 {
                     if (BuGetVisible(i))
-                        PaintButton(i, ps.rcClip);
+                        BuPaint(i, ps.rcClip);
                 }
                 GetDC()->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
 
@@ -367,10 +374,8 @@ public:
             case IndexMaximize: return HTMAXBUTTON;
             case IndexMinimize: return HTMINBUTTON;
             case IndexHelp:     return HTHELP;
-            case IndexInvalid:
+            case IndexSpace:
             {
-                if (pt.y < m_cyButtonTop || pt.y>m_cyButtonTop + m_cyButton)
-                    break;
                 const auto y = DpiScale(
                     pt.y,
                     GetWindow().GetUserDpi(),
@@ -498,11 +503,9 @@ public:
 
         case WM_CREATE:
         {
-            GetWindow().GetEventChain().Connect(this, &CTitleBar::OnWindowMessage, MHI_DUI_TITLEBAR);
+            m_hSlot = GetWindow().GetEventChain().Connect(
+                this, &CTitleBar::OnWindowMessage, MHI_DUI_TITLEBAR);
             m_bMaximized = IsZoomed(GetWindow().Handle);
-            m_bActive = (
-                GetForegroundWindow() == GetWindow().Handle ||
-                GetActiveWindow() == GetWindow().Handle);
             SynchronizeToStyle();
             SynchronizeToSystemMenu();
             UpdateMetrics();
@@ -510,8 +513,10 @@ public:
         break;
 
         case WM_DESTROY:
-            GetWindow().GetEventChain().Disconnect(MHI_DUI_TITLEBAR);
+            GetWindow().GetEventChain().Disconnect(m_hSlot);
             m_pAtlas.Clear();
+            m_Button = 0;
+            m_bActive = false;
             break;
         }
         return __super::OnEvent(uMsg, wParam, lParam);
@@ -598,24 +603,22 @@ public:
     }
 
     // 函数永不返回UdwPart::Restore，使用UdwPart::Maximize代替
+    // 命中空白区时返回UdwPart::Space
     UdwPart HitTest(Kw::Vector2 ptInEle) const noexcept
     {
-        if (ptInEle.x < 0 || ptInEle.x > BuRightEdge() ||
-            ptInEle.y < 0 || ptInEle.y > std::min(GetHeight(), m_cyButtonTop + m_cyButton))
-            return UdwPart::Invalid;
         return ButtonIndexToPart(BuHitTest(ptInEle));
     }
 
+    // 传入非按钮部件则返回空白区矩形
     void GetPartRect(UdwPart ePart, _Out_ Kw::Rect& rc) const noexcept
     {
-        const auto idx = PartToButtonIndex(ePart);
-        BuGetRect(idx, *(D2D1_RECT_F*)&rc);
+        BuGetRect(PartToButtonIndex(ePart), *(D2D1_RECT_F*)&rc);
     }
 
+    // 传入非按钮部件则更新所有按钮
     void InvalidatePart(UdwPart ePart, bool bUpdateNow = true) noexcept
     {
-        const auto idx = PartToButtonIndex(ePart);
-        BuInvalidate(idx);
+        BuInvalidate(PartToButtonIndex(ePart), bUpdateNow);
     }
 
     void SynchronizeToSystemMenu() noexcept
@@ -674,6 +677,7 @@ public:
         if (idx == IndexInvalid)
             return;
         BuSetVisible(idx, b);
+        UpdateMetrics();
     }
 
     EckInlineNdCe bool ButtonGetEnable(UdwPart ePart) const noexcept
@@ -689,6 +693,7 @@ public:
         if (idx == IndexInvalid)
             return;
         BuSetEnable(idx, b);
+        UpdateMetrics();
     }
 };
 

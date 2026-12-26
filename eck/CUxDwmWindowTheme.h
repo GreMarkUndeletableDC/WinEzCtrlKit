@@ -95,6 +95,7 @@ struct UDW_EXTRA
     int idxBack;
 };
 
+// 不能更改常量值
 enum class UdwPart : BYTE
 {
     Close,
@@ -104,9 +105,10 @@ enum class UdwPart : BYTE
     Restore,
 
     Invalid,// 用于命中测试
-    Extra   // 用于命中测试
+    Space   // 用于命中测试
 };
 
+// 不能更改常量值
 enum class UdwState : BYTE
 {
     Normal,
@@ -137,9 +139,10 @@ private:
     {
         const auto& e = m_vItem[idxPart];
 
+        const int cSub = std::max(1, e.cSubImage);
         const int cyStrip = e.rcInAtlas.bottom - e.rcInAtlas.top;
-        const int y = e.rcInAtlas.top + cyStrip * (int)eState / e.cSubImage;
-        const int cy = e.rcInAtlas.top + cyStrip * ((int)eState + 1) / e.cSubImage - y;
+        const int y = e.rcInAtlas.top + cyStrip * (int)eState / cSub;
+        const int cy = e.rcInAtlas.top + cyStrip * ((int)eState + 1) / cSub - y;
 
         rc.left = e.rcInAtlas.left + 1;
         rc.right = e.rcInAtlas.right - 1;
@@ -163,6 +166,7 @@ public:
             FreeLibrary(m_hInstStyle);
             m_hInstStyle = nullptr;
         }
+        ZeroMemory(m_vItem, sizeof(m_vItem));
     }
 
     bool LoadDefaultTheme() noexcept
