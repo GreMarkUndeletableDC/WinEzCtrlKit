@@ -81,20 +81,18 @@ enum DWMWINDOWPART
 #pragma endregion 暗色
 };
 
+// TMT_CONTENTMARGINS
 struct UDW_PART
 {
-    RECT rcInAtlas;     // 在图集中的位置
-    MARGINS mgSizing;   // 九宫信息
-    MARGINS mgContent;  // 内容边距
-    int cSubImage;      // 子图个数
+    RECT rcInAtlas;
+    MARGINS mgContent;
+    int cSubImage;
 };
 
 struct UDW_EXTRA
 {
     int idxGlyph;
-    int idxBkg;
-    const UDW_PART* pGlyph;
-    const UDW_PART* pBkg;
+    int idxBack;
 };
 
 enum class UdwPart : BYTE
@@ -120,23 +118,38 @@ enum class UdwState : BYTE
 class CUxDwmWindowTheme
 {
 public:
-    constexpr static int PartCount = 91;
+    constexpr static size_t PartCount = 92;
 private:
     UDW_PART m_vItem[PartCount]{};
     HTHEME m_hTheme{};
     HINSTANCE m_hInstStyle{};
 
-    void QueryAtlasInformation(int iPart, _Out_ UDW_PART& Info) noexcept
+    void QueryAtlasInformation(size_t idxPart, _Out_ UDW_PART& Info) noexcept
     {
-        GetThemeRect(m_hTheme, iPart, 0, TMT_ATLASRECT, &Info.rcInAtlas);
-        GetThemeMargins(m_hTheme, nullptr, iPart, 0, TMT_CONTENTMARGINS, nullptr, &Info.mgContent);
-        GetThemeMargins(m_hTheme, nullptr, iPart, 0, TMT_SIZINGMARGINS, nullptr, &Info.mgSizing);
-        GetThemeInt(m_hTheme, iPart, 0, TMT_IMAGECOUNT, &Info.cSubImage);
+        const auto i = (int)idxPart;
+        GetThemeRect(m_hTheme, i, 0, TMT_ATLASRECT, &Info.rcInAtlas);
+        GetThemeMargins(m_hTheme, nullptr, i, 0,
+            TMT_CONTENTMARGINS, nullptr, &Info.mgContent);
+        GetThemeInt(m_hTheme, i, 0, TMT_IMAGECOUNT, &Info.cSubImage);
+    }
+
+    void ClipPartRect(size_t idxPart, UdwState eState, _Out_ RECT& rc) const noexcept
+    {
+        const auto& e = m_vItem[idxPart];
+
+        const int cyStrip = e.rcInAtlas.bottom - e.rcInAtlas.top;
+        const int y = e.rcInAtlas.top + cyStrip * (int)eState / e.cSubImage;
+        const int cy = e.rcInAtlas.top + cyStrip * ((int)eState + 1) / e.cSubImage - y;
+
+        rc.left = e.rcInAtlas.left + 1;
+        rc.right = e.rcInAtlas.right - 1;
+        rc.top = y + 1;
+        rc.bottom = y + cy - 1;
     }
 public:
     ECK_DISABLE_COPY_MOVE_DEF_CONS(CUxDwmWindowTheme);
 
-    ~CUxDwmWindowTheme() { Clear(); }
+    ~CUxDwmWindowTheme() noexcept { Clear(); }
 
     void Clear() noexcept
     {
@@ -176,7 +189,7 @@ public:
             return false;
         }
 
-        for (int i = 0; i < PartCount; ++i)
+        EckCounter(PartCount, i)
             QueryAtlasInformation(i, m_vItem[i]);
         return true;
     }
@@ -197,21 +210,23 @@ public:
     /// 取部件矩形
     /// </summary>
     /// <param name="rc">结果矩形</param>
-    /// <param name="rcBkg">结果背景矩形</param>
+    /// <param name="rcBack">结果背景矩形</param>
     /// <param name="ePart">部件类别</param>
     /// <param name="eState">部件状态</param>
     /// <param name="bDark">是否暗色</param>
     /// <param name="bActive">标题栏是否激活</param>
+    /// <param name="bCloseAlone">应显示的控制按钮组中仅有关闭按钮</param>
     /// <param name="iDpi">DPI，将向上舍入到最近的DPI</param>
-    /// <param name="pExtra">返回额外信息，可选</param>
+    /// <param name="pExtra">可选返回部件索引</param>
     /// <returns>成功返回TRUE，失败返回FALSE</returns>
     bool GetPartRect(
         _Out_ RECT& rc,
-        _Out_ RECT& rcBkg,
+        _Out_ RECT& rcBack,
         UdwPart ePart,
         UdwState eState,
         bool bDark,
         bool bActive,
+        bool bCloseAlone,
         int iDpi,
         _Out_opt_ UDW_EXTRA* pExtra = nullptr) const noexcept
     {
@@ -221,15 +236,11 @@ public:
             (g_NtVersion.uMajor < 6) ||
             (g_NtVersion.uMajor == 6 && g_NtVersion.uMinor < 2))
         {
-            rc = {};
-            rcBkg = {};
-            if (pExtra)
-                *pExtra = {};
+            rc = rcBack = {};
+            if (pExtra) *pExtra = {};
             return false;
         }
-        //
-        // 图标
-        //
+
         int idxDpiVer;
         if (iDpi > 144)
             idxDpiVer = 3;
@@ -240,49 +251,44 @@ public:
         else
             idxDpiVer = 0;
 
+        const auto bNt6_23 = (g_NtVersion.uMajor == 6 &&
+            (g_NtVersion.uMinor == 2 || g_NtVersion.uMinor == 3));
+
         const int idxGlyph =
             (bDark ? DWMWB_DARKBEGIN : DWMWB_LIGHTBEGIN) +
             (int)ePart * 4 +
             idxDpiVer +
-            (g_NtVersion.uMajor == 6 && (g_NtVersion.uMinor == 2 || g_NtVersion.uMinor == 3) ? 1 : 0);
-        const auto& Glyph = m_vItem[idxGlyph];
-        // 图标都没有Margin，无需处理
-        const int cy = Glyph.rcInAtlas.bottom - Glyph.rcInAtlas.top;
-        rc.left = Glyph.rcInAtlas.left;
-        rc.right = Glyph.rcInAtlas.right;
-        rc.top = Glyph.rcInAtlas.top + cy * (int)eState / Glyph.cSubImage;
-        rc.bottom = rc.top + cy / Glyph.cSubImage;
-        //
-        // 背景
-        //
-        int idxBkg;
+            (bNt6_23 ? 1 : 0);
+        ClipPartRect(idxGlyph, eState, rc);
+
+        int idxBack;
         if (ePart == UdwPart::Close)
-            if (bActive)
-                idxBkg = BUTTONACTIVECLOSE;
+        {
+            if (bCloseAlone)
+                idxBack = bActive ? BUTTONACTIVECLOSEALONE : BUTTONINACTIVECLOSEALONE;
             else
-                idxBkg = BUTTONINACTIVECLOSE;
+                idxBack = bActive ? BUTTONACTIVECLOSE : BUTTONINACTIVECLOSE;
+        }
+        else if (ePart == UdwPart::Minimize)
+        {
+            if (bDark)
+                idxBack = bActive ? BUTTONACTIVECAPTIONENDDARK : BUTTONINACTIVECAPTIONENDDARK;
+            else
+                idxBack = bActive ? BUTTONACTIVECAPTIONEND : BUTTONINACTIVECAPTIONEND;
+        }
         else
-            if (bActive)
-                idxBkg = (bDark ? BUTTONACTIVECAPTIONDARK : BUTTONACTIVECAPTION);
+        {
+            if (bDark)
+                idxBack = bActive ? BUTTONACTIVECAPTIONDARK : BUTTONINACTIVECAPTIONDARK;
             else
-                idxBkg = (bDark ? BUTTONINACTIVECAPTIONDARK : BUTTONINACTIVECAPTION);
-        const auto& Bkg = m_vItem[idxBkg];
-        RECT rcReal{ Bkg.rcInAtlas };
-        rcReal.left += Bkg.mgContent.cxLeftWidth;
-        rcReal.right -= Bkg.mgContent.cxRightWidth;
-        rcReal.top += Bkg.mgContent.cyTopHeight;
-        rcReal.bottom -= Bkg.mgContent.cyBottomHeight;
-        const int cy2 = rcReal.bottom - rcReal.top;
-        rcBkg.left = rcReal.left;
-        rcBkg.right = rcReal.right;
-        rcBkg.top = rcReal.top + cy2 * (int)eState / Bkg.cSubImage;
-        rcBkg.bottom = rcBkg.top + cy2 / Bkg.cSubImage;
+                idxBack = bActive ? BUTTONACTIVECAPTION : BUTTONINACTIVECAPTION;
+        }
+        ClipPartRect(idxBack, eState, rcBack);
+
         if (pExtra)
         {
             pExtra->idxGlyph = idxGlyph;
-            pExtra->idxBkg = idxBkg;
-            pExtra->pGlyph = &Glyph;
-            pExtra->pBkg = &Bkg;
+            pExtra->idxBack = idxBack;
         }
         return true;
     }
