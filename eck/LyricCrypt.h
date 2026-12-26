@@ -244,7 +244,7 @@ inline bool KrcDecrypt(_Inout_bytecount_(cb) void* p, size_t cb, CByteBuffer& rb
 {
     if (!p || cb <= 4)
         return false;
-    if (memcmp(p, "krc1", 4) != 0)
+    if (!MemEqual(p, "krc1", 4))
         return false;
     p = (BYTE*)p + 4;
     cb -= 4;
@@ -269,7 +269,7 @@ inline bool QrcDecrypt(_Inout_bytecount_(cb) void* p, size_t cb, CByteBuffer& rb
     for (auto q = (BYTE*)p; q < (BYTE*)p + cb; q += 8)
     {
         Detail::Qrc3DesCrypt(q, Out, Sch);
-        memcpy(q, Out, sizeof(Out));
+        MemCopy(q, Out, sizeof(Out));
     }
     return ZLibSuccess(ZLibDecompress(p, cb, rbResult));
 }

@@ -442,7 +442,7 @@ public:
             {
                 wt.ReadReversed(cbChunkData) >> chChunkId;
                 const auto cbOriginalData = cbChunkData;
-                if (memcmp(chChunkId, IdIHDR, 4) == 0)
+                if (MemEqual(chChunkId, IdIHDR, 4))
                 {
                     if (bFirstFrame)// 复制第一帧IHDR到流首部
                     {
@@ -453,7 +453,7 @@ public:
                     }
                     wt += (cbOriginalData + 4);// 跳过数据和CRC
                 }
-                else if (memcmp(chChunkId, IdIDAT, 4) == 0)
+                else if (MemEqual(chChunkId, IdIDAT, 4))
                 {
                     if (bFirstFrame)
                     {
@@ -465,9 +465,9 @@ public:
                     else
                     {
                         pChunkIdBegin = wt.Data() - 8;
-                        memcpy(pChunkIdBegin, IdfdAT, 4);
+                        MemCopy(pChunkIdBegin, IdfdAT, 4);
                         const auto u = ReverseInteger(uSerialNum);
-                        memcpy(pChunkIdBegin + 4, &u, 4);
+                        MemCopy(pChunkIdBegin + 4, &u, 4);
                         ++uSerialNum;
 
                         cbChunkData += 4;
@@ -477,7 +477,7 @@ public:
                     }
                     wt += (cbOriginalData + 4);// 跳过当前的IDAT数据及CRC
                 }
-                else if (memcmp(chChunkId, IdIEND, 4) == 0)
+                else if (MemEqual(chChunkId, IdIEND, 4))
                     break;
                 else
                     wt += (cbOriginalData + 4);// 跳过数据和CRC

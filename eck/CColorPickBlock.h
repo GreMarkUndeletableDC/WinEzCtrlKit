@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "CStatic.h"
+#include "MemoryUtility.h"
 
 ECK_NAMESPACE_BEGIN
 class CColorPickBlock : public CStatic
@@ -13,7 +14,7 @@ private:
 
     void InternalDetachNew() noexcept
     {
-        ZeroMemory(m_crCust, sizeof(m_crCust));
+        MemZero(m_crCust, sizeof(m_crCust));
         m_cr = CLR_INVALID;
         m_uCcFlags = CC_FULLOPEN;
     }

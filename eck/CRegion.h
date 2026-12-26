@@ -2,6 +2,7 @@
 #include "Utility.h"
 #include "AutoPointer.h"
 #include "Check.h"
+#include "MemoryUtility.h"
 
 ECK_NAMESPACE_BEGIN
 class CRegion
@@ -45,7 +46,7 @@ private:
             {
                 auto& e = m_vYCategory.back();
                 if (e.cXPair == cXPair && yMin <= e.yMax &&
-                    memcmp(m_vXPair.data() + e.idxXPairBegin, pXPair, cXPair * sizeof(XPair)) == 0)
+                    MemEqual(m_vXPair.data() + e.idxXPairBegin, pXPair, cXPair * sizeof(XPair)))
                 {
                     e.yMin = std::min(e.yMin, yMin);
                     e.yMax = std::max(e.yMax, yMax);
@@ -458,8 +459,8 @@ public:
                 const XPair* pRight = pLeft + m_pCurrYCat->cXPair - 1;
                 auto& Prev = vYCat[vYCat.size() - 2];
                 if (m_pCurrYCat->cXPair == Prev.cXPair && m_pCurrYCat->yMin <= Prev.yMax &&
-                    memcmp(pLeft, m_pComplex->m_vXPair.data() + Prev.idxXPairBegin,
-                        m_pCurrYCat->cXPair * sizeof(XPair)) == 0)// 此分类与上一个相邻分类相同，合并
+                    MemEqual(pLeft, m_pComplex->m_vXPair.data() + Prev.idxXPairBegin,
+                        m_pCurrYCat->cXPair * sizeof(XPair)))// 此分类与上一个相邻分类相同，合并
                 {
                     Prev.yMax = m_pCurrYCat->yMax;
                     const auto itBegin = m_pComplex->m_vXPair.begin() + m_pCurrYCat->idxXPairBegin;

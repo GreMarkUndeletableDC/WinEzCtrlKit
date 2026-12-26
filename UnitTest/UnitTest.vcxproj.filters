@@ -27,6 +27,9 @@
     <ClCompile Include="TsCBitSet.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
+    <ClCompile Include="TsCByteBuffer.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
     <ClCompile Include="TsRandom.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
@@ -91,6 +94,9 @@
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="TsMemoryWalker.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="TsMemoryUtility.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="TsStringUtility.cpp">

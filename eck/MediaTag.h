@@ -506,8 +506,8 @@ EckNfInlineNdCe bool TagCheckId3v2Header(const ID3v2_HEADER& Hdr,
     bool bHeaderOrFooter = true) noexcept
 {
     return (bHeaderOrFooter ?
-        memcmp(Hdr.Header, "ID3", 3) == 0 :
-        memcmp(Hdr.Header, "3DI", 3) == 0) &&
+        MemEqual(Hdr.Header, "ID3", 3) :
+        MemEqual(Hdr.Header, "3DI", 3)) &&
         Hdr.Ver < 0xFF && Hdr.Revision < 0xFF &&
         (Hdr.Flags & 0b1111) == 0 &&
         Hdr.Size[0] < 0x80 && Hdr.Size[1] < 0x80 &&
@@ -544,7 +544,7 @@ enum : UINT
 
 EckNfInlineNd bool TagCheckApeHeader(const APE_HEADER& Hdr) noexcept
 {
-    return memcmp(Hdr.byPreamble, "APETAGEX", 8) == 0 &&
+    return MemEqual(Hdr.byPreamble, "APETAGEX", 8) &&
         (Hdr.dwVer == 1000u || Hdr.dwVer == 2000u) &&
         (Hdr.dwFlags & 0b0001'1111'1111'1111'1111'1111'1111'1000u) == 0 &&
         Hdr.cItems <= 65536 &&
@@ -683,7 +683,7 @@ private:
         {
             w.Seek(-128, STREAM_SEEK_END);
             w.Read(by, 3);
-            if (memcmp(by, "TAG", 3) == 0)
+            if (MemEqual(by, "TAG", 3))
             {
                 m_Loc.posV1 = w.GetPosition() - 3u;
                 m_uTagType |= TAG_ID3V1;
@@ -692,7 +692,7 @@ private:
             {
                 w.Seek(-(128 + 227), STREAM_SEEK_END);
                 w.Read(by, 4);
-                if (memcmp(by, "TAG+", 4) == 0)
+                if (MemEqual(by, "TAG+", 4))
                 {
                     m_Loc.posV1Ext = w.GetPosition() - 4u;
                     m_uTagType |= TAG_ID3V1EXT;
@@ -839,7 +839,7 @@ private:
         BYTE by[4];
         w >> by;
         // XXX: 若失配则向后查找
-        if (memcmp(by, "fLaC", 4) == 0)
+        if (MemEqual(by, "fLaC", 4))
         {
             m_Loc.posFlac = w.GetPosition() - 4u;
             m_uTagType |= TAG_FLAC;

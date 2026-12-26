@@ -629,7 +629,7 @@ public:
             const auto cxDirty = prcDirty->right - prcDirty->left;
             const auto ocbLeft = prcDirty->left * 4;
             for (int y = prcDirty->top; y < prcDirty->bottom; ++y)
-                memcpy(
+                MemCopy(
                     (BYTE*)m_pGdiBufferPixel + y * cx * 4 + ocbLeft,
                     (BYTE*)Mapped.pData + Mapped.RowPitch * y + ocbLeft,
                     cxDirty * 4);
@@ -637,7 +637,7 @@ public:
         else
         {
             for (int y = 0; y < m_cyGdiBuffer; ++y)
-                memcpy(
+                MemCopy(
                     (BYTE*)m_pGdiBufferPixel + y * m_cxGdiBuffer * 4,
                     (BYTE*)Mapped.pData + Mapped.RowPitch * y,
                     m_cxGdiBuffer * 4);

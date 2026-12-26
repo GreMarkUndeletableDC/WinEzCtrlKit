@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "ECK.h"
+#include "MemoryUtility.h"
 
 ECK_NAMESPACE_BEGIN
 template<size_t N>
@@ -36,9 +37,10 @@ public:
 
     CBitSet(_In_reads_bytes_(cb) PCVOID pBin, size_t cb) noexcept
     {
-        if (cb > N)
-            cb = N;
-        memcpy(m_Bits, pBin, cb);
+        EckAssert(pBin || !cb);
+        if (cb > sizeof(m_Bits))
+            cb = sizeof(m_Bits);
+        MemCopy(m_Bits, pBin, cb);
     }
 
     /// <summary>
@@ -291,7 +293,7 @@ public:
         {
             CBitSet t{};
             CopyBits(t.Data(), NPosition, NBits);
-            memcpy(x.Data(), t.Data(), sizeof(CBitSet<NBits>::m_Bits));
+            MemCopy(x.Data(), t.Data(), sizeof(CBitSet<NBits>::m_Bits));
         }
         else
             CopyBits((TWord*)x.Data(), NPosition, NBits);
@@ -322,7 +324,7 @@ public:
     {
         if (cb > sizeof(m_Bits))
             cb = sizeof(m_Bits);
-        memcpy(m_Bits, pBin, cb);
+        MemCopy(m_Bits, pBin, cb);
         const auto pEnd = (BYTE*)m_Bits + sizeof(m_Bits);
         for (BYTE* p = (BYTE*)m_Bits + cb; p < pEnd; ++p)
             *p = 0;

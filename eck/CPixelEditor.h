@@ -889,7 +889,7 @@ public:
             if (&Dst == this)
                 return;
             for (UINT y = 0; y < cy; ++y)
-                memcpy(
+                MemCopy(
                     (BYTE*)Dst.m_Adapter.Bits + y * Dst.m_Adapter.Stride,
                     (BYTE*)m_Adapter.Bits + y * m_Adapter.Stride,
                     cx * sizeof(TPixel));
@@ -922,20 +922,20 @@ public:
             {
                 if (yDst < ySrc)
                     for (UINT y = 0; y < cCopyY; ++y)
-                        memmove(
+                        MemMove(
                             (BYTE*)Dst.m_Adapter.Bits + (yDst + y) * Dst.m_Adapter.Stride + xDst * sizeof(TPixel),
                             (BYTE*)m_Adapter.Bits + (ySrc + y) * m_Adapter.Stride + xSrc * sizeof(TPixel),
                             cCopyX * sizeof(TPixel));
                 else
                     for (UINT y = 0; y < cCopyY; ++y)
-                        memmove(
+                        MemMove(
                             (BYTE*)Dst.m_Adapter.Bits + (yDst + cCopyY - 1 - y) * Dst.m_Adapter.Stride + xDst * sizeof(TPixel),
                             (BYTE*)m_Adapter.Bits + (ySrc + cCopyY - 1 - y) * m_Adapter.Stride + xSrc * sizeof(TPixel),
                             cCopyX * sizeof(TPixel));
             }
             else
                 for (UINT y = 0; y < cCopyY; ++y)
-                    memcpy(
+                    MemCopy(
                         (BYTE*)Dst.m_Adapter.Bits + (yDst + y) * Dst.m_Adapter.Stride + xDst * sizeof(TPixel),
                         (BYTE*)m_Adapter.Bits + (ySrc + y) * m_Adapter.Stride + xSrc * sizeof(TPixel),
                         cCopyX * sizeof(TPixel));

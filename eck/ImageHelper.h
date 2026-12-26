@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "Utility.h"
+#include "MemoryUtility.h"
 #include "CStreamView.h"
 #include "ComPtr.h"
 #include "NativeWrapper.h"
@@ -318,7 +319,7 @@ inline HRESULT WicCreateIcon(
         pSource->GetSize(&cx, &cy);
         const auto cbBuf = (((cx * 1 * 1 + 15) >> 4) << 1) * cy;
         const auto pWhiteBuffer = std::make_unique<BYTE[]>(cbBuf);
-        memset(pWhiteBuffer.get(), 0xFF, cbBuf);
+        MemSet(pWhiteBuffer.get(), 0xFF, cbBuf);
         hbmMask = CreateBitmap((int)cx, (int)cy, 1, 1, pWhiteBuffer.get());
         if (!hbmMask)
         {
@@ -655,11 +656,11 @@ inline bool GdiSaveDib(
     const size_t cbPalette = sizeof(RGBQUAD) * cPaletteEntry;
     if (cbPalette)
     {
-        memcpy(p, pPalette, cbPalette);
+        MemCopy(p, pPalette, cbPalette);
         p += cbPalette;
     }
     // 制像素
-    memcpy(p, pBits, cbStride * Absolute(cy));
+    MemCopy(p, pBits, cbStride * Absolute(cy));
     return true;
 }
 
@@ -685,7 +686,7 @@ inline bool GdiSaveDib(CByteBuffer& rb, HBITMAP hDib) noexcept
         p += cbPalette;
     }
     // 制像素
-    memcpy(
+    MemCopy(
         p,
         ds.dsBm.bmBits,
         ds.dsBm.bmWidthBytes * Absolute(ds.dsBmih.biHeight));

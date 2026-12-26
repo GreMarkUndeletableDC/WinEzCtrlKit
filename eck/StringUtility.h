@@ -110,6 +110,8 @@ EckInlineNd bool TcsEqualMaxLength(
     _In_reads_or_z_(Max) ConstCharPointer_T<TPtr> Str2,
     size_t Max) noexcept
 {
+    if (!Max)
+        return true;
     if constexpr (std::is_same_v<CharFromPointer_T<TPtr>, char>)
         return strncmp(Str1, Str2, Max) == 0;
     else
@@ -137,6 +139,8 @@ EckInlineNd bool TcsEqualLength(
     _In_reads_(Len) ConstCharPointer_T<TPtr> Str2,
     size_t Len) noexcept
 {
+    if (!Len)
+        return true;
     if constexpr (std::is_same_v<CharFromPointer_T<TPtr>, char>)
         return memcmp(Str1, Str2, Len) == 0;
     else
@@ -211,6 +215,8 @@ EckInlineNd bool TcsIsEndWithLength2(
 {
     if (Len1 < Len2)
         return false;
+    if (!Len2)
+        return true;
     return TcsEqualLength(Str1 + Len1 - Len2, Str2, Len2);
 }
 template<CcpCharPointer TPtr>
@@ -222,6 +228,8 @@ EckInlineNd bool TcsIsEndWithLength2I(
 {
     if (Len1 < Len2)
         return false;
+    if (!Len2)
+        return true;
     return TcsEqualLengthI(Str1 + Len1 - Len2, Str2, Len2);
 }
 
@@ -239,6 +247,8 @@ _Ret_maybenull_ EckInlineNd TPtr TcsCharLength(
     size_t Len,
     CharFromPointer_T<TPtr> c) noexcept
 {
+    if (!Len)
+        return nullptr;
     if constexpr (std::is_same_v<CharFromPointer_T<TPtr>, char>)
         return (TPtr)memchr((CHAR*)Str, (CHAR)c, Len);
     else
@@ -496,6 +506,8 @@ _Post_equal_to_(Dst) EckInline TPtr TcsCopyLength(
     _In_reads_(Len) ConstCharPointer_T<TPtr> Src,
     size_t Len) noexcept
 {
+    if (!Len)
+        return Dst;
     if constexpr (std::is_same_v<CharFromPointer_T<TPtr>, char>)
         return (TPtr)memcpy(Dst, Src, Len);
     else
@@ -517,6 +529,8 @@ _Post_equal_to_(Dst) EckInline TPtr TcsMoveLength(
     _In_reads_(Len) ConstCharPointer_T<TPtr> Src,
     size_t Len) noexcept
 {
+    if (!Len)
+        return Dst;
     if constexpr (std::is_same_v<CharFromPointer_T<TPtr>, char>)
         return (TPtr)memmove(Dst, Src, Len);
     else
@@ -546,6 +560,8 @@ EckInlineNd int TcsCompareMaxLength(
     _In_reads_or_z_(Max) ConstCharPointer_T<TPtr> Str2,
     size_t Max) noexcept
 {
+    if (!Max)
+        return 0;
     if constexpr (std::is_same_v<CharFromPointer_T<TPtr>, char>)
         return strncmp(Str1, Str2, Max);
     else
@@ -557,6 +573,8 @@ EckInlineNd int TcsCompareLength(
     _In_reads_(Len) ConstCharPointer_T<TPtr> Str2,
     size_t Len) noexcept
 {
+    if (!Len)
+        return 0;
     if constexpr (std::is_same_v<CharFromPointer_T<TPtr>, char>)
         return memcmp(Str1, Str2, Len);
     else
@@ -651,6 +669,8 @@ EckInline TPtr TcsSet(
     CharFromPointer_T<TPtr> ch,
     size_t cchDst) noexcept
 {
+    if (!cchDst)
+        return Dst;
     if constexpr (std::is_same_v<CharFromPointer_T<TPtr>, char>)
         return (TPtr)memset(Dst, ch, cchDst);
     else
@@ -685,6 +705,8 @@ EckInlineNd int FindStringLength(
     int cchSub,
     int posStart = 0) noexcept
 {
+    if (posStart < 0 || posStart > cchText)
+        return -1;
     const auto pFind = TcsStringLength(pszText + posStart, cchText - posStart, pszSub, cchSub);
     return pFind ? int(pFind - pszText) : -1;
 }
@@ -696,6 +718,8 @@ EckInlineNd int FindStringLengthI(
     int cchSub,
     int posStart = 0) noexcept
 {
+    if (posStart < 0 || posStart > cchText)
+        return -1;
     const auto pFind = TcsStringLengthI(pszText + posStart, cchText - posStart, pszSub, cchSub);
     return pFind ? int(pFind - pszText) : -1;
 }
@@ -860,6 +884,11 @@ inline void SplitString(
         cchText = (int)TcsLength(pszText);
     if (cchDiv < 0)
         cchDiv = (int)TcsLength(pszDiv);
+    if (!cchDiv)
+    {
+        Processor((TChar*)pszText, cchText);
+        return;
+    }
 
     auto pszFind = TcsStringLength(pszText, cchText, pszDiv, cchDiv);
     auto pszPrevFirst = pszText;

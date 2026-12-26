@@ -3,6 +3,7 @@
 #include "MemoryWalker.h"
 #include "AutoPointer.h"
 #include "Check.h"
+#include "MemoryUtility.h"
 
 ECK_NAMESPACE_BEGIN
 constexpr inline PCWSTR CryptChainName[]
@@ -72,7 +73,7 @@ inline NTSTATUS AesEncrypt(PCVOID pKey, size_t cbKey, PCVOID pIv, size_t cbIv,
         }
     }
     pBuf.reset((UCHAR*)malloc(cbKeyObject + cbBlock));
-    memcpy(pBuf.get() + cbKeyObject, pIv, cbBlock);
+    MemCopy(pBuf.get() + cbKeyObject, pIv, cbBlock);
 
     if (!NT_SUCCESS(nts = BCryptGenerateSymmetricKey(hAlg, &hKey, pBuf.get(), cbKeyObject,
         (UCHAR*)pKey, (ULONG)cbKey, 0)))
@@ -121,7 +122,7 @@ inline NTSTATUS DesDecrypt(PCVOID pKey, size_t cbKey, PCVOID pIv, size_t cbIv,
             goto Tidyup;
         }
         pIvBuf = (UCHAR*)_malloca(cbIvBuf);
-        memcpy(pIvBuf, pIv, cbIvBuf);
+        MemCopy(pIvBuf, pIv, cbIvBuf);
     }
     if (!NT_SUCCESS(nts = BCryptDecrypt(hKey, (UCHAR*)pOrg, (ULONG)cbOrg, nullptr,
         pIvBuf, cbIvBuf, nullptr, 0, &cbRet, ulPadding)))
@@ -203,7 +204,7 @@ inline bool GetExponentAndModulusFromPEM(PCSTR pszKey, int cchKey,
     else
         return false;
     r >> by;
-    if (memcmp(by, ByMagic, sizeof(ByMagic)) != 0)
+    if (!MemEqual(by, ByMagic, sizeof(ByMagic)))
         return false;
     r >> us;
     if (us == 0x8103)
@@ -273,8 +274,8 @@ inline bool MakeBCryptRsaKeyBlob(PCVOID pKey, size_t cbKey, UCHAR*& pBlob, ULONG
     phdr->cbPublicExp = (ULONG)rbExp.Size();
     phdr->cbModulus = (ULONG)rbMod.Size();
     phdr->cbPrime1 = phdr->cbPrime2 = 0;
-    memcpy(pKeyBlob + sizeof(BCRYPT_RSAKEY_BLOB), rbExp.Data(), rbExp.Size());
-    memcpy(pKeyBlob + sizeof(BCRYPT_RSAKEY_BLOB) + rbExp.Size(), rbMod.Data(), rbMod.Size());
+    MemCopy(pKeyBlob + sizeof(BCRYPT_RSAKEY_BLOB), rbExp.Data(), rbExp.Size());
+    MemCopy(pKeyBlob + sizeof(BCRYPT_RSAKEY_BLOB) + rbExp.Size(), rbMod.Data(), rbMod.Size());
     pBlob = pKeyBlob;
     return true;
 }

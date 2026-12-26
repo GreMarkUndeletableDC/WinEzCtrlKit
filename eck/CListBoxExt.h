@@ -24,7 +24,7 @@ struct LBITEMCOMMINFO
 
     LBITEMCOMMINFO()
     {
-        ZeroMemory(this, sizeof(*this));
+        MemZero(this, sizeof(*this));
         crText = crBK = crSelText = crSelBK = CLR_DEFAULT;
     }
 };

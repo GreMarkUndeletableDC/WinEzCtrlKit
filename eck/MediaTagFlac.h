@@ -279,7 +279,7 @@ public:
                     {
                         auto& rb = New.WantData();
                         rb.ReSize(e.rbData.Size());
-                        memcpy(rb.Data(), e.rbData.Data(), e.rbData.Size());
+                        MemCopy(rb.Data(), e.rbData.Data(), e.rbData.Size());
                     }
             }
         }

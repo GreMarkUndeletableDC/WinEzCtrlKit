@@ -189,7 +189,7 @@ inline NTSTATUS Compress(_In_reads_bytes_(cbOrg) PCVOID pOrg, size_t cbOrg,
         rbResult.ReSize(sizeof(NTCOM_HDR) + cbOrg * 2 / 3);
 
     NTCOM_HDR Hdr;
-    memcpy(Hdr.byMagic, "EKNC", 4);
+    MemCopy(Hdr.byMagic, "EKNC", 4);
     Hdr.cbOrg = (UINT)cbOrg;
     Hdr.usEngine = uEngine;
     Hdr.usReserved = 0;
@@ -206,7 +206,7 @@ inline NTSTATUS Compress(_In_reads_bytes_(cbOrg) PCVOID pOrg, size_t cbOrg,
         {
         case STATUS_SUCCESS:
             rbResult.ReSize(cbOld + cbRequired + sizeof(NTCOM_HDR));
-            memcpy(rbResult.Data(), &Hdr, sizeof(NTCOM_HDR));
+            MemCopy(rbResult.Data(), &Hdr, sizeof(NTCOM_HDR));
             return STATUS_SUCCESS;
         case STATUS_BUFFER_TOO_SMALL:
             rbResult.PushBackNoExtra(cbOrg / 3);
@@ -227,7 +227,7 @@ inline NTSTATUS Decompress(_In_reads_bytes_(cbOrg) PCVOID pOrg,
     if (cbOrg < sizeof(NTCOM_HDR))
         return STATUS_UNSUPPORTED_COMPRESSION;
     const auto* const pHdr = (NTCOM_HDR*)pOrg;
-    if (memcmp(pHdr->byMagic, "EKNC", 4) != 0)
+    if (!MemEqual(pHdr->byMagic, "EKNC", 4))
         return STATUS_UNSUPPORTED_COMPRESSION;
     ULONG Dummy;
     return RtlDecompressBuffer(pHdr->usEngine,

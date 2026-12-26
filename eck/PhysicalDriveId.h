@@ -160,10 +160,10 @@ inline NTSTATUS IntGetPhysicalDriveIdentifier(F fnProcessData, int idxDrive) noe
         BYTE byDummy1[cbIn]{};
         const auto psrbic = (SRB_IO_CONTROL*)byDummy1;
         const auto pscip = (SENDCMDINPARAMS*)(psrbic + 1);
-        ZeroMemory(psrbic, cbIn);
+        MemZero(psrbic, cbIn);
 
         psrbic->HeaderLength = sizeof(SRB_IO_CONTROL);
-        memcpy(psrbic->Signature, "SCSIDISK", 8);
+        MemCopy(psrbic->Signature, "SCSIDISK", 8);
         psrbic->Timeout = 200;
         psrbic->Length = sizeof(SENDCMDOUTPARAMS) - 1/*bBuffer*/ + 512;
         psrbic->ControlCode = IOCTL_SCSI_MINIPORT_IDENTIFY;

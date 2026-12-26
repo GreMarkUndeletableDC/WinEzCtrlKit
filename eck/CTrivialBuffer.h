@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "Allocator.h"
+#include "MemoryUtility.h"
 
 ECK_NAMESPACE_BEGIN
 template<class T_, class TAllocator_ = CDefaultAllocator<T_>>
@@ -105,7 +106,7 @@ public:
     void Assign(_In_reads_(c) TConstPointer p, size_t c) noexcept
     {
         ReSizeExtra(c);
-        memcpy(m_pData, p, c * sizeof(T));
+        MemCopy(m_pData, p, c * sizeof(T));
     }
 
     void Reserve(size_t c) noexcept
@@ -118,7 +119,7 @@ public:
         m_pData = m_Alloc.allocate(c);
         if (pOld)
         {
-            memcpy(m_pData, pOld, m_cSize * sizeof(T));
+            MemCopy(m_pData, pOld, m_cSize * sizeof(T));
             m_Alloc.deallocate(pOld, m_cCapacity);
         }
         m_cCapacity = c;
@@ -169,7 +170,7 @@ public:
     {
         const auto cOld = Size();
         ReSizeExtra(Size() + c);
-        memcpy(Data() + cOld, p, c * sizeof(T));
+        MemCopy(Data() + cOld, p, c * sizeof(T));
     }
 
     EckInline void PushBack(const T& e) noexcept
@@ -216,7 +217,7 @@ public:
     void Erase(size_t pos, size_t c = 1) noexcept
     {
         EckAssert(Size() >= pos + c);
-        memmove(
+        MemMove(
             Data() + pos,
             Data() + pos + c,
             (Size() - pos - c) * sizeof(T));
@@ -229,11 +230,11 @@ public:
         EckAssert(posStart + cReplacing <= Size());
         const auto cOld = Size();
         ReSizeExtra(Size() + cNew - cReplacing);
-        memmove(
+        MemMove(
             Data() + posStart + cNew,
             Data() + posStart + cReplacing,
             (cOld - posStart - cReplacing) * sizeof(T));
-        memcpy(Data() + posStart, pNew, cNew * sizeof(T));
+        MemCopy(Data() + posStart, pNew, cNew * sizeof(T));
     }
 
     TPointer InsertSize(size_t pos, size_t c) noexcept
@@ -241,7 +242,7 @@ public:
         EckAssert(pos <= Size());
         const auto cOld = Size();
         ReSizeExtra(Size() + c);
-        memmove(
+        MemMove(
             Data() + pos + c,
             Data() + pos,
             (cOld - pos) * sizeof(T));
@@ -251,7 +252,7 @@ public:
     void Insert(size_t pos, _In_reads_(c) TConstPointer p, size_t c) noexcept
     {
         const auto pNew = InsertSize(pos, c);
-        memcpy(pNew, p, c * sizeof(T));
+        MemCopy(pNew, p, c * sizeof(T));
     }
 
     void Insert(size_t pos, const T& e) noexcept
@@ -259,7 +260,7 @@ public:
         EckAssert(pos <= Size());
         const auto cOld = Size();
         ReSizeExtra(Size() + 1);
-        memmove(
+        MemMove(
             Data() + pos + 1,
             Data() + pos,
             (cOld - pos) * sizeof(T));
@@ -322,7 +323,7 @@ public:
         m_cSize = m_cCapacity = 0u;
     }
 
-    void Zero() noexcept { RtlZeroMemory(Data(), ByteSize()); }
+    void Zero() noexcept { MemZero(Data(), ByteSize()); }
 
     EckInlineNdCe TIterator begin() noexcept { return Data(); }
     EckInlineNdCe TIterator end() noexcept { return begin() + Size(); }

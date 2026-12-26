@@ -256,7 +256,7 @@ private:
             return hr;
         }
         s_PsByteCode.ReSize(pByteCode->GetBufferSize());
-        memcpy(s_PsByteCode.Data(), pByteCode->GetBufferPointer(), s_PsByteCode.Size());
+        MemCopy(s_PsByteCode.Data(), pByteCode->GetBufferPointer(), s_PsByteCode.Size());
         return S_OK;
     }
 

@@ -937,5 +937,70 @@ public:
             Assert::AreEqual(val, parsed, std::abs(val) * 1e-5);
         }
     }
+
+    // ==================== 边界与对称性补充 ====================
+
+    TEST_METHOD(TsTcsToFloat_OutOfRange)
+    {
+        double d{};
+        // 超过 double 可表示范围应报告 Overflow 而非 BufferTooSmall
+        Assert::AreEqual((int)TcvResult::Overflow, (int)TcvToFloat("1e999", 5, d).eResult);
+        Assert::AreEqual((int)TcvResult::Overflow, (int)TcvToFloat("-1e999", 6, d).eResult);
+        Assert::AreEqual((int)TcvResult::Overflow, (int)TcvToFloat("1e-999", 6, d).eResult);
+
+        float f{};
+        Assert::AreEqual((int)TcvResult::Overflow, (int)TcvToFloat("1e40", 4, f).eResult);
+
+        Assert::AreEqual((int)TcvResult::Overflow, (int)TcvToFloat(L"1e999", 5, d).eResult);
+    }
+
+    TEST_METHOD(TsTcsToFloat_OnlySignAndEmpty)
+    {
+        double d{};
+        Assert::AreEqual((int)TcvResult::Nothing, (int)TcvToFloat("", 0, d).eResult);
+        Assert::AreEqual((int)TcvResult::ErrorFormat, (int)TcvToFloat("+", 1, d).eResult);
+        Assert::AreEqual((int)TcvResult::ErrorFormat, (int)TcvToFloat("abc", 3, d).eResult);
+        Assert::AreEqual((int)TcvResult::ErrorFormat, (int)TcvToFloat(".", 1, d).eResult);
+    }
+
+    TEST_METHOD(TsTcsToInt_UnsignedOverflowAndBounds)
+    {
+        uint8_t u{};
+        Assert::AreEqual((int)TcvResult::Ok, (int)TcvToInt("255", 3, u, 10).eResult);
+        Assert::AreEqual((int)255, (int)u);
+
+        auto err = TcvToInt("256", 3, u, 10);
+        Assert::AreEqual((int)TcvResult::Overflow, (int)err.eResult);
+        Assert::AreEqual((int)255, (int)u);
+
+        uint16_t u16{};
+        Assert::AreEqual((int)TcvResult::Overflow, (int)TcvToInt("65536", 5, u16, 10).eResult);
+        Assert::AreEqual((int)65535, (int)u16);
+
+        uint64_t u64{};
+        Assert::AreEqual((int)TcvResult::Ok, (int)TcvToInt("18446744073709551615", 20, u64, 10).eResult);
+        Assert::AreEqual(std::numeric_limits<uint64_t>::max(), u64);
+        Assert::AreEqual((int)TcvResult::Overflow, (int)TcvToInt("18446744073709551616", 20, u64, 10).eResult);
+    }
+
+    TEST_METHOD(TsTcvIntBufferSizeNegativeFill)
+    {
+        Assert::AreEqual(TcvIntBufferSize<int32_t>(10, 0), TcvIntBufferSize<int32_t>(10, -5));
+        Assert::AreEqual(TcvIntBufferSize<int64_t>(16, 0), TcvIntBufferSize<int64_t>(16, -1));
+        Assert::IsTrue(TcvIntBufferSize<int32_t>(10, 20) >= 22);
+    }
+
+    TEST_METHOD(TsTcsFromFloat_ExactBufferBoundary)
+    {
+        char exact[3]{};
+        auto err = TcvFromFloat(exact, 3, 255.0);
+        Assert::AreEqual((int)TcvResult::Ok, (int)err.eResult);
+        Assert::AreEqual((size_t)3, (size_t)(err.pEnd - exact));
+        Assert::IsTrue(memcmp(exact, "255", 3) == 0);   // 恰好填满缓冲区，不写终止符
+
+        char bufSmall[2]{};
+        err = TcvFromFloat(bufSmall, 2, 255.0);
+        Assert::AreEqual((int)TcvResult::BufferTooSmall, (int)err.eResult);
+    }
 };
 TS_NS_END

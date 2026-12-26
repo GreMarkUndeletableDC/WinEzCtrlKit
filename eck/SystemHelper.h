@@ -179,7 +179,7 @@ inline HRESULT GetCpuInformation(CPUINFO& ci) noexcept
     for (int i = 0x80000002; i <= 0x80000004; ++i)
     {
         __cpuid(Register, i);
-        memcpy(szBrand + (i - 0x80000002) * 16, Register, sizeof(Register));
+        MemCopy(szBrand + (i - 0x80000002) * 16, Register, sizeof(Register));
     }
     szBrand[48] = '\0';
     ci.rsBrand = EcdMultiByteToWide(szBrand);

@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "FileHelper.h"
 #include "UnicodeStringUtility.h"
+#include "MemoryUtility.h"
 #include "../ThirdPartyLibrary/UCharDet/uchardet.h"
 
 ECK_NAMESPACE_BEGIN
@@ -92,7 +93,7 @@ inline UINT EcdDetectCodePage(
     if (cb < 4)
         return 0u;
 #undef ECK_TEMP_HIT
-#define ECK_TEMP_HIT(Bom) memcmp(p, Bom, sizeof(Bom)) == 0
+#define ECK_TEMP_HIT(Bom) MemEqual(p, Bom, sizeof(Bom))
 
     /* */if (ECK_TEMP_HIT(BOM_UTF32LE))
         return CP_UTF32LE;

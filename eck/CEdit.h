@@ -2,6 +2,7 @@
 #include "CWindow.h"
 #include "DDX.h"
 #include "Check.h"
+#include "StringUtility.h"
 
 ECK_NAMESPACE_BEGIN
 #if NTDDI_VERSION >= NTDDI_WIN10_RS5// 1809+
@@ -571,7 +572,7 @@ public:
         if (iStart)
         {
             const int cch = Distance(iStart, iEnd);
-            wmemmove(rs.Data() + cchOld, rs.Data() + cchOld + iStart, cch + 1/*结尾NULL*/);
+            TcsMoveLength(rs.Data() + cchOld, rs.Data() + cchOld + iStart, cch + 1/*结尾NULL*/);
             rs.ReSize(cchOld + cch);
         }
     }
@@ -595,7 +596,7 @@ public:
             GetText(pszBuf, iEnd + 1);
             const int cch = Distance(iStart, iEnd);
             if (iStart)
-                wmemmove(pszBuf, pszBuf + iStart, cch + 1/*结尾NULL*/);
+                TcsMoveLength(pszBuf, pszBuf + iStart, cch + 1/*结尾NULL*/);
             return cch;
         }
         else
@@ -604,7 +605,7 @@ public:
             EckCheckPointer(pszTemp);
             GetText(pszTemp, iEnd + 1);
             const int cch = std::min(cchMax - 1, Distance(iStart, iEnd));
-            wmemcpy(pszBuf, pszTemp + iStart, cch + 1);
+            TcsCopyLength(pszBuf, pszTemp + iStart, cch + 1);
             _freea(pszTemp);
             return cch;
         }

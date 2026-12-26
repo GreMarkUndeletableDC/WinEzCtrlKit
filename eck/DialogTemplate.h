@@ -302,7 +302,7 @@ inline HRESULT SerializeDialogTemplate(
         w << (WORD)x.rbExtra.Size();
         if (x.rbExtra.Size())
         {
-            memcpy(w.Data(), x.rbExtra.Data(), x.rbExtra.Size());
+            MemCopy(w.Data(), x.rbExtra.Data(), x.rbExtra.Size());
             w += AlignedSize(x.rbExtra.Size(), 2);
         }
 

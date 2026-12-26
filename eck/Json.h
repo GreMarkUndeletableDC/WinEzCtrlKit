@@ -416,7 +416,7 @@ public:
     {
         return yyjson_arr_iter_has_next((YyArrayIterator*)&m_Iter);
     }
-    EckInlineNd CValue Next() noexcept
+    EckInline CValue Next() noexcept
     {
         const auto pVal = yyjson_arr_iter_next(&m_Iter);
         CheckValid();
@@ -460,7 +460,7 @@ public:
     {
         return yyjson_obj_iter_has_next((YyObjectIterator*)&m_Iter);
     }
-    EckInlineNd CValue Next() noexcept
+    EckInline CValue Next() noexcept
     {
         const auto pVal = yyjson_obj_iter_next(&m_Iter);
         CheckValid();
@@ -1114,7 +1114,7 @@ struct MutableArrayIterator
     {
         return yyjson_mut_arr_iter_has_next((YyMutableArrayIterator*)&m_Iter);
     }
-    EckInlineNd CMutableValue Next() noexcept
+    EckInline CMutableValue Next() noexcept
     {
         const auto pVal = yyjson_mut_arr_iter_next(&m_Iter);
         if (pVal)
@@ -1156,7 +1156,7 @@ struct MutableObjectIterator
     {
         return yyjson_mut_obj_iter_has_next((YyMutableObjectIterator*)&m_Iter);
     }
-    EckInlineNd CMutableValue Next() noexcept
+    EckInline CMutableValue Next() noexcept
     {
         const auto pVal = yyjson_mut_obj_iter_next(&m_Iter);
         if (pVal)
