@@ -3,6 +3,7 @@
 #include "CEasyD2D.h"
 #include "CWaitableObject.h"
 #include "CMemoryDC.h"
+#include "MemoryUtility.h"
 
 ECK_NAMESPACE_BEGIN
 ECK_DUI_NAMESPACE_BEGIN
