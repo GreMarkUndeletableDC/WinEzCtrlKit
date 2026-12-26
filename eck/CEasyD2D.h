@@ -211,6 +211,64 @@ public:
         return pD2DDevice->CreateDeviceContext(uDcOptions, m_pDC.AtClear());
     }
 
+    HRESULT CreateBitmapTarget(
+        UINT cx, UINT cy,
+        float fDpi,
+        D2D1_ALPHA_MODE eBitmapAlphaMode = EZD2D_PARAM::DefaultBitmapAlphaMode,
+        D2D1_BITMAP_OPTIONS uBitmapOptions = EZD2D_PARAM::DefaultBitmapOptions,
+        D2D1_DEVICE_CONTEXT_OPTIONS uDcOptions = EZD2D_PARAM::DefaultDcOptions,
+        ID2D1Device* pD2DDevice = nullptr) noexcept
+    {
+        HRESULT hr;
+        if (!pD2DDevice)
+            pD2DDevice = g_pD2DDevice;
+
+        ComPtr<ID2D1DeviceContext> pDC;
+        hr = pD2DDevice->CreateDeviceContext(uDcOptions, &pDC);
+        if (FAILED(hr))
+            return hr;
+        const D2D1_BITMAP_PROPERTIES1 Prop
+        {
+            { DXGI_FORMAT_B8G8R8A8_UNORM, eBitmapAlphaMode },
+            fDpi, fDpi,
+            uBitmapOptions,
+        };
+
+        ComPtr<ID2D1Bitmap1> pBitmap;
+        hr = pDC->CreateBitmap({ cx, cy }, nullptr, 0, Prop, &pBitmap);
+        if (FAILED(hr))
+            return hr;
+        pDC->SetTarget(pBitmap.Get());
+        m_pDC = std::move(pDC);
+        m_pBitmap = std::move(pBitmap);
+        m_pSwapChain.Clear();
+        return S_OK;
+    }
+
+    HRESULT ReSizeBitmapTarget(
+        UINT cx, UINT cy,
+        float fDpi,
+        D2D1_ALPHA_MODE eBitmapAlphaMode = EZD2D_PARAM::DefaultBitmapAlphaMode,
+        D2D1_BITMAP_OPTIONS uBitmapOptions = EZD2D_PARAM::DefaultBitmapOptions,
+        D2D1_DEVICE_CONTEXT_OPTIONS uDcOptions = EZD2D_PARAM::DefaultDcOptions) noexcept
+    {
+        HRESULT hr;
+        const D2D1_BITMAP_PROPERTIES1 Prop
+        {
+            { DXGI_FORMAT_B8G8R8A8_UNORM, eBitmapAlphaMode },
+            fDpi, fDpi,
+            uBitmapOptions,
+        };
+
+        ComPtr<ID2D1Bitmap1> pBitmap;
+        hr = m_pDC->CreateBitmap({ cx, cy }, nullptr, 0, Prop, &pBitmap);
+        if (FAILED(hr))
+            return hr;
+        m_pDC->SetTarget(pBitmap.Get());
+        m_pBitmap = std::move(pBitmap);
+        return S_OK;
+    }
+
     HRESULT ReSizeSwapChain(
         UINT cBuffer,
         UINT cx, UINT cy,

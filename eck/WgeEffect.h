@@ -41,8 +41,7 @@ inline HRESULT WgeMakePropertyValue(
         std::is_same_v<T, D2D1::Matrix3x2F> ||
         std::is_same_v<T, D2D1::Matrix4x3F> ||
         std::is_same_v<T, D2D1::Matrix4x4F> ||
-        std::is_same_v<T, D2D1::Matrix5x4F>
-        )
+        std::is_same_v<T, D2D1::Matrix5x4F>)
     {
         hr = pFactory->CreateSingleArray(
             sizeof(Value) / sizeof(float),
@@ -71,9 +70,9 @@ inline HRESULT WgeMakePropertyValue(
 
 struct WGE_FX_PROPERTY_MAPPING
 {
-    PCWSTR pszName;
-    UINT idx;
-    wge::GRAPHICS_EFFECT_PROPERTY_MAPPING eMapping;
+    PCWSTR pszName{};
+    UINT idx{};
+    wge::GRAPHICS_EFFECT_PROPERTY_MAPPING eMapping{ wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT };
 };
 
 // 实现IGraphicsEffectD2D1Interop::GetNamedPropertyMapping
@@ -84,29 +83,35 @@ struct WGE_FX_PROPERTY_MAPPING
         UINT* pidx,                                       \
         wge::GRAPHICS_EFFECT_PROPERTY_MAPPING* peMapping) \
     {                                                     \
-        if (!pszName)                                     \
+        if (pidx) *pidx = 0;                              \
+        if (peMapping)                                    \
+            *peMapping = wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN; \
+        if (!pszName || !pidx || !peMapping)              \
             return E_POINTER;                             \
         for (const auto& e : MappingArray)                \
         {                                                 \
             if (TcsEqualI(pszName, e.pszName))            \
             {                                             \
-                if (pidx) *pidx = e.idx;                  \
-                if (peMapping) *peMapping = e.eMapping;   \
+                *pidx = e.idx;                            \
+                *peMapping = e.eMapping;                  \
                 return S_OK;                              \
             }                                             \
         }                                                 \
-        return E_FAIL;                                    \
+        return E_INVALIDARG;                              \
     }
 
-// 实现IGraphicsEffectD2D1Interop::GetNamedPropertyMapping为E_NOTIMPL
+// 实现IGraphicsEffectD2D1Interop::GetNamedPropertyMapping为E_INVALIDARG
 #define ECK_WGE_IMPL_NO_PROPMAPPING()                     \
     STDMETHODIMP GetNamedPropertyMapping(                 \
-        PCWSTR, UINT* pu,                                 \
-        wge::GRAPHICS_EFFECT_PROPERTY_MAPPING* pe)        \
+        PCWSTR pszName, UINT* pidx,                       \
+        wge::GRAPHICS_EFFECT_PROPERTY_MAPPING* peMapping) \
     {                                                     \
-        if (pu) *pu = UINT_MAX;                           \
-        if (pe) *pe = wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN;  \
-        return E_NOTIMPL;                                 \
+        if (pidx) *pidx = 0;                              \
+        if (peMapping)                                    \
+            *peMapping = wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN; \
+        if (!pszName || !pidx || !peMapping)              \
+            return E_POINTER;                             \
+        return E_INVALIDARG;                              \
     }
 
 #define ECK_WGE_IMPL(Clsid)                     \
@@ -124,37 +129,20 @@ ECK_DEF_INSPECTABLE_IIDS(
     wge::IGraphicsEffect,
     wge::IGraphicsEffectSource);
 
+// Property索引对应D2D效果属性常量值
+// Source索引对应D2D效果输入索引
+// WARNING 调用方负责将所有属性对号入座设置，不得缺省
 class CWgeEffectBase : public CInspectable<CWgeEffectBase,
     wge::IGraphicsEffect,
     wge::IGraphicsEffectSource,
     wge::IGraphicsEffectD2D1Interop>
 {
 private:
-    struct SOURCE
-    {
-        UINT idx{};
-        ComPtr<wge::IGraphicsEffectSource> pSource{};
-
-        constexpr std::strong_ordering operator<=>(const SOURCE& x) const noexcept
-        {
-            return idx <=> x.idx;
-        }
-    };
-
-    struct PROPERTY
-    {
-        UINT idx{};
-        ComPtr<ABI::Windows::Foundation::IPropertyValue> pValue{};
-
-        constexpr std::strong_ordering operator<=>(const PROPERTY& x) const noexcept
-        {
-            return idx <=> x.idx;
-        }
-    };
+    using IPropertyValue = ABI::Windows::Foundation::IPropertyValue;
 
     CStringW m_rsName{};
-    std::vector<SOURCE> m_vSource{};// 从小到大排序
-    std::vector<PROPERTY> m_vProp{};// 从小到大排序
+    std::vector<ComPtr<wge::IGraphicsEffectSource>> m_vSource{};
+    std::vector<ComPtr<IPropertyValue>> m_vProp{};
 public:
     virtual ~CWgeEffectBase() = default;
 
@@ -191,15 +179,15 @@ public:
     {
         if (!ppSource)
             return E_POINTER;
-        const auto it = std::lower_bound(
-            m_vSource.begin(), m_vSource.end(), SOURCE{ idx });
-        if (it == m_vSource.end() || it->idx != idx)
+        if (idx >= m_vSource.size())
         {
             *ppSource = nullptr;
-            return E_FAIL;
+            return E_BOUNDS;
         }
-        *ppSource = it->pSource.Get();
-        (*ppSource)->AddRef();
+        const auto& p = m_vSource[idx];
+        if (p)
+            p->AddRef();
+        *ppSource = p.Get();
         return S_OK;
     }
 
@@ -211,20 +199,19 @@ public:
         return S_OK;
     }
 
-    STDMETHODIMP GetProperty(UINT idx,
-        ABI::Windows::Foundation::IPropertyValue** ppValue) override
+    STDMETHODIMP GetProperty(UINT idx, IPropertyValue** ppValue) override
     {
         if (!ppValue)
             return E_POINTER;
-        const auto it = std::lower_bound(
-            m_vProp.begin(), m_vProp.end(), PROPERTY{ idx });
-        if (it == m_vProp.end() || it->idx != idx)
+        if (idx >= m_vProp.size())
         {
             *ppValue = nullptr;
-            return E_FAIL;
+            return E_BOUNDS;
         }
-        *ppValue = it->pValue.Get();
-        (*ppValue)->AddRef();
+        const auto& p = m_vProp[idx];
+        if (p)
+            p->AddRef();
+        *ppValue = p.Get();
         return S_OK;
     }
 
@@ -233,139 +220,427 @@ public:
     EckInlineNdCe auto& NameString() noexcept { return m_rsName; }
     EckInlineNdCe auto& NameString() const noexcept { return m_rsName; }
 
-    HRESULT SetInput(
-        UINT idx,
-        wge::IGraphicsEffectSource* pSource) noexcept
+    void SetSourceCount(UINT c) noexcept { m_vSource.resize(c); }
+    void SetSource(UINT idx, wge::IGraphicsEffectSource* pSource) noexcept
     {
-        if (!pSource)
-            return E_POINTER;
-        const auto it = std::lower_bound(
-            m_vSource.begin(), m_vSource.end(), SOURCE{ idx });
-
-        if (it == m_vSource.end())
-            m_vSource.emplace_back(idx, pSource);
-        else if (it->idx != idx)
-            m_vSource.emplace(it, idx, pSource);
-        else
-            it->pSource = pSource;
-        return S_OK;
+        m_vSource[idx] = pSource;
     }
 
-    HRESULT SetValue(
-        UINT idx,
-        ABI::Windows::Foundation::IPropertyValue* pValue) noexcept
+    void SetPropertyCount(UINT c) noexcept { m_vProp.resize(c); }
+    void SetProperty(UINT idx, IPropertyValue* pSource) noexcept
     {
-        if (!pValue)
-            return E_POINTER;
-        const auto it = std::lower_bound(
-            m_vProp.begin(), m_vProp.end(), PROPERTY{ idx });
+        m_vProp[idx] = pSource;
+    }
 
-        if (it == m_vProp.end())
-            m_vProp.emplace_back(idx, pValue);
-        else if (it->idx != idx)
-            m_vProp.emplace(it, idx, pValue);
-        else
-            it->pValue = pValue;
+    HRESULT SetProperty(
+        _In_ ABI::Windows::Foundation::IPropertyValueStatics* pFactory,
+        UINT idx,
+        const auto& Value) noexcept
+    {
+        ComPtr<IPropertyValue> pValue;
+        const auto hr = WgeMakePropertyValue(pValue.Self(), pFactory, Value);
+        if (FAILED(hr))
+            return hr;
+        SetProperty(idx, pValue.Get());
         return S_OK;
     }
 };
 
-class CWgeGaussianBlur : public CWgeEffectBase
+class CWge2DAffineTransform : public CWgeEffectBase
 {
-private:
-    static constexpr WGE_FX_PROPERTY_MAPPING Mapping[]
-    {
-        {
-            L"Deviation",
-            D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION,
-            wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT
-        }
-    };
 public:
-    ECK_WGE_IMPL2(CLSID_D2D1GaussianBlur, Mapping)
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"InterpolationMode", D2D1_2DAFFINETRANSFORM_PROP_INTERPOLATION_MODE },
+        { L"BorderMode",        D2D1_2DAFFINETRANSFORM_PROP_BORDER_MODE },
+        { L"TransformMatrix",   D2D1_2DAFFINETRANSFORM_PROP_TRANSFORM_MATRIX },
+        { L"Sharpness",         D2D1_2DAFFINETRANSFORM_PROP_SHARPNESS },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D12DAffineTransform, Properties)
+};
+
+class CWgeAlphaMask : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 2;
+
+    ECK_WGE_IMPL(CLSID_D2D1AlphaMask)
+};
+
+class CWgeArithmeticComposite : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 2;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"ClampOutput", D2D1_ARITHMETICCOMPOSITE_PROP_CLAMP_OUTPUT },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1ArithmeticComposite, Properties)
+};
+
+// NOTE DComposition不支持Dissolve、Hue、Saturation、Color、Luminosity
+class CWgeBlend : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 2;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Mode", D2D1_BLEND_PROP_MODE },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1Blend, Properties)
 };
 
 class CWgeBorder : public CWgeEffectBase
 {
 public:
-    ECK_WGE_IMPL(CLSID_D2D1Border)
-};
-
-class CWgeOpacity : public CWgeEffectBase
-{
-private:
-    static constexpr WGE_FX_PROPERTY_MAPPING Mapping[]
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
     {
-        {
-            L"Opacity",
-            D2D1_OPACITY_PROP_OPACITY,
-            wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT
-        }
+        { L"ExtendX", D2D1_BORDER_PROP_EDGE_MODE_X },
+        { L"ExtendY", D2D1_BORDER_PROP_EDGE_MODE_Y },
     };
-public:
-    ECK_WGE_IMPL2(CLSID_D2D1Opacity, Mapping)
-};
 
-class CWgeBlend : public CWgeEffectBase
-{
-public:
-    ECK_WGE_IMPL(CLSID_D2D1Blend)
-};
-
-class CWgeFlood : public CWgeEffectBase
-{
-private:
-    static constexpr WGE_FX_PROPERTY_MAPPING Mapping[]
-    {
-        {
-            L"Color",
-            D2D1_FLOOD_PROP_COLOR,
-            wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT
-        }
-    };
-public:
-    ECK_WGE_IMPL2(CLSID_D2D1Flood, Mapping)
-};
-
-class CWgeSaturation : public CWgeEffectBase
-{
-private:
-    static constexpr WGE_FX_PROPERTY_MAPPING Mapping[]
-    {
-        {
-            L"Saturation",
-            D2D1_SATURATION_PROP_SATURATION,
-            wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT
-        }
-    };
-public:
-    ECK_WGE_IMPL2(CLSID_D2D1Saturation, Mapping)
-};
-
-class CWgeComposite : public CWgeEffectBase
-{
-public:
-    ECK_WGE_IMPL(CLSID_D2D1Composite)
+    ECK_WGE_IMPL2(CLSID_D2D1Border, Properties)
 };
 
 class CWgeColorMatrix : public CWgeEffectBase
 {
 public:
-    ECK_WGE_IMPL(CLSID_D2D1ColorMatrix)
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"ColorMatrix", D2D1_COLORMATRIX_PROP_COLOR_MATRIX },
+        { L"AlphaMode",   D2D1_COLORMATRIX_PROP_ALPHA_MODE,   wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLORMATRIX_ALPHA_MODE },
+        { L"ClampOutput", D2D1_COLORMATRIX_PROP_CLAMP_OUTPUT },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1ColorMatrix, Properties)
+};
+
+class CWgeComposite : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 2;// 可接受 2 个及以上输入
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Mode", D2D1_COMPOSITE_PROP_MODE },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1Composite, Properties)
+};
+
+class CWgeContrast : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Contrast",    D2D1_CONTRAST_PROP_CONTRAST },
+        { L"ClampSource", D2D1_CONTRAST_PROP_CLAMP_INPUT },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1Contrast, Properties)
+};
+
+class CWgeCrossFade : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 2;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"CrossFade", D2D1_CROSSFADE_PROP_WEIGHT },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1CrossFade, Properties)
+};
+
+class CWgeDistantDiffuse : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Azimuth",                    D2D1_DISTANTDIFFUSE_PROP_AZIMUTH,            wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_RADIANS_TO_DEGREES },
+        { L"Elevation",                  D2D1_DISTANTDIFFUSE_PROP_ELEVATION,          wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_RADIANS_TO_DEGREES },
+        { L"DiffuseAmount",              D2D1_DISTANTDIFFUSE_PROP_DIFFUSE_CONSTANT },
+        { L"HeightMapScale",             D2D1_DISTANTDIFFUSE_PROP_SURFACE_SCALE },
+        { L"LightColor",                 D2D1_DISTANTDIFFUSE_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR3 },
+        { L"HeightMapKernelSize",        D2D1_DISTANTDIFFUSE_PROP_KERNEL_UNIT_LENGTH },
+        { L"HeightMapInterpolationMode", D2D1_DISTANTDIFFUSE_PROP_SCALE_MODE },
+        { L"LightColorHdr",              D2D1_DISTANTDIFFUSE_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1DistantDiffuse, Properties)
+};
+
+class CWgeDistantSpecular : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Azimuth",                    D2D1_DISTANTSPECULAR_PROP_AZIMUTH,            wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_RADIANS_TO_DEGREES },
+        { L"Elevation",                  D2D1_DISTANTSPECULAR_PROP_ELEVATION,          wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_RADIANS_TO_DEGREES },
+        { L"SpecularExponent",           D2D1_DISTANTSPECULAR_PROP_SPECULAR_EXPONENT },
+        { L"SpecularAmount",             D2D1_DISTANTSPECULAR_PROP_SPECULAR_CONSTANT },
+        { L"HeightMapScale",             D2D1_DISTANTSPECULAR_PROP_SURFACE_SCALE },
+        { L"LightColor",                 D2D1_DISTANTSPECULAR_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR3 },
+        { L"HeightMapKernelSize",        D2D1_DISTANTSPECULAR_PROP_KERNEL_UNIT_LENGTH },
+        { L"HeightMapInterpolationMode", D2D1_DISTANTSPECULAR_PROP_SCALE_MODE },
+        { L"LightColorHdr",              D2D1_DISTANTSPECULAR_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1DistantSpecular, Properties)
+};
+
+class CWgeExposure : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Exposure", D2D1_EXPOSURE_PROP_EXPOSURE_VALUE },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1Exposure, Properties)
+};
+
+class CWgeFlood : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 0;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Color",    D2D1_FLOOD_PROP_COLOR, wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR4 },
+        { L"ColorHdr", D2D1_FLOOD_PROP_COLOR, wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1Flood, Properties)
+};
+
+class CWgeGammaTransfer : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"RedAmplitude",   D2D1_GAMMATRANSFER_PROP_RED_AMPLITUDE },
+        { L"RedExponent",    D2D1_GAMMATRANSFER_PROP_RED_EXPONENT },
+        { L"RedOffset",      D2D1_GAMMATRANSFER_PROP_RED_OFFSET },
+        { L"RedDisable",     D2D1_GAMMATRANSFER_PROP_RED_DISABLE },
+        { L"GreenAmplitude", D2D1_GAMMATRANSFER_PROP_GREEN_AMPLITUDE },
+        { L"GreenExponent",  D2D1_GAMMATRANSFER_PROP_GREEN_EXPONENT },
+        { L"GreenOffset",    D2D1_GAMMATRANSFER_PROP_GREEN_OFFSET },
+        { L"GreenDisable",   D2D1_GAMMATRANSFER_PROP_GREEN_DISABLE },
+        { L"BlueAmplitude",  D2D1_GAMMATRANSFER_PROP_BLUE_AMPLITUDE },
+        { L"BlueExponent",   D2D1_GAMMATRANSFER_PROP_BLUE_EXPONENT },
+        { L"BlueOffset",     D2D1_GAMMATRANSFER_PROP_BLUE_OFFSET },
+        { L"BlueDisable",    D2D1_GAMMATRANSFER_PROP_BLUE_DISABLE },
+        { L"AlphaAmplitude", D2D1_GAMMATRANSFER_PROP_ALPHA_AMPLITUDE },
+        { L"AlphaExponent",  D2D1_GAMMATRANSFER_PROP_ALPHA_EXPONENT },
+        { L"AlphaOffset",    D2D1_GAMMATRANSFER_PROP_ALPHA_OFFSET },
+        { L"AlphaDisable",   D2D1_GAMMATRANSFER_PROP_ALPHA_DISABLE },
+        { L"ClampOutput",    D2D1_GAMMATRANSFER_PROP_CLAMP_OUTPUT },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1GammaTransfer, Properties)
+};
+
+class CWgeGaussianBlur : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"BlurAmount",   D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION },
+        { L"Optimization", D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION },
+        { L"BorderMode",   D2D1_GAUSSIANBLUR_PROP_BORDER_MODE },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1GaussianBlur, Properties)
+};
+
+class CWgeGrayscale : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+
+    ECK_WGE_IMPL(CLSID_D2D1Grayscale)
+};
+
+class CWgeHueRotation : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Angle", D2D1_HUEROTATION_PROP_ANGLE, wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_RADIANS_TO_DEGREES },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1HueRotation, Properties)
+};
+
+class CWgeInvert : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+
+    ECK_WGE_IMPL(CLSID_D2D1Invert)
+};
+
+class CWgeLuminanceToAlpha : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+
+    ECK_WGE_IMPL(CLSID_D2D1LuminanceToAlpha)
+};
+
+class CWgeOpacity : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Opacity", D2D1_OPACITY_PROP_OPACITY },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1Opacity, Properties)
+};
+
+class CWgePointDiffuse : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"LightPosition",              D2D1_POINTDIFFUSE_PROP_LIGHT_POSITION },
+        { L"DiffuseAmount",              D2D1_POINTDIFFUSE_PROP_DIFFUSE_CONSTANT },
+        { L"HeightMapScale",             D2D1_POINTDIFFUSE_PROP_SURFACE_SCALE },
+        { L"LightColor",                 D2D1_POINTDIFFUSE_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR3 },
+        { L"HeightMapKernelSize",        D2D1_POINTDIFFUSE_PROP_KERNEL_UNIT_LENGTH },
+        { L"HeightMapInterpolationMode", D2D1_POINTDIFFUSE_PROP_SCALE_MODE },
+        { L"LightColorHdr",              D2D1_POINTDIFFUSE_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1PointDiffuse, Properties)
+};
+
+class CWgePointSpecular : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"LightPosition",              D2D1_POINTSPECULAR_PROP_LIGHT_POSITION },
+        { L"SpecularExponent",           D2D1_POINTSPECULAR_PROP_SPECULAR_EXPONENT },
+        { L"SpecularAmount",             D2D1_POINTSPECULAR_PROP_SPECULAR_CONSTANT },
+        { L"HeightMapScale",             D2D1_POINTSPECULAR_PROP_SURFACE_SCALE },
+        { L"LightColor",                 D2D1_POINTSPECULAR_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR3 },
+        { L"HeightMapKernelSize",        D2D1_POINTSPECULAR_PROP_KERNEL_UNIT_LENGTH },
+        { L"HeightMapInterpolationMode", D2D1_POINTSPECULAR_PROP_SCALE_MODE },
+        { L"LightColorHdr",              D2D1_POINTSPECULAR_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1PointSpecular, Properties)
+};
+
+class CWgeSaturation : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Saturation", D2D1_SATURATION_PROP_SATURATION },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1Saturation, Properties)
+};
+
+class CWgeSepia : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Intensity", D2D1_SEPIA_PROP_INTENSITY },
+        { L"AlphaMode", D2D1_SEPIA_PROP_ALPHA_MODE, wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLORMATRIX_ALPHA_MODE },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1Sepia, Properties)
+};
+
+class CWgeSpotDiffuse : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"LightPosition",              D2D1_SPOTDIFFUSE_PROP_LIGHT_POSITION },
+        { L"LightTarget",                D2D1_SPOTDIFFUSE_PROP_POINTS_AT },
+        { L"Focus",                      D2D1_SPOTDIFFUSE_PROP_FOCUS },
+        { L"LimitingConeAngle",          D2D1_SPOTDIFFUSE_PROP_LIMITING_CONE_ANGLE, wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_RADIANS_TO_DEGREES },
+        { L"DiffuseAmount",              D2D1_SPOTDIFFUSE_PROP_DIFFUSE_CONSTANT },
+        { L"HeightMapScale",             D2D1_SPOTDIFFUSE_PROP_SURFACE_SCALE },
+        { L"LightColor",                 D2D1_SPOTDIFFUSE_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR3 },
+        { L"HeightMapKernelSize",        D2D1_SPOTDIFFUSE_PROP_KERNEL_UNIT_LENGTH },
+        { L"HeightMapInterpolationMode", D2D1_SPOTDIFFUSE_PROP_SCALE_MODE },
+        { L"LightColorHdr",              D2D1_SPOTDIFFUSE_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1SpotDiffuse, Properties)
+};
+
+class CWgeSpotSpecular : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"LightPosition",              D2D1_SPOTSPECULAR_PROP_LIGHT_POSITION },
+        { L"LightTarget",                D2D1_SPOTSPECULAR_PROP_POINTS_AT },
+        { L"Focus",                      D2D1_SPOTSPECULAR_PROP_FOCUS },
+        { L"LimitingConeAngle",          D2D1_SPOTSPECULAR_PROP_LIMITING_CONE_ANGLE, wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_RADIANS_TO_DEGREES },
+        { L"SpecularExponent",           D2D1_SPOTSPECULAR_PROP_SPECULAR_EXPONENT },
+        { L"SpecularAmount",             D2D1_SPOTSPECULAR_PROP_SPECULAR_CONSTANT },
+        { L"HeightMapScale",             D2D1_SPOTSPECULAR_PROP_SURFACE_SCALE },
+        { L"LightColor",                 D2D1_SPOTSPECULAR_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR3 },
+        { L"HeightMapKernelSize",        D2D1_SPOTSPECULAR_PROP_KERNEL_UNIT_LENGTH },
+        { L"HeightMapInterpolationMode", D2D1_SPOTSPECULAR_PROP_SCALE_MODE },
+        { L"LightColorHdr",              D2D1_SPOTSPECULAR_PROP_COLOR,              wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1SpotSpecular, Properties)
+};
+
+class CWgeTemperatureAndTint : public CWgeEffectBase
+{
+public:
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Temperature", D2D1_TEMPERATUREANDTINT_PROP_TEMPERATURE },
+        { L"Tint",        D2D1_TEMPERATUREANDTINT_PROP_TINT },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1TemperatureTint, Properties)
 };
 
 class CWgeTint : public CWgeEffectBase
 {
-private:
-    static constexpr WGE_FX_PROPERTY_MAPPING Mapping[]
-    {
-        {
-            L"Color",
-            D2D1_TINT_PROP_COLOR,
-            wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT
-        }
-    };
 public:
-    ECK_WGE_IMPL2(CLSID_D2D1Tint, Mapping)
+    static constexpr UINT SourceCount = 1;
+    static constexpr WGE_FX_PROPERTY_MAPPING Properties[]
+    {
+        { L"Color",       D2D1_TINT_PROP_COLOR,        wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR4 },
+        { L"ClampOutput", D2D1_TINT_PROP_CLAMP_OUTPUT },
+        { L"ColorHdr",    D2D1_TINT_PROP_COLOR,        wge::GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN },
+    };
+
+    ECK_WGE_IMPL2(CLSID_D2D1Tint, Properties)
 };
 ECK_NAMESPACE_END

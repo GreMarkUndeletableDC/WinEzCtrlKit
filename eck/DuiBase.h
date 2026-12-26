@@ -392,6 +392,7 @@ private:
     BITBOOL m_bAutoTheme : 1{ true };
     BITBOOL m_bAutoThemeAccent : 1{ true };
     BITBOOL m_bDbgDrawCompRect : 1{};
+    BITBOOL m_bHookVisualTree : 1{};
 
     BITBOOL m_bFullUpdate : 1{ true };  // 当前是否需要完全重绘
     BITBOOL m_bWaitSwapChain : 1{};
@@ -720,15 +721,8 @@ private:
             m_Render.DcEndDrawSurface();
         pDC->SetTarget(nullptr);
 
-        switch (RdGetPresentMode())
-        {
-        case PresentMode::DCompositionVisual:
-            OnRenderEvent(RE_COMMIT, Evt);
-            break;
-        case PresentMode::DCompositionSurface:
+        if (RdGetPresentMode() == PresentMode::DCompositionSurface)
             m_Render.DcCommit();
-            break;
-        }
     }
 
     void RdpRender(const Kw::Rect& rc, _Out_opt_ RECT* prcPixel = nullptr) noexcept
@@ -782,51 +776,20 @@ private:
             pDC->PushAxisAlignedClip(
                 Kw::MakeD2DRectF(rcDirty), D2D1_ANTIALIAS_MODE_ALIASED);
             RdpRenderTree(EtFirstChild(), rcDirty, &Extra);
-            pDC->PopAxisAlignedClip();
-
-            if (RdGetPresentMode() == PresentMode::UpdateLayeredWindow)
-            {
-                HDC hDC;
-                auto hr = m_Render.GetGdiInterop()->GetDC(D2D1_DC_INITIALIZE_MODE_COPY, &hDC);
-#ifdef _DEBUG
-                if (FAILED(hr))
-                {
-                    EckDbgPrintFormatMessage(hr);
-                    EckDbgBreak();
-                }
-#endif
-                const SIZE Size{ GetClientWidth(), GetClientHeight() };
-                constexpr POINT ptSrc{};
-                const UPDATELAYEREDWINDOWINFO ulwi
-                {
-                    .cbSize = sizeof(ulwi),
-                    .psize = &Size,
-                    .hdcSrc = hDC,
-                    .pptSrc = &ptSrc,
-                    .pblend = &BlendFunctionAlpha,
-                    .dwFlags = ULW_ALPHA,
-                    .prcDirty = m_bFullUpdate ? nullptr : &rcPixel,
-                };
-                UpdateLayeredWindowIndirect(Handle, &ulwi);
-                constexpr RECT rcEmpty{};
-                hr = m_Render.GetGdiInterop()->ReleaseDC(&rcEmpty);
-#ifdef _DEBUG
-                if (FAILED(hr))
-                {
-                    EckDbgPrintFormatMessage(hr);
-                    EckDbgBreak();
-                }
-#endif
-            }
             if (bPostRender)
                 OnRenderEvent(RE_POSTRENDER, Evt);
+            pDC->PopAxisAlignedClip();
             pDC->EndDraw();
+            if (RdGetPresentMode() == PresentMode::UpdateLayeredWindow)
+            {
+                m_Render.GdiPresentLayeredWindow(
+                    Handle, GetClientWidth(), GetClientHeight(),
+                    m_bFullUpdate ? nullptr : &rcPixel);
+            }
         }
         return;
         case PresentMode::DCompositionSurface:
-        case PresentMode::DCompositionVisual:
         case PresentMode::UiCompositionSurface:
-        case PresentMode::UiCompositionVisual:
             RdpRender_DComposition(rc);
             break;
         }
@@ -837,8 +800,11 @@ private:
     HRESULT RdReSize() noexcept
     {
         m_bFullUpdate = true;
-        return m_Render.ReSize(
+        const auto hr = m_Render.ReSize(
             GetClientWidth(), GetClientHeight(), (float)GetUserDpi());
+        if (SUCCEEDED(hr))
+            RdpCallVisualTreeHookOrCommit(false);
+        return hr;
     }
 
     void RdSetUserDpi() noexcept
@@ -846,6 +812,46 @@ private:
         CcDeleteBitmap();
         m_bFullUpdate = true;
         RdGetDC()->SetDpi((float)GetUserDpi(), (float)GetUserDpi());
+    }
+
+    void RdpCallVisualTreeHookOrCommit([[maybe_unused]] bool bCreate) noexcept
+    {
+        switch (RdGetPresentMode())
+        {
+#if ECK_OPT_DCOMP
+        case PresentMode::DCompositionSurface:
+        case PresentMode::DCompositionSwapChain:
+        {
+            if (m_bHookVisualTree)
+            {
+                RENDER_EVENT e;
+                e.Visual.Dc.pTarget = m_Render.DcGetTarget().Get();
+                e.Visual.Dc.pVisual = m_Render.DcGetVisual().Get();
+                e.Visual.bCreate = bCreate;
+                OnRenderEvent(RE_UPDATE_VISUAL_TREE, e);
+            }
+            else
+                TcCurrent()->pDCompositionDevice->Commit();
+        }
+        break;
+#endif // ECK_OPT_DCOMP
+#if ECK_OPT_DCOMP_WIN10
+        case PresentMode::UiCompositionSurface:
+        case PresentMode::UiCompositionSwapChain:
+        {
+            if (m_bHookVisualTree)
+            {
+                RENDER_EVENT e;
+                e.Visual.Uc.pTarget = m_Render.DcCompositorGetTarget().Get();
+                e.Visual.Uc.pVisual = m_Render.DcCompositorGetVisual().Get();
+                e.Visual.bCreate = bCreate;
+                OnRenderEvent(RE_UPDATE_VISUAL_TREE, e);
+            }
+        }
+        break;
+#endif // ECK_OPT_DCOMP_WIN10
+        default: break;
+        }
     }
 
     HRESULT RdInitialize() noexcept
@@ -860,11 +866,8 @@ private:
             (float)GetUserDpi());
         if (FAILED(hr))
             return hr;
-        if (RdGetPresentMode() == PresentMode::DCompositionVisual)
-        {
-            RENDER_EVENT e;
-            OnRenderEvent(RE_COMMIT, e);
-        }
+
+        RdpCallVisualTreeHookOrCommit(true);
         m_bFullUpdate = true;
         m_rcInvalid = { 0, 0, GetClientWidthLogical(), GetClientHeightLogical() };
         CcCreateBrush();
@@ -919,10 +922,8 @@ public:
         {
         case PresentMode::FlipSwapChain:
         case PresentMode::DCompositionSurface:
-        case PresentMode::DCompositionVisual:
         case PresentMode::DCompositionSwapChain:
         case PresentMode::UiCompositionSurface:
-        case PresentMode::UiCompositionVisual:
         case PresentMode::UiCompositionSwapChain:
             dwExStyle |= WS_EX_NOREDIRECTIONBITMAP;
             break;
@@ -1087,6 +1088,16 @@ public:
         return m_Render.ScGetFlipBufferCount();
     }
 
+    // 若启用，应用程序必须手动提交DComposition设备上的修改
+    EckInlineCe void RdSetHookDCompositionVisualTree(bool b) noexcept
+    {
+        m_bHookVisualTree = b;
+    }
+    EckInlineNdCe bool RdGetHookDCompositionVisualTree() const noexcept
+    {
+        return m_bHookVisualTree;
+    }
+
     EckInlineNdCe ID2D1Bitmap1* CcGetBitmap() const noexcept { return m_Stock.pCacheBitmap.Get(); }
 
     void CcReserveBitmap(UINT cxPixel, UINT cyPixel) noexcept
@@ -1134,24 +1145,6 @@ public:
             Ceil<int>(LogicalToPixel(cy)),
             pBitmap);
     }
-
-#if ECK_OPT_DCOMP
-    void RdInitializeDCompositionVisual(
-        _In_ IDCompositionVisual* pVisual) noexcept
-    {
-        EckCheckBool(RdGetPresentMode() == PresentMode::DCompositionVisual);
-        m_Render.DcSetVisual(pVisual);
-    }
-#endif // ECK_OPT_DCOMP
-
-#if ECK_OPT_DCOMP_WIN10
-    void RdInitializeDCompositionVisual(
-        _In_ wuc::ISpriteVisual* pVisual) noexcept
-    {
-        EckCheckBool(RdGetPresentMode() == PresentMode::UiCompositionVisual);
-        m_Render.DcSetVisual(pVisual);
-    }
-#endif // ECK_OPT_DCOMP_WIN10
 
     EckInlineNdCe ID2D1DeviceContext* RdGetDC() const noexcept { return m_Render.GetDC().Get(); }
 

@@ -65,18 +65,14 @@ enum : UINT
 // 渲染事件代码
 enum
 {
-    // 查询渲染目标。
+    // 查询渲染目标（QueryTarget）。
     // 重画开始前产生此事件，应用程序可选重定向渲染的目标图面
-    // Field:
-    //   QueryTarget
     // Return:
     //   RER_NONE           执行默认操作
     //   RER_REDIRECTION    应用程序重定向渲染，DUI系统应使用pDstSurface和prcDirty
     RE_QUERY_TARGET,
 
-    // 即将开始渲染
-    // Field:
-    //   PreRender
+    // 即将开始渲染（PreRender）
     // Return:
     //   RER_NONE           执行默认操作
     //   RER_NO_FILLBACK    执行默认操作，且不产生RE_FILLBACK事件
@@ -90,26 +86,21 @@ enum
     //   RER_NONE
     RE_POSTRENDER,
 
-    // 提交显示。
-    // 仅呈现模式为DCompositionVisual时产生，应用程序应提交DComposition设备
-    // Return:
-    //   RER_NONE
-    RE_COMMIT,
-
-    // 正在填充背景
-    // Field:
-    //   FillBack
+    // 正在填充背景（FillBack）
     // Return:
     //   RER_NONE           执行默认操作
     //   RER_NO_FILLBACK    跳过背景填充
     RE_FILLBACK,
 
-    // 应用滤镜
-    // Field:
-    //   Filter
+    // 应用滤镜（Filter）
     // Return:
     //   RER_NONE
     RE_FILTER,
+
+    // 可视化树已更新，在窗口创建或尺寸改变后产生（Visual）
+    // Return:
+    //   RER_NONE
+    RE_UPDATE_VISUAL_TREE,
 };
 
 // 渲染事件返回值
@@ -154,6 +145,29 @@ union RENDER_EVENT
         float ox;
         float oy;
     } Filter;
+#if ECK_OPT_DCOMP || ECK_OPT_DCOMP_WIN10
+    struct
+    {
+        union
+        {
+#if ECK_OPT_DCOMP
+            struct
+            {
+                IDCompositionTarget* pTarget;
+                IDCompositionVisual* pVisual;
+            } Dc;
+#endif // ECK_OPT_DCOMP
+#if ECK_OPT_DCOMP_WIN10
+            struct
+            {
+                wuc::Desktop::IDesktopWindowTarget* pTarget;
+                wuc::ISpriteVisual* pVisual;
+            } Uc;
+#endif // ECK_OPT_DCOMP_WIN10
+        };
+        bool bCreate;// true = Create, false = ReSize
+    } Visual;
+#endif // ECK_OPT_DCOMP || ECK_OPT_DCOMP_WIN10
 };
 
 // 元素事件
