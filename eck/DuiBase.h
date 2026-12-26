@@ -1088,6 +1088,7 @@ public:
         return m_Render.ScGetFlipBufferCount();
     }
 
+    // 若启用，应用程序必须手动提交DComposition设备上的修改
     EckInlineCe void RdSetHookDCompositionVisualTree(bool b) noexcept
     {
         m_bHookVisualTree = b;
