@@ -102,6 +102,18 @@ public:
         const auto p = WindowsGetStringRawBuffer(hs, &cch);
         return { p, cch };
     }
+
+    EckInline void Attach(HSTRING x) noexcept
+    {
+        Delete();
+        hs = x;
+    }
+    EckInline HSTRING Detach() noexcept
+    {
+        HSTRING r{};
+        std::swap(r, hs);
+        return r;
+    }
 };
 
 class CFastHString
