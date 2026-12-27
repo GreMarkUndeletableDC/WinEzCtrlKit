@@ -17,7 +17,10 @@ private:
 public:
     CHString() noexcept = default;
 
-    constexpr CHString(HSTRING x) noexcept : hs{ x } {}
+    explicit CHString(HSTRING x) noexcept
+    {
+        WindowsDuplicateString(x, &hs);
+    }
 
     CHString(const CHString& x) noexcept
     {
@@ -49,7 +52,8 @@ public:
         if (this != &x)
         {
             Delete();
-            WindowsDuplicateString(x.hs, &hs);
+            if (FAILED(WindowsDuplicateString(x.hs, &hs)))
+                hs = nullptr;
         }
         return *this;
     }
@@ -70,18 +74,6 @@ public:
     {
         Delete();
         return WindowsCreateString(x, UINT32(N - 1), &hs);
-    }
-
-    EckInline HRESULT AssignFast(std::wstring_view x, HSTRING_HEADER& Header) noexcept
-    {
-        Delete();
-        return WindowsCreateStringReference(x.data(), (UINT32)x.size(), &Header, &hs);
-    }
-    template<size_t N>
-    EckInline HRESULT AssignFast(const wchar_t(&x)[N], HSTRING_HEADER& Header) noexcept
-    {
-        Delete();
-        return WindowsCreateStringReference(x, UINT32(N - 1), &Header, &hs);
     }
 
     EckInlineNd UINT Size() const noexcept
@@ -159,6 +151,12 @@ public:
     EckInlineNd bool IsEmpty() const noexcept
     {
         return (bool)WindowsIsStringEmpty(hs);
+    }
+
+    EckInline void Clear() noexcept
+    {
+        hs = nullptr;
+        Header = {};
     }
 
     EckInline std::wstring_view Data() const noexcept
