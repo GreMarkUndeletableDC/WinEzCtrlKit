@@ -36,7 +36,7 @@ enum : UINT
     TcvFromInt(p, std::end(szLine) - p, nLine);
 
     // --
-    
+
     constexpr WCHAR TipCode[]{ L"Code = " };
     WCHAR szCode[TcvIntBufferSize<UINT>() + ARRAYSIZE(TipCode)];
     p = szCode;
@@ -91,6 +91,11 @@ enum : UINT
             pszMsg, nullptr);
         DeregisterEventSource(hEvent);
     }
+    MessageBoxW(
+        nullptr,
+        pszError,
+        L"See Windows Event Log for details.",
+        MB_ICONERROR | MB_OK | MB_SETFOREGROUND);
 #endif // _DEBUG
     std::terminate();
 }

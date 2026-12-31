@@ -235,6 +235,7 @@ Result Initialize(
 
     g_hInstance = hInstance;
     RtlGetNtVersionNumbers(&g_NtVersion.uMajor, &g_NtVersion.uMinor, &g_NtVersion.uBuild);
+    g_NtVersion.uBuild &= ~0xF000'0000;
     InitializePrivateApi();
 #if ECK_OPT_DYN_NF
     InitializeNewApi();
