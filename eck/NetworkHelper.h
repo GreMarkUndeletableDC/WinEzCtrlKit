@@ -5,6 +5,7 @@
 #include "CString.h"
 #include "CByteBuffer.h"
 #include "NativeWrapper.h"
+#include "CEvent.h"
 
 #include <winhttp.h>
 
@@ -414,10 +415,11 @@ struct CHttpRequestAsync
 
         Ctx.hRequest = hRequest.release();
 
-        Token.GetPromise().SetCanceller([](void* pCtx)
-            {
-                ((CTX*)pCtx)->Cancel(E_ABORT);
-            }, &Ctx);
+        const std::stop_callback _
+        {
+            Token.GetPromise().GetStopToken(),
+            [&Ctx]() noexcept { Ctx.Cancel(E_ABORT); }
+        };
 
         // Expect WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE
         if (!WinHttpSendRequest(Ctx.hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
