@@ -78,9 +78,7 @@ public:
 
     EckInlineNd UINT Size() const noexcept
     {
-        UINT32 cch{};
-        WindowsGetStringRawBuffer(hs, &cch);
-        return cch;
+        return WindowsGetStringLen(hs);
     }
 
     EckInlineNdCe HSTRING Get() const noexcept { return hs; }
@@ -153,9 +151,7 @@ public:
 
     EckInlineNd UINT Size() const noexcept
     {
-        UINT32 cch{};
-        WindowsGetStringRawBuffer(hs, &cch);
-        return cch;
+        return WindowsGetStringLen(hs);
     }
 
     EckInlineNdCe HSTRING Get() const noexcept { return hs; }
