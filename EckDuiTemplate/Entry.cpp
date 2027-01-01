@@ -9,45 +9,23 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance
     _In_ PWSTR pszCmdLine, _In_ int nCmdShow)
 {
     _CrtSetDbgFlag(_CrtSetDbgFlag(_CRTDBG_REPORT_FLAG) | _CRTDBG_LEAK_CHECK_DF);
-    const auto hr = CoInitialize(nullptr);
-    if (FAILED(hr))
-    {
-        EckDbgPrintFormatMessage(hr);
-        MessageBoxW(
-            nullptr,
-            eck::Format(L"CoInitialize failed: 0x%08X", hr).Data(),
-            L"",
-            MB_ICONERROR);
-        return 0;
-    }
+    HRESULT hr;
+    hr = CoInitialize(nullptr);
+    EckCheckHResult(hr, L"CoInitialize failed", hr);
+    //hr = RoInitialize(RO_INIT_SINGLETHREADED);
+    //EckCheckHResult(hr, L"RoInitialize failed", hr);
 
     UINT uErr;
-    const auto eInitRet = eck::Initialize(hInstance, nullptr, &uErr);
-    if (eInitRet != eck::Result::Ok)
-    {
-        EckDbgPrintFormatMessage(uErr);
-        MessageBoxW(
-            nullptr,
-            eck::Format(L"Initialize failed: %d(0x%08X)", (int)eInitRet, uErr).Data(),
-            L"",
-            MB_ICONERROR);
-        return 0;
-    }
+    const auto r = eck::Initialize(hInstance, nullptr, &uErr);
+    EckCheckBool(r == eck::Result::Ok, L"eck::Initialize failed", (UINT)r, uErr);
 
-    const auto hrDComp = eck::TcCurrent()->CreateDCompositionDevice();
-    if (FAILED(hrDComp))
-    {
-        EckDbgPrintFormatMessage(hrDComp);
-        MessageBoxW(
-            nullptr,
-            eck::Format(L"CreateDCompositionDevice failed: 0x%08X", hrDComp).Data(),
-            L"",
-            MB_ICONERROR);
-        eck::TcUninitialize();
-        eck::Uninitialize();
-        CoUninitialize();
-        return 0;
-    }
+    const auto ptc = eck::TcCurrent();
+    //hr = ptc->InitializeDispatcherQueue();
+    //EckCheckHResult(hr, L"ThreadContext::InitializeDispatcherQueue failed", hr);
+    //hr = ptc->CreateDCompositionCompositor();
+    //EckCheckHResult(hr, L"ThreadContext::CreateDCompositionCompositor failed", hr);
+    hr = ptc->CreateDCompositionDevice();
+    EckCheckHResult(hr, L"ThreadContext::CreateDCompositionDevice failed", hr);
 
     App = new CApp{};
 
